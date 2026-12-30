@@ -62,6 +62,12 @@
       "location": "Tyskland",
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
     },
+    "scaleway": {
+      "name": "Scaleway SAS (Frankrig)",
+      "purpose": "Backup af mailserveren, som krypteres, før den sendes, og automatisk spamkontrol med en sprogmodel af nogle mails, der sendes til TimeTracks egne adresser.",
+      "location": "Frankrig",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
     "alunta": {
       "name": "Alunta (Danmark)",
       "purpose": "Abonnementer og betaling af planer købt på web.",
@@ -198,9 +204,13 @@
   "trust": {
     "usProcessors": "Mail og interne driftsbeskeder går gennem amerikanske virksomheder, og annoncer måles med Google. De står alle nedenfor med land og grundlag."
   },
+  "corrections": {
+    "backup": "Rettet {date}: Vi skrev før, at slettede data er væk fra vores backup senest efter 30 dage. Det passede ikke, for nogle ældre kopier ligger der stadig.",
+    "scaleway": "Vi har også tilføjet netcup i Tyskland og Scaleway i Frankrig til listen over databehandlere. De var allerede i brug, men manglede på listen. Oplysningen om Resend er også rettet: De gemmer vores mails i USA, også indholdet."
+  },
   "deletion": {
     "gdpr": "Du kan selv slette din konto. Er du alene i din organisation, slettes alt med det samme, også fakturaer og tidsregistreringer. Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn. Hent dine data først: de kan ikke hentes bagefter.",
-    "backup": "Slettede data forsvinder fra vores backup senest 30 dage efter.",
+    "backup": "Slettede data kan ligge i vores backup bagefter. Den daglige backup af databasen er krypteret og gemmes i omkring en måned. Nogle ældre kopier ligger der stadig. Kopier af mailserveren hos Scaleway kan ligge i op til cirka 65 dage.",
     "bookkeeping": "Skal du selv gemme fakturaer og timer i 5 år efter bogføringsloven, så hent dem, før du sletter kontoen. TimeTrack gemmer dem ikke for dig.",
     "own": "Vi gemmer vores egne bilag for det, du har betalt til os, i 5 år efter bogføringsloven. Har du købt en livstidslicens til desktop-appen, gemmer vi købsmailen på licensen, så den bliver ved med at virke.",
     "privacy": "Vi gemmer dine data, så længe du har en konto. Når du sletter kontoen, slettes dine data i databasen med det samme. Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn.",

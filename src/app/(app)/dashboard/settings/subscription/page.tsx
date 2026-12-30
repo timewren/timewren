@@ -414,7 +414,12 @@ export default function SubscriptionPage() {
     });
   const purchaseSeatsMutation =
     trpc.subscription.purchaseExtraSeats.useMutation({
-      onError: (error) => toast.error(error.message),
+      onError: (error) => {
+        // Siden kan være ældre end det seneste køb.
+        void utils.subscription.getDetails.invalidate();
+        void utils.subscription.seatAddOns.invalidate();
+        toast.error(error.message);
+      },
     });
   const changePlanMutation = trpc.subscription.changePlan.useMutation({
     onSuccess: (_data, variables) => {
@@ -458,15 +463,16 @@ export default function SubscriptionPage() {
     toast.error(error.message, { duration: 15_000 });
   };
   const cancelMutation = trpc.subscription.cancel.useMutation({
-    onSuccess: ({ needsReview, seatsStopping }) => {
+    onSuccess: ({ needsReview, seatsStopping, unpaid }) => {
       refreshCancellation();
       setShowCancelModal(false);
+      if (unpaid) toast.info(t("toast.canceledUnpaid"), { duration: 15_000 });
       if (seatsStopping) {
         toast.info(t("toast.canceledSeatsStopping"), { duration: 15_000 });
       }
       if (needsReview) {
         toast.warning(t("toast.canceledNeedsReview"), { duration: 15_000 });
-      } else if (!seatsStopping) {
+      } else if (!seatsStopping && !unpaid) {
         toast.success(t("toast.canceled"));
       }
     },
@@ -797,6 +803,8 @@ export default function SubscriptionPage() {
   const status = statusConfig[details.status] || statusConfig.active;
   const isTrialing = details.status === "trialing";
   const isCanceled = details.status === "canceled" || details.cancelAtPeriodEnd;
+  // Opsagt nu går kontoen til Gratis, når opsigelsen er behandlet (#1763).
+  const invoiceUnpaid = details.status === "past_due";
   const currentCycle = details.billingCycle as "monthly" | "yearly";
 
   // ── Pladser + opgradering (self-service, #420) ─────────────────────
@@ -921,14 +929,23 @@ export default function SubscriptionPage() {
               <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
               <div>
                 <p className="font-medium text-yellow-900 dark:text-yellow-300">
-                  {details.currentPeriodEnd
-                    ? t("pendingCancel.expiresOn", {
-                        date: dates.long(details.currentPeriodEnd),
-                      })
-                    : t("pendingCancel.expiresUnknown")}
+                  {invoiceUnpaid
+                    ? t("pendingCancel.unpaid")
+                    : details.currentPeriodEnd
+                      ? t("pendingCancel.expiresOn", {
+                          date: dates.long(details.currentPeriodEnd),
+                        })
+                      : t("pendingCancel.expiresUnknown")}
                 </p>
+                {invoiceUnpaid && (
+                  <p className="mt-1 text-sm text-yellow-700 dark:text-yellow-400">
+                    {t("pendingCancel.unpaidBody")}
+                  </p>
+                )}
                 <p className="mt-1 text-sm text-yellow-700 dark:text-yellow-400">
-                  {t("pendingCancel.reactivateHint")}
+                  {invoiceUnpaid
+                    ? t("pendingCancel.unpaidReactivateHint")
+                    : t("pendingCancel.reactivateHint")}
                 </p>
                 <ReactivationSeats
                   seats={reactivationSeats.seats}
@@ -1834,7 +1851,7 @@ export default function SubscriptionPage() {
               {t("cancel.title")}
             </h2>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              {t("cancel.description")}
+              {invoiceUnpaid ? t("cancel.unpaidBody") : t("cancel.description")}
             </p>
             <button
               type="button"
@@ -1852,6 +1869,7 @@ export default function SubscriptionPage() {
         isOpen={showCancelModal}
         onClose={() => setShowCancelModal(false)}
         pauseAvailable={details.status === "active"}
+        invoiceUnpaid={invoiceUnpaid}
         isPending={cancelMutation.isPending}
         formatDate={dates.long}
         onConfirm={(input) => cancelMutation.mutate(input)}

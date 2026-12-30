@@ -86,6 +86,7 @@ export const TELEMETRY_DOCS_URL = `${REPO_URL}/blob/main/docs/telemetry.md`;
  * `null`, til den er udgivet; så vises noten på privatlivssiden ikke. Udfyld den
  * i udgivelsens egen ændring: email-storage.test.ts er rød, når linjen om Resend
  * i CHANGELOG.md står under en version, og datoen ikke er den samme.
+ * TimeTracks sider viser den også (components/marketing/CorrectionNote).
  */
 export const MAIL_CORRECTED_ON: string | null = null;
 

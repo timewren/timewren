@@ -1,6 +1,9 @@
 import { render } from "@react-email/render";
 import { createElement } from "react";
-import { CancellationConfirmedEmail } from "@/components/email/CancellationConfirmedEmail";
+import {
+  CancellationConfirmedEmail,
+  type UnpaidCancellation,
+} from "@/components/email/CancellationConfirmedEmail";
 import { FirstPaymentEmail } from "@/components/email/FirstPaymentEmail";
 import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
@@ -530,6 +533,8 @@ interface SendCancellationConfirmedEmailParams {
   userName: string;
   endDate: string;
   paidSeats?: Pick<PaidSeats, "quantity" | "endsAt">[];
+  /** Den seneste faktura er ikke betalt, se CancellationConfirmedEmail. */
+  unpaid?: UnpaidCancellation;
   userId?: string;
   idempotencyKey?: string;
 }
@@ -539,6 +544,7 @@ export async function sendCancellationConfirmedEmail({
   userName,
   endDate,
   paidSeats = [],
+  unpaid,
   userId,
   idempotencyKey,
 }: SendCancellationConfirmedEmailParams) {
@@ -567,6 +573,7 @@ export async function sendCancellationConfirmedEmail({
       locale,
       userName,
       endDate,
+      unpaid,
       paidSeats: paidSeatLines(paidSeats, locale),
     }),
   );

@@ -29,7 +29,8 @@ pub struct Startup {
     pub onboarded_marker: Option<PathBuf>,
     /// Trackerens idle-signal (brugeren er tilbage efter en lang pause).
     pub idle: Option<IdleRx>,
-    /// Besked om overgangen fra 0.2.x, vist i onboardingen (`migrate`).
+    /// Besked om overgangen fra 0.2.x (`migrate`), vist i onboardingen eller,
+    /// når den er gennemført, nederst i vinduet. Den vises kun én gang.
     pub migration_notice: Option<String>,
     /// Køres, når appen afsluttes (Cmd+Q, Afslut i trayen, log ud): gemmer
     /// det igangværende aktivitetssegment.
@@ -81,6 +82,9 @@ impl RootView {
             this.onboarding = Some(ob);
         } else {
             this.open_app(window, cx);
+            if let Some(text) = startup.migration_notice.clone() {
+                AppCtx::global(cx).notify_user(text, cx);
+            }
         }
         this
     }

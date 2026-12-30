@@ -435,6 +435,35 @@ export function boughtSeats(
   return { paid: sumQuantity(paid), replaced };
 }
 
+/**
+ * Fornyes der allerede præcis `quantity` pladser på samme pladsplan? Så ville et
+ * nyt køb betale den samme periode én gang til. Er købet betalt, men Aluntas
+ * besked ikke behandlet endnu, løber de gamle pladser stadig; de tælles ikke med.
+ * Har kunden stoppet pladserne, og mangler stoppet at lande, fortsætter de ikke,
+ * og så er svaret nej. Kaster, hvis et opslag fejler.
+ */
+export async function alreadyRenews(
+  db: Db,
+  owner: SeatAddOnOwner,
+  wanted: { planId: string; quantity: number },
+): Promise<boolean> {
+  const addOns = await loadSeatAddOns(db, owner);
+  const current = addOns.renewing.filter(
+    (s) => !purchaseReplacing(addOns, s.uuid),
+  );
+  if (
+    current.some((s) => s.plan?.uuid !== wanted.planId) ||
+    sumQuantity(current) !== wanted.quantity
+  ) {
+    return false;
+  }
+  const stops = await loadPendingStops(
+    db,
+    current.map((s) => s.uuid),
+  );
+  return stops.length === 0;
+}
+
 export type CancelPlanResult =
   | { ok: false; failed: "lookup" | "seats" | "plan"; seatsStopped: number }
   | {

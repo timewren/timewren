@@ -1,7 +1,8 @@
 use std::path::Path;
 
+use chrono::TimeZone;
 use rust_decimal::Decimal;
-use tt_data::{EntryFilter, InvoiceStatus, Repository};
+use tt_data::{InvoiceStatus, Repository};
 
 use super::*;
 
@@ -305,6 +306,139 @@ fn tidsformer_fra_0_2() {
     assert!(old_instant("2026-03-29T02:30:00").is_some());
 }
 
+/// Natten til 25/10-2026 har den gamle app kun gemt klokkeslættet. chrono
+/// giver den dobbelte time i forkert rækkefølge og regner 03.00 med til den
+/// (fejler kun i dansk tid).
+#[test]
+fn tidsformer_fra_0_2_i_vintertidsnatten() {
+    for text in ["2026-10-24T23:30:00Z", "2026-10-25T00:00:00Z", "2026-10-25T00:30:00Z", "2026-10-25T02:00:00Z"] {
+        let at: DateTime<Utc> = text.parse().unwrap();
+        assert_eq!(old_instant(&vaegtid(at)), Some(at), "{text}");
+    }
+}
+
+/// Et øjeblik, som 0.2.22 gemte det: lokal tid uden offset.
+fn vaegtid(at: DateTime<Utc>) -> String {
+    at.with_timezone(&Local).format("%Y-%m-%dT%H:%M:%S").to_string()
+}
+
+fn poster(dir: &Path) -> Vec<tt_data::TimeEntry> {
+    let mut list = block_on(open_new(dir).list_entries(EntryFilter::default())).unwrap();
+    list.sort_by_key(|e| (e.start_time, e.id.clone()));
+    list
+}
+
+/// Poster i den dobbelte time beholder deres plads: varigheden viser, hvilken
+/// af de to timer klokkeslættet hører til.
+#[test]
+fn poster_fra_0_2_i_den_dobbelte_time_passer_med_varigheden() {
+    let z = |s: &str| s.parse::<DateTime<Utc>>().unwrap();
+    let nat = [
+        // 02.45 sommertid til 02.15 vintertid: slutningen ser ud til at ligge før starten.
+        (z("2026-10-25T00:45:00Z"), z("2026-10-25T01:15:00Z")),
+        // 02.30 vintertid til 03.30.
+        (z("2026-10-25T01:30:00Z"), z("2026-10-25T02:30:00Z")),
+        // 03.00 til 04.00, efter den dobbelte time.
+        (z("2026-10-25T02:00:00Z"), z("2026-10-25T03:00:00Z")),
+    ];
+    let sql: String = nat
+        .iter()
+        .enumerate()
+        .map(|(i, (a, b))| {
+            format!(
+                "INSERT INTO time_entries (id, project_id, description, start_time, end_time, duration, is_billable, is_running, source)
+                 VALUES ('nat-{i}', 'p-shop', 'Nat', '{}', '{}', {}, 1, 0, 'timer');",
+                vaegtid(*a),
+                vaegtid(*b),
+                (*b - *a).num_seconds()
+            )
+        })
+        .collect();
+    let old = old_dir(&sql);
+    let new = tempfile::tempdir().unwrap();
+    assert!(run_once(old.path(), new.path(), device()).error.is_none());
+
+    let got: Vec<_> = poster(new.path())
+        .into_iter()
+        .filter(|e| e.description.as_deref() == Some("Nat"))
+        .map(|e| (e.start_time.unwrap(), e.end_time.unwrap()))
+        .collect();
+    let mut want = nat.to_vec();
+    want.sort();
+    assert_eq!(got, want);
+}
+
+/// Mangler varigheden, eller passer den ikke helt, vælges stadig en slutning
+/// efter starten. Et entydigt klokkeslæt flyttes aldrig af varigheden.
+#[test]
+fn gammelt_tidsrum_uden_eller_med_skaev_varighed() {
+    let z = |s: &str| s.parse::<DateTime<Utc>>().unwrap();
+    for (from, to, secs) in [
+        ("2026-10-25T00:45:00Z", "2026-10-25T01:15:00Z", None),
+        ("2026-10-24T23:30:00Z", "2026-10-25T00:30:00Z", None),
+        ("2026-10-25T01:30:00Z", "2026-10-25T02:30:00Z", Some(3000)),
+        ("2026-06-10T08:00:00Z", "2026-06-10T09:00:00Z", Some(7200)),
+    ] {
+        let (from, to) = (z(from), z(to));
+        assert_eq!(old_range(&vaegtid(from), Some(&vaegtid(to)), secs), Some((from, Some(to))), "{from}");
+    }
+    let start = z("2026-06-10T08:00:00Z");
+    assert_eq!(old_range(&vaegtid(start), None, Some(1800)), Some((start, None)));
+}
+
+/// #23: den gamle tabel blander UTC (timeren) og lokal tid (formularen). Efter
+/// overgangen dækker to poster for samme møde præcis samme tidsrum i begge
+/// former, og næste start opretter eller flytter intet. Begge poster bliver.
+#[test]
+fn blandede_tidsformer_bliver_samme_tid_og_flyttes_ikke_igen() {
+    use crate::backend::repo::{Options, RepoBackend};
+    use crate::backend::{Backend, services::NoDetection};
+
+    let dag = NaiveDate::from_ymd_opt(2026, 6, 10).unwrap();
+    let kl = |d: NaiveDate, h: u32, m: u32| {
+        Local.from_local_datetime(&d.and_hms_opt(h, m, 0).unwrap()).unwrap().with_timezone(&Utc)
+    };
+    let naeste = dag.succ_opt().unwrap();
+    // Et møde i begge former og en post over midnat, der er gemt i UTC.
+    let (a, b) = (kl(dag, 10, 0), kl(dag, 11, 0));
+    let (c, d) = (kl(dag, 23, 30), kl(naeste, 0, 30));
+    let old = old_dir(&format!(
+        "INSERT INTO time_entries (id, project_id, description, start_time, end_time, duration, is_billable, is_running, source) VALUES
+           ('m-utc', 'p-shop', 'Blandet', '{}', '{}', 3600, 1, 0, 'timer'),
+           ('m-lokal', 'p-shop', 'Blandet', '{}', '{}', 3600, 1, 0, 'manual'),
+           ('m-nat', 'p-shop', 'Blandet', '{}', '{}', 3600, 1, 0, 'timer');",
+        a.to_rfc3339(), b.to_rfc3339(), vaegtid(a), vaegtid(b), c.to_rfc3339(), d.to_rfc3339(),
+    ));
+    let new = tempfile::tempdir().unwrap();
+    assert!(run_once(old.path(), new.path(), device()).error.is_none());
+
+    let foerst = poster(new.path());
+    let blandet: Vec<_> = foerst
+        .iter()
+        .filter(|e| e.description.as_deref() == Some("Blandet"))
+        .map(|e| (e.date, e.start_time.unwrap(), e.end_time.unwrap()))
+        .collect();
+    assert_eq!(blandet, [(dag, a, b), (dag, a, b), (dag, c, d)]);
+
+    // Den nye app åbnes to gange på de samme data.
+    for _ in 0..2 {
+        run_once(old.path(), new.path(), device());
+        let app = RepoBackend::open_with(Options::for_tests(new.path().to_path_buf(), std::sync::Arc::new(NoDetection)))
+            .unwrap();
+        let mut spans = app.tracked_spans(dag).unwrap();
+        spans.sort();
+        let midnat = kl(naeste, 0, 0).timestamp();
+        let moede = (a.timestamp(), b.timestamp());
+        assert_eq!(spans, [moede, moede, (c.timestamp(), midnat)]);
+        assert_eq!(app.tracked_spans(naeste).unwrap(), [(midnat, d.timestamp())]);
+    }
+    let igen = poster(new.path());
+    let noegle = |l: &[tt_data::TimeEntry]| -> Vec<_> {
+        l.iter().map(|e| (e.id.clone(), e.date, e.start_time, e.end_time, e.hours)).collect()
+    };
+    assert_eq!(noegle(&igen), noegle(&foerst));
+}
+
 #[test]
 fn regler_oversaettes() {
     assert_eq!(rule_from_condition("app_name", "equals", "Figma"), Some((RuleKind::App, "Figma".into())));
@@ -525,4 +659,243 @@ fn en_lykket_import_uden_markoer_giver_ingen_dubletter() {
     assert!(again.skipped.iter().any(|s| s.contains("allerede")), "{again:?}");
     assert_eq!(kunder(new.path()), ["Bageriet", "Gammel kunde"]);
     assert!(!new.path().join(PENDING).exists());
+}
+
+// ---- én dårlig række må ikke stoppe resten
+
+/// Rapporten som JSON, så prøverne også kan bygges mod koden før rettelsen.
+fn not_moved(r: &MigrationReport) -> serde_json::Value {
+    serde_json::to_value(r).unwrap()["notMoved"].clone()
+}
+
+fn post(id: &str, project: &str, client: &str, text: &str, start: &str, end: &str, secs: &str) -> String {
+    format!(
+        "INSERT INTO time_entries (id, project_id, client_id, description, start_time, end_time, duration, is_billable, is_running, source)
+         VALUES ('{id}', {project}, {client}, {text}, '{start}', {end}, {secs}, 1, 0, 'timer');"
+    )
+}
+
+/// Teksten var valgfri i 0.2, og en timer kunne stoppes efter få sekunder.
+#[test]
+fn poster_uden_tekst_og_korte_poster_flyttes() {
+    let kl = |m: &str| format!("2026-06-10T{m}");
+    let old = old_dir(
+        &[
+            post("t1", "'p-shop'", "'c-bager'", "NULL", &kl("08:00:00"), "'2026-06-10T09:00:00'", "3600"),
+            post("t2", "NULL", "'c-bager'", "'  '", &kl("09:00:00"), "'2026-06-10T10:00:00'", "3600"),
+            post("t3", "NULL", "NULL", "''", &kl("10:00:00"), "'2026-06-10T11:00:00'", "3600"),
+            post("t4", "'p-shop'", "NULL", "'Kort'", &kl("11:00:00"), "'2026-06-10T11:00:20'", "20"),
+        ]
+        .concat(),
+    );
+    let new = tempfile::tempdir().unwrap();
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(r.entries, 4 + 4);
+
+    let got: Vec<_> = poster(new.path())
+        .into_iter()
+        .filter(|e| e.date == NaiveDate::from_ymd_opt(2026, 6, 10).unwrap())
+        .map(|e| {
+            let secs = (e.end_time.unwrap() - e.start_time.unwrap()).num_seconds();
+            (vaegtid(e.start_time.unwrap()), secs, e.hours, e.description.unwrap())
+        })
+        .collect();
+    let time = |m: &str, text: &str| (kl(m), 3600, Decimal::ONE, text.to_string());
+    assert_eq!(
+        got,
+        [
+            time("08:00:00", "Webshop"),
+            time("09:00:00", "Bageriet"),
+            time("10:00:00", "Tidsregistrering"),
+            (kl("11:00:00"), 20, Decimal::new(1, 2), "Kort".into()),
+        ]
+    );
+    assert_eq!(not_moved(&r)["entries"], 0);
+}
+
+/// Fire poster, den nye app ikke kan gemme, mellem de gode.
+fn daarlige_poster() -> String {
+    [
+        // Slutning før start, med og uden varighed.
+        post("d1", "'p-shop'", "'c-bager'", "'Omvendt'", "2026-06-11T10:00:00", "'2026-06-11T09:00:00'", "3600"),
+        post("d2", "'p-shop'", "'c-bager'", "'Omvendt igen'", "2026-06-12T10:00:00", "'2026-06-12T09:00:00'", "0"),
+        // Et tidspunkt og en varighed, der ikke kan læses.
+        post("d3", "NULL", "NULL", "'Uden start'", "i går", "NULL", "600"),
+        post("d4", "NULL", "NULL", "'Uden tal'", "2026-06-12T12:00:00", "NULL", "'abc'"),
+        post("g1", "'p-shop'", "'c-bager'", "'God'", "2026-06-13T10:00:00", "'2026-06-13T11:00:00'", "3600"),
+    ]
+    .concat()
+}
+
+fn tjek_blandet(r: &MigrationReport, old: &Path, new: &Path, dobbelt: bool) {
+    let left = not_moved(r);
+    assert_eq!(left["entries"], 4, "{r:?}");
+    assert_eq!(left["dates"], serde_json::json!(["2026-06-11", "2026-06-12", "i går"]));
+    let csv = std::fs::read_to_string(left["file"].as_str().unwrap()).unwrap();
+    assert!(csv.contains(r#"2026-06-11;10:00;09:00;1,00;"Bageriet";"Webshop";"Omvendt""#), "{csv}");
+    assert_eq!(csv.matches("\r\n").count(), 1 + 4, "{csv}");
+    let notice = r.notice().unwrap();
+    assert_eq!(notice.contains("står det nu dobbelt"), dobbelt, "{notice}");
+    assert!(notice.contains("4 registreringer kunne ikke flyttes (2026-06-11, 2026-06-12, i går)"), "{notice}");
+    // De ligger stadig i 0.2.
+    let c = Connection::open(old.join("timetrack.db")).unwrap();
+    assert_eq!(count(&c, "SELECT COUNT(*) FROM time_entries WHERE id LIKE 'd%'"), 4);
+    let texts: Vec<_> = poster(new).into_iter().filter_map(|e| e.description).collect();
+    assert_eq!(texts, ["Sidste opgave", "Produktsider", "Kurv", "Bogføring", "God"]);
+}
+
+#[test]
+fn daarlige_poster_stopper_ikke_de_gode() {
+    let old = old_dir(&daarlige_poster());
+    let new = tempfile::tempdir().unwrap();
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!((r.customers, r.projects, r.entries, r.invoices), (2, 3, 5, 2));
+    tjek_blandet(&r, old.path(), new.path(), false);
+    assert!(new.path().join(MARKER).exists() && !new.path().join(PENDING).exists(), "prøves ikke igen");
+
+    // Næste start flytter intet igen.
+    assert_eq!(run_once(old.path(), new.path(), device()), r);
+    // Appen blev lukket, før markøren og beskeden nåede ud.
+    std::fs::remove_file(new.path().join(MARKER)).unwrap();
+    let again = run_once(old.path(), new.path(), device());
+    assert_eq!(again.entries, 0, "{again:?}");
+    tjek_blandet(&again, old.path(), new.path(), false);
+}
+
+/// Et forsøg, der stopper midtvejs, efterlader intet, og det næste giver ingen
+/// dubletter, selv om brugeren har oprettet noget imens.
+#[test]
+fn afbrudt_flytning_med_daarlige_poster_kan_koeres_igen() {
+    let old = old_dir(&(daarlige_poster() + BRYD));
+    let new = tempfile::tempdir().unwrap();
+    start_uden_import(new.path());
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.as_deref().unwrap().contains("invoice_drafts"), "{r:?}");
+    assert!(poster(new.path()).is_empty() && kunder(new.path()).is_empty());
+    let notice = r.notice().unwrap();
+    assert!(!notice.contains("registreringer"), "{notice}");
+    // Dræbt midt i skrivningen: en halv kopi og et ufærdigt forsøg ligger tilbage.
+    std::fs::write(new.path().join("local.db.migrering"), b"halv").unwrap();
+    ny_kunde(new.path(), "Min egen kunde");
+
+    reparer_gammel(old.path());
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.is_none(), "{r:?}");
+    tjek_blandet(&r, old.path(), new.path(), true);
+    assert_eq!(kunder(new.path()), ["Bageriet", "Gammel kunde", "Min egen kunde"]);
+    assert!(!new.path().join("local.db.migrering").exists());
+}
+
+/// En fejl, der altid kommer igen, prøves ikke ved hver start for evigt.
+#[test]
+fn forgaeves_forsoeg_stopper_til_noget_er_aendret() {
+    let old = old_dir(BRYD);
+    let new = tempfile::tempdir().unwrap();
+    // Som 0.2.35 efterlod en fejlet overgang.
+    std::fs::write(new.path().join(PENDING), "").unwrap();
+    let forsoeg = || {
+        let s = std::fs::read_to_string(new.path().join(PENDING)).unwrap();
+        serde_json::from_str::<serde_json::Value>(&s).map_or(serde_json::Value::Null, |v| v["count"].clone())
+    };
+    for n in [1, 2, 3, 4, 5, 5, 5] {
+        let r = run_once(old.path(), new.path(), device());
+        assert!(r.error.as_deref().unwrap().contains("invoice_drafts"), "{r:?}");
+        assert_eq!(forsoeg(), n);
+        assert_eq!(r.notice().unwrap().contains("Vi prøver igen, når du har opdateret appen"), n == 5);
+    }
+    // En ny udgave af appen prøver igen.
+    let ny = tt_data::DeviceInfo { app_version: "0.2.99".into(), ..device() };
+    assert!(run_once(old.path(), new.path(), ny).error.is_some());
+    assert_eq!(forsoeg(), 1);
+    // Det samme gør en ændret gammel database.
+    reparer_gammel(old.path());
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(kunder(new.path()), ["Bageriet", "Gammel kunde"]);
+}
+
+/// Kunder, projekter, klippekort, regler og fakturaer må heller ikke stoppe
+/// resten.
+#[test]
+fn andre_daarlige_raekker_stopper_heller_ikke() {
+    let old = old_dir(
+        "INSERT INTO clients (id, name, company, created_at) VALUES
+           ('c-firma', ' ', 'Firmaet ApS', '2026-02-01 08:00:00'), ('c-tom', '', NULL, '2026-02-02 08:00:00');
+         INSERT INTO clients (id, name, hourly_rate, created_at) VALUES ('c-tal', 'Forkert tal', 'abc', '2026-02-03 08:00:00');
+         INSERT INTO projects (id, client_id, name, created_at) VALUES ('p-tom', 'c-firma', '', '2026-02-02 08:00:00');
+         INSERT INTO klippekort (id, client_id, name, total_hours, status, created_at) VALUES
+           ('k-k', 'c-bager', 'A', 5, 'active', '2026-02-04 09:00:00'),
+           ('k-nul', 'c-bager', 'Tomt kort', 0, 'active', '2026-02-05 09:00:00');
+         INSERT INTO project_matchers (project_id, client_id, kind, value) VALUES ('p-shop', NULL, 'domain', ' ');
+         INSERT INTO time_entries (id, project_id, client_id, klippekort_id, description, start_time, end_time, duration, is_billable, is_running, source) VALUES
+           ('x-1', NULL, 'c-bager', 'k-nul', 'På tomt kort', '2026-06-14T10:00:00', '2026-06-14T11:00:00', 3600, 1, 0, 'manual'),
+           ('x-2', NULL, 'c-bager', NULL, 'Omvendt', '2026-06-15T10:00:00', '2026-06-15T09:00:00', 3600, 1, 0, 'manual');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, time_entry_id, sort_order) VALUES
+           ('i-1', 'Omvendt', 1, 900, 900, 'x-2', 1);",
+    );
+    let new = tempfile::tempdir().unwrap();
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(kunder(new.path()), ["Bageriet", "Firmaet ApS", "Gammel kunde", "Kunde uden navn"]);
+    let db = open_new(new.path());
+    let mut names: Vec<_> = block_on(db.list_projects(true)).unwrap().into_iter().map(|p| p.name).collect();
+    names.sort();
+    assert_eq!(names, ["Afsluttet", "Intern", "Projekt uden navn", "Webshop"]);
+    assert_eq!((r.punch_cards, r.rules, r.invoices), (3, 4, 2));
+    let texts: Vec<_> = poster(new.path()).into_iter().filter_map(|e| e.description).collect();
+    assert!(texts.contains(&"På tomt kort".to_string()) && !texts.contains(&"Omvendt".to_string()), "{texts:?}");
+    let notice = r.notice().unwrap();
+    for part in [
+        "1 beskadiget række i de gamle data blev ikke flyttet",
+        "Klippekortet \"Tomt kort\" blev ikke flyttet",
+        "Fakturaen \"F-7\" mangler 1 registrering,",
+        "1 registrering kunne ikke flyttes (2026-06-15)",
+    ] {
+        assert!(notice.contains(part), "{part}: {notice}");
+    }
+}
+
+/// Beskeden laves dels under importen, dels bagefter. Alle dele er på det
+/// sprog, brugeren havde i 0.2 (testdataene har engelsk).
+#[test]
+fn hele_beskeden_er_paa_brugerens_sprog() {
+    let old = old_dir(
+        "INSERT INTO clients (id, name, created_at) VALUES ('c-tom', '', '2026-02-02 08:00:00');
+         INSERT INTO klippekort (id, client_id, name, total_hours, status, created_at) VALUES
+           ('k-nul', 'c-bager', 'Nul', 0, 'active', '2026-02-05 09:00:00');
+         INSERT INTO invoice_drafts (id, client_id, status, invoice_number, created_at) VALUES
+           ('i-fri', 'c-bager', 'sent', 'F-9', '2026-04-30 12:00:00');",
+    );
+    let new = tempfile::tempdir().unwrap();
+    assert_eq!(language(old.path(), new.path()), Some(Language::En));
+    crate::i18n::set(Language::En);
+    let r = run_once(old.path(), new.path(), device());
+    let notice = r.notice().unwrap();
+    crate::i18n::set(Language::Da);
+    assert!(kunder(new.path()).contains(&"Client without a name".to_string()));
+    assert!(notice.contains("The punch card \"Nul\" was not moved"), "{notice}");
+    assert!(notice.contains("The invoice \"F-9\" was not moved"), "{notice}");
+    for dansk in ["Klippekort", "Faktura", "flyttet", "registrering"] {
+        assert!(!notice.contains(dansk), "{dansk}: {notice}");
+    }
+    // Næste gang står sproget i de nye indstillinger.
+    let mut s = crate::backend::repo::files::load_settings(new.path()).unwrap();
+    s.language = Language::De;
+    crate::backend::repo::files::store_settings(new.path(), &s).unwrap();
+    assert_eq!(language(old.path(), new.path()), Some(Language::De));
+}
+
+/// Mange ting på én gang må ikke gøre beskeden endeløs.
+#[test]
+fn en_lang_besked_forkortes() {
+    let r = MigrationReport {
+        found: true,
+        not_moved: NotMoved { other: (1..=8).map(|n| format!("Ting {n}")).collect(), ..Default::default() },
+        ..Default::default()
+    };
+    let notice = r.notice().unwrap();
+    assert!(notice.contains("Ting 5") && !notice.contains("Ting 6"), "{notice}");
+    assert!(notice.contains("3 andre ting blev heller ikke flyttet"), "{notice}");
 }

@@ -47,6 +47,7 @@ import {
   planLimits,
 } from "@/lib/billing/plan-limits";
 import {
+  alreadyRenews,
   cancelPlanAndSeats,
   type KeepSeatsResult,
   keepSeats,
@@ -94,6 +95,7 @@ import {
   storeProviderLabel,
 } from "@/lib/store-billing/products";
 import { isStoreManaged } from "@/lib/store-billing/state";
+import { captureRouteError } from "@/lib/utils/sentry";
 import { badRequest } from "../errors";
 import {
   moduleReadProcedure,
@@ -700,6 +702,26 @@ export const subscriptionRouter = router({
         )
         .map((s) => s.uuid);
 
+      // Siden kan være åbnet før det første køb: en anden fane, en anden
+      // administrator eller tilbage-knappen. Kan det ikke slås op, sælges der.
+      if (replacesUuids.length > 0) {
+        const paid = await alreadyRenews(ctx.db, subscription, {
+          planId: seatsPlanId,
+          quantity: input.totalExtraSeats,
+        }).catch((err) => {
+          captureRouteError(err, {
+            route: "subscription.purchaseExtraSeats",
+            extra: { subscriptionRowId: subscription.id },
+          });
+          return false;
+        });
+        if (paid) {
+          throw badRequest(
+            await tr("serverErrors", "subscription.extraSeatsAlreadyBought"),
+          );
+        }
+      }
+
       const user = await ctx.db.query.users.findFirst({
         where: eq(users.id, userId),
         columns: { email: true, name: true },
@@ -859,6 +881,7 @@ export const subscriptionRouter = router({
         success: true,
         needsReview: result.needsReview,
         seatsStopping: result.seatsStopping,
+        unpaid: false,
       };
       if (planOver) {
         await trySyncPaidSeatsOnFree(ctx.db, subscription);
@@ -868,7 +891,7 @@ export const subscriptionRouter = router({
       const periodEnd =
         futureEndDate(result.plan, now) ?? subscription.currentPeriodEnd;
 
-      await ctx.db
+      const [saved] = await ctx.db
         .update(subscriptions)
         .set({
           cancelAtPeriodEnd: true,
@@ -878,7 +901,14 @@ export const subscriptionRouter = router({
           currentPeriodEnd: periodEnd,
           updatedAt: now,
         })
-        .where(eq(subscriptions.id, subscription.id));
+        .where(eq(subscriptions.id, subscription.id))
+        .returning({ status: subscriptions.status });
+      // Opsagt med en ubetalt faktura: Aluntas besked sætter kontoen på Gratis
+      // i stedet for at lade den løbe til slutdatoen (#1763). Beskeden kan være
+      // kommet før os, og fakturaen kan være betalt imens.
+      const unpaid =
+        saved?.status === "past_due" ||
+        (saved?.status === "canceled" && subscription.status === "past_due");
       // Pladser, der er betalt længere end planen, kan bruges på Gratis. Først
       // efter at rækken er gemt: opslaget hos Alunta tager tid, og en
       // genaktivering imens må ikke blive overskrevet som opsagt.
@@ -906,7 +936,7 @@ export const subscriptionRouter = router({
           ),
         )
         .returning({ id: subscriptions.id });
-      if (first.length === 0) return done;
+      if (first.length === 0) return { ...done, unpaid };
 
       // Send cancellation confirmation email
       try {
@@ -939,10 +969,26 @@ export const subscriptionRouter = router({
             to: user.email,
             userName: user.name || "bruger",
             endDate,
+            unpaid: unpaid
+              ? {
+                  // Lukket allerede, eller ingen slutdato: så er der ingen
+                  // adgang at beholde ved at betale.
+                  canKeepAccess:
+                    saved?.status === "past_due" &&
+                    result.plan?.end_reason !== "payment_failure" &&
+                    futureEndDate(result.plan, now) !== null,
+                  subscriptionUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/settings/subscription`,
+                }
+              : undefined,
             // Er pladserne ikke stoppet endnu, nævnes de ikke. Siden viser det.
             paidSeats: result.seatsStopping
               ? []
-              : await paidSeatsAfterPlan(ctx.db, ctx.orgId, periodEnd),
+              : await paidSeatsAfterPlan(
+                  ctx.db,
+                  ctx.orgId,
+                  // Ubetalt begynder Gratis nu, ikke på slutdatoen.
+                  unpaid ? now : periodEnd,
+                ),
             userId,
           });
         }
@@ -950,7 +996,7 @@ export const subscriptionRouter = router({
         console.error("Failed to send cancellation email:", err);
       }
 
-      return done;
+      return { ...done, unpaid };
     }),
 
   // Slutdatoerne for planen og de ekstra pladser, før kunden bekræfter.
@@ -969,11 +1015,15 @@ export const subscriptionRouter = router({
       return null;
     }
     try {
-      return await previewCancellation(
-        ctx.db,
-        subscription,
-        subscription.aluntaSubscriptionId,
-      );
+      return {
+        ...(await previewCancellation(
+          ctx.db,
+          subscription,
+          subscription.aluntaSubscriptionId,
+        )),
+        // Går til Gratis, når opsigelsen er behandlet (#1763).
+        unpaid: subscription.status === "past_due",
+      };
     } catch {
       throw new TRPCError({
         code: "BAD_GATEWAY",

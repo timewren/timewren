@@ -62,6 +62,12 @@
       "location": "Germany",
       "basis": "EU, no third-country basis needed"
     },
+    "scaleway": {
+      "name": "Scaleway SAS (France)",
+      "purpose": "Backup of the mail server, encrypted before it is sent, and an automatic spam check with a language model of some emails sent to TimeTrack's own addresses.",
+      "location": "France",
+      "basis": "EU, no third-country basis needed"
+    },
     "alunta": {
       "name": "Alunta (Denmark)",
       "purpose": "Subscriptions and payment for plans bought on the web.",
@@ -198,9 +204,13 @@
   "trust": {
     "usProcessors": "Email and internal operations messages go through American companies, and ads are measured with Google. They are all listed below with country and legal basis."
   },
+  "corrections": {
+    "backup": "Corrected {date}: We previously said that deleted data is gone from our backups within 30 days. That was not correct, because some older copies are still there.",
+    "scaleway": "We have also added netcup in Germany and Scaleway in France to the list of processors. They were already in use but were missing from the list. The information about Resend is also corrected: they store our emails in the USA, including their content."
+  },
   "deletion": {
     "gdpr": "You can delete your account yourself. If you are alone in your organisation, everything is deleted at once, including invoices and time entries. If you are in a team, what you recorded stays with the team without your name. Download your data first: it cannot be downloaded afterwards.",
-    "backup": "Deleted data disappears from our backups within 30 days.",
+    "backup": "Deleted data can remain in our backups afterwards. The daily database backup is encrypted and kept for about a month. Some older copies are still there. Copies of the mail server at Scaleway can remain for up to about 65 days.",
     "bookkeeping": "If you must keep invoices and hours for 5 years under bookkeeping law, download them before you delete the account. TimeTrack does not keep them for you.",
     "own": "We keep our own records of what you have paid us for 5 years under the Danish Bookkeeping Act. If you bought a lifetime licence for the desktop app, we keep the purchase email on the licence so it keeps working.",
     "privacy": "We keep your data as long as you have an account. When you delete the account, your data in the database is deleted at once. If you are in a team, what you recorded stays with the team without your name.",

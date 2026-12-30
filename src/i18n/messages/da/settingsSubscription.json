@@ -73,7 +73,8 @@
     "seatsStoppedNeedsReview": "Fornyelsen af de ekstra pladser er stoppet. Vi fandt også et løbende abonnement, som vi ikke sikkert kan knytte til din plan. Det er ikke opsagt. Skriv til os, så hjælper vi dig.",
     "seatsKept": "De ekstra pladser fortsætter.",
     "seatsStopping": "Vi er ved at stoppe pladserne. Du behøver ikke gøre mere.",
-    "canceledSeatsStopping": "Abonnementet er opsagt. Vi er ved at stoppe de ekstra pladser. Du behøver ikke gøre mere."
+    "canceledSeatsStopping": "Abonnementet er opsagt. Vi er ved at stoppe de ekstra pladser. Du behøver ikke gøre mere.",
+    "canceledUnpaid": "Abonnementet er annulleret. Den seneste faktura er ikke betalt, så kontoen går til Gratis, når opsigelsen er behandlet."
   },
   "trial": {
     "daysLeft": "{count, plural, one {Du har # dag tilbage af din prøveperiode} other {Du har # dage tilbage af din prøveperiode}}",
@@ -88,7 +89,10 @@
     "expiresUnknown": "Dit abonnement udløber den ukendt",
     "reactivateHint": "Du kan genaktivere dit abonnement inden da",
     "reactivating": "Genaktiverer...",
-    "reactivate": "Genaktiver"
+    "reactivate": "Genaktiver",
+    "unpaid": "Dit abonnement er opsagt, men den seneste faktura er ikke betalt",
+    "unpaidBody": "Kontoen går til Gratis, når opsigelsen er behandlet, medmindre fakturaen er betalt inden. Du finder fakturaen her på siden under Betalingshistorik eller Administrer betaling.",
+    "unpaidReactivateHint": "Du kan genaktivere abonnementet, indtil opsigelsen er behandlet."
   },
   "plan": {
     "current": "Nuværende plan",
@@ -226,7 +230,10 @@
       "switched_service": "Jeg skifter til et andet værktøj",
       "too_complex": "Det er for besværligt at bruge",
       "other": "Andet"
-    }
+    },
+    "unpaidBody": "Din seneste faktura er ikke betalt. Siger du op nu, går kontoen til Gratis, når opsigelsen er behandlet, medmindre fakturaen er betalt inden. Gratis har en grænse for antal brugere og aktive kunder. Skiftet til Gratis sletter ingen data.",
+    "unpaidKeep": "Vil du beholde adgangen, til den betalte periode slutter, så betal fakturaen først, og sig op, når abonnementet står som Aktiv her på siden.",
+    "unpaidInvoice": "Du finder fakturaen her på siden under Betalingshistorik eller Administrer betaling, hvor du også kan opdatere dit kort."
   },
   "timewren": {
     "plans": {
@@ -329,6 +336,7 @@
     "stoppingBody": "Stoppet er gemt, og du behøver ikke gøre mere. Resultatet vises her på siden.",
     "delayedTitle": "Pladserne er ikke stoppet endnu",
     "delayedBody": "Stoppet er gemt, men det er ikke lykkedes at stoppe fornyelsen endnu. Vi prøver selv igen hver dag. Indtil da kan pladserne blive fornyet.",
-    "stoppedLate": "Pladserne nåede at blive fornyet, før vi fik dem stoppet. Skriv til os, så ser vi på betalingen."
+    "stoppedLate": "Pladserne nåede at blive fornyet, før vi fik dem stoppet. Skriv til os, så ser vi på betalingen.",
+    "seatsOnFree": "De ekstra pladser kan bruges til og med {date}, også på Gratis."
   }
 }

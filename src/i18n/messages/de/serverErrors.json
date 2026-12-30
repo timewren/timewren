@@ -461,6 +461,7 @@
     "noOrganization": "Dein Konto hat keinen Arbeitsbereich. Lade die Seite neu und versuche es noch einmal.",
     "organizationChanged": "Die aktive Organisation hat sich geändert, seit du die Seite geöffnet hast. Lade die Seite neu und versuche es erneut.",
     "planInOtherOrganization": "Dein Konto ist bereits mit einem Tarif in einer anderen Organisation verknüpft. Eine andere Person mit Inhaber- oder Adminrolle in dieser Organisation kann den Tarif wählen, oder schreib uns.",
+    "extraSeatsAlreadyBought": "Du hast diese Anzahl zusätzlicher Plätze bereits, deshalb wurde kein neuer Kauf gestartet. Wähle eine andere Anzahl, wenn du sie ändern möchtest.",
     "extraSeatsPlanCancelled": "Der Tarif ist gekündigt, deshalb kannst du keine zusätzlichen Plätze kaufen. Reaktiviere zuerst den Tarif.",
     "seatsLookupFailed": "Wir konnten deine zusätzlichen Plätze gerade nicht laden.",
     "cancelNothingDone": "Die Kündigung wurde nicht ausgeführt. Weder der Tarif noch zusätzliche Plätze sind gekündigt. Du kannst gleich noch einmal kündigen oder uns schreiben.",

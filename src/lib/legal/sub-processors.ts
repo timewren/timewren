@@ -27,6 +27,7 @@ export const SUB_PROCESSORS = [
     dpa: "Hetzner Online GmbH",
   },
   { id: "netcup", group: "core", outsideEu: false, dpa: null },
+  { id: "scaleway", group: "core", outsideEu: false, dpa: null },
   { id: "alunta", group: "core", outsideEu: false, dpa: "own" },
   { id: "resend", group: "core", outsideEu: true, dpa: "Resend, Inc." },
   { id: "fejlspor", group: "core", outsideEu: false, dpa: null },

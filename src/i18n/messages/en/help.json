@@ -318,6 +318,10 @@
         "4": {
           "question": "What is the company profile?",
           "answer": "Under Settings → Company profile you can set up your company name, CVR number, address, logo and bank details. This information is used automatically on your invoices."
+        },
+        "5": {
+          "question": "What happens when I cancel my subscription?",
+          "answer": "If everything is paid, you keep your access until the paid period ends. After that the account continues on Free. If the latest invoice is not paid, the account moves to Free when the cancellation has been processed, unless the invoice is paid before then. To keep your access, pay the invoice first, and cancel when the subscription is shown as Active under Settings, Subscription. The invoice is in the same place under Payment history or Manage payment. Moving to Free deletes no data. If you bought the subscription in the App Store or Google Play, cancel it in the store."
         }
       }
     }

@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import {
+  CorrectionNote,
+  LEGAL_PAGES_UPDATED,
+} from "@/components/marketing/CorrectionNote";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
 import { legalCopyT } from "@/i18n/legal-copy";
@@ -9,7 +13,6 @@ import { type SubProcessor, subProcessors } from "@/lib/legal/sub-processors";
 // Opgjort ud fra den faktiske drift (prod-server, Dokploy, prod-env og kode).
 // Kilder og åbne punkter står i PR'en til issue #682. Ændres driften — ny
 // udbyder, ny region, ny backup — skal siden opdateres samtidig.
-const LAST_UPDATED = "30. december 2026";
 const CONTACT_EMAIL = "timetrack@timetrack.dk";
 
 const TITLE = "Tillid og data: hvor ligger dine data?";
@@ -108,12 +111,13 @@ export default function TillidPage() {
         subtitle="TimeTrack er udviklet og drevet fra Danmark. Her kan du se, hvor dine data ligger, hvem der behandler dem, og hvordan de bliver passet på. Siden er opgjort ud fra den faktiske drift."
       >
         <p className="mt-6 text-sm text-gray-500">
-          Sidst opdateret: {LAST_UPDATED}
+          Sidst opdateret: {LEGAL_PAGES_UPDATED}
         </p>
       </MarketingHero>
 
       <main className="px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl space-y-12">
+          <CorrectionNote />
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-5">
               <p className="text-sm font-semibold text-gray-900">
@@ -331,17 +335,18 @@ export default function TillidPage() {
                 Den daglige databasedump krypteres på serveren med age, før den
                 uploades til Hetzner Object Storage i Helsinki, altså et andet
                 sted end serveren i Tyskland. Serveren har kun den offentlige
-                nøgle; den private nøgle opbevares separat. Opbevaring 30 dage.
+                nøgle; den private nøgle opbevares separat. Dumpen gemmes i
+                omkring en måned.
               </li>
               <li>
-                Dumps fra før 11. oktober 2026 er ikke krypteret på den måde.
-                Der laves ikke flere af dem, men de ligger stadig i
-                objektlageret, indtil de er slettet.
+                Nogle ældre kopier er endnu ikke slettet, og ikke alle er
+                krypterede. Det gælder også kopier, jeg tager før nogle
+                udgivelser.
               </li>
               <li>
                 Derudover er der en libsodium-krypteret løbende backup (PITR),
-                så databasen kan gendannes til et bestemt tidspunkt. Den gemmes
-                i 14 dage.
+                så databasen kan gendannes til et bestemt tidspunkt. Kopierne
+                bliver op til omkring en måned gamle.
               </li>
               <li>
                 Hetzner tager også en daglig backup af hele serveren og gemmer
@@ -357,7 +362,7 @@ export default function TillidPage() {
                 database. For den krypterede daglige dump tjekkes hver måned, at
                 den findes, er ny og er krypteret. En fuld gendannelse af den
                 sker manuelt, fordi den private nøgle ikke ligger på serveren.
-                Seneste automatiske test: 3. oktober 2026.
+                Seneste automatiske test: 1. december 2026.
               </li>
             </ul>
           </Section>
@@ -382,10 +387,10 @@ export default function TillidPage() {
               anonymiseret.
             </p>
             <p>
-              Slettede data forsvinder fra backuppen, når den sidste backup med
-              dem er udløbet, dvs. senest efter 30 dage. Undtagelsen er de
-              ældre, ukrypterede dumps fra før 11. oktober 2026, indtil de er
-              slettet.
+              Slettede data kan ligge i backuppen bagefter. Den daglige backup
+              af databasen er krypteret og gemmes i omkring en måned. Nogle
+              ældre kopier ligger der stadig. Kopier af mailserveren hos
+              Scaleway kan ligge i op til cirka 65 dage.
             </p>
           </Section>
 

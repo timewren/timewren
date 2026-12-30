@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next-intl")>()),
   useTranslations: () => (key: string, values?: { date?: string }) =>
-    /^(plan|seats|free|reactivate)/.test(key)
+    /^(plan|seats|free|unpaid|reactivate)/.test(key)
       ? `${key} ${JSON.stringify(values ?? {})}`
       : key,
 }));
@@ -78,6 +78,7 @@ function render(
   pauseAvailable: boolean,
   onConfirm = vi.fn(),
   organizationId = "org-a",
+  invoiceUnpaid = false,
 ) {
   act(() =>
     root.render(
@@ -86,6 +87,7 @@ function render(
         isOpen
         onClose={() => {}}
         pauseAvailable={pauseAvailable}
+        invoiceUnpaid={invoiceUnpaid}
         isPending={false}
         formatDate={(date) => date.toISOString().slice(0, 10)}
         onConfirm={onConfirm}
@@ -178,14 +180,14 @@ describe("opsigelse med årsag", () => {
 
 describe("slutdatoer før bekræftelsen (#1683)", () => {
   const day = (d: string) => new Date(`${d}T22:59:59Z`);
-  const open = (preview: Record<string, unknown>) => {
+  const open = (preview: Record<string, unknown>, invoiceUnpaid = false) => {
     mocks.preview = {
       data: null,
       isPending: false,
       isError: false,
       ...preview,
     };
-    render(false);
+    render(false, vi.fn(), "org-a", invoiceUnpaid);
     const radio = document.querySelector(
       'input[value="unused"]',
     ) as HTMLInputElement;
@@ -239,6 +241,48 @@ describe("slutdatoer før bekræftelsen (#1683)", () => {
     act(() => root.unmount());
     root = createRoot(container);
     expect(open({ isError: true })).toContain("freeBodyNoDate {}");
+  });
+
+  it("ubetalt faktura: Gratis med det samme og ingen slutdato for planen (#1763)", () => {
+    const { data: known } = data("2027-03-01", false);
+    const states: [Record<string, unknown>, boolean][] = [
+      // Opslaget er nyere end siden, og fejler det, bruges sidens status
+      [{ data: { ...known, unpaid: true } }, false],
+      [{ data: { ...known, seats: [], unpaid: true } }, false],
+      // Betalte pladser følger med på Gratis, også når de slutter før planen
+      [{ data: { ...data("2027-03-01").data, unpaid: true } }, false],
+      [{ data: { ...data("2027-01-05").data, unpaid: true } }, false],
+      [{ isError: true }, true],
+    ];
+    for (const [preview, invoiceUnpaid] of states) {
+      const text = open(preview, invoiceUnpaid);
+      for (const said of ["unpaidBody", "unpaidKeep", "unpaidInvoice"])
+        expect(text).toContain(said);
+      expect(text).toContain("stopsOnConfirm");
+      for (const promise of [
+        "freeBody",
+        "planLine",
+        "seatsUntilPlan",
+        "seatsAfterPlan",
+        "membersKept",
+        "loadFailed",
+        "undo",
+      ])
+        expect(text).not.toContain(promise);
+      const seats = (preview.data as typeof known | undefined)?.seats[0];
+      if (seats?.usableAfterPlan)
+        expect(text).toContain(
+          `seatsOnFree {"date":"${seats.endsAt.toISOString().slice(0, 10)}"}`,
+        );
+      else expect(text).not.toContain("seatsOnFree");
+      expect(button("confirm").disabled).toBe(false);
+      act(() => root.unmount());
+      root = createRoot(container);
+    }
+    // Betalt, siden siden blev hentet
+    const paid = open({ data: { ...known, unpaid: false } }, true);
+    expect(paid).toContain('freeBody {"date":"2027-01-20"}');
+    expect(paid).not.toContain("unpaidBody");
   });
 
   it("uden ekstra pladser nævnes de ikke", () => {

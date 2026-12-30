@@ -73,7 +73,8 @@
     "seatsStoppedNeedsReview": "Renewal of the extra seats is stopped. We also found a running subscription that we cannot safely match to your plan. It has not been cancelled. Write to us and we will help.",
     "seatsKept": "The extra seats continue.",
     "seatsStopping": "We are stopping the seats. You don’t need to do anything else.",
-    "canceledSeatsStopping": "Your subscription is cancelled. We are stopping the extra seats. You don’t need to do anything else."
+    "canceledSeatsStopping": "Your subscription is cancelled. We are stopping the extra seats. You don’t need to do anything else.",
+    "canceledUnpaid": "Subscription cancelled. The latest invoice is not paid, so the account moves to Free when the cancellation has been processed."
   },
   "trial": {
     "daysLeft": "{count, plural, one {You have # day left of your trial period} other {You have # days left of your trial period}}",
@@ -88,7 +89,10 @@
     "expiresUnknown": "Your subscription expires on an unknown date",
     "reactivateHint": "You can reactivate your subscription before then",
     "reactivating": "Reactivating...",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "unpaid": "Your subscription is cancelled, but the latest invoice is not paid",
+    "unpaidBody": "The account moves to Free when the cancellation has been processed, unless the invoice is paid before then. The invoice is on this page under Payment history or Manage payment.",
+    "unpaidReactivateHint": "You can reactivate the subscription until the cancellation has been processed."
   },
   "plan": {
     "current": "Current plan",
@@ -226,7 +230,10 @@
       "switched_service": "I'm switching to another tool",
       "too_complex": "It is too complicated to use",
       "other": "Other"
-    }
+    },
+    "unpaidBody": "Your latest invoice is not paid. If you cancel now, the account moves to Free when the cancellation has been processed, unless the invoice is paid before then. Free limits the number of users and active clients. Moving to Free deletes no data.",
+    "unpaidKeep": "To keep your access until the paid period ends, pay the invoice first, and cancel when the subscription is shown as Active on this page.",
+    "unpaidInvoice": "The invoice is on this page under Payment history or Manage payment, where you can also update your card."
   },
   "timewren": {
     "plans": {
@@ -329,6 +336,7 @@
     "stoppingBody": "The stop is saved, and you don’t need to do anything else. The result is shown on this page.",
     "delayedTitle": "The seats are not stopped yet",
     "delayedBody": "The stop is saved, but we have not managed to stop the renewal yet. We try again every day. Until then, the seats can still renew.",
-    "stoppedLate": "The seats renewed before we managed to stop them. Write to us, and we will look at the payment."
+    "stoppedLate": "The seats renewed before we managed to stop them. Write to us, and we will look at the payment.",
+    "seatsOnFree": "The extra seats can be used up to and including {date}, also on Free."
   }
 }

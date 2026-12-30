@@ -569,6 +569,7 @@
     "noOrganization": "Din konto har intet arbejdsområde. Genindlæs siden, og prøv igen.",
     "organizationChanged": "Den aktive organisation er skiftet, siden du åbnede siden. Genindlæs siden, og prøv igen.",
     "planInOtherOrganization": "Din konto er allerede knyttet til en plan i en anden organisation. En anden ejer eller administrator i denne organisation kan vælge planen, eller skriv til os.",
+    "extraSeatsAlreadyBought": "Du har allerede det antal ekstra pladser, så der er ikke startet et nyt køb. Vælg et andet antal, hvis du vil ændre det.",
     "extraSeatsPlanCancelled": "Planen er opsagt, så du kan ikke købe ekstra pladser. Genaktivér planen først.",
     "seatsLookupFailed": "Vi kunne ikke hente dine ekstra pladser lige nu.",
     "cancelNothingDone": "Opsigelsen gik ikke igennem. Hverken plan eller ekstra pladser er opsagt. Du kan sige op igen om lidt eller skrive til os.",

@@ -569,6 +569,7 @@
     "noOrganization": "Your account has no workspace. Reload the page and try again.",
     "organizationChanged": "The active organization has changed since you opened this page. Reload the page and try again.",
     "planInOtherOrganization": "Your account is already linked to a plan in another organization. Another owner or admin of this organization can choose the plan, or contact us.",
+    "extraSeatsAlreadyBought": "You already have that number of extra seats, so no new purchase was started. Choose another number if you want to change it.",
     "extraSeatsPlanCancelled": "The plan is cancelled, so you cannot buy extra seats. Reactivate the plan first.",
     "seatsLookupFailed": "We could not get your extra seats right now.",
     "cancelNothingDone": "The cancellation did not go through. Neither the plan nor any extra seats are cancelled. You can cancel again in a moment or write to us.",

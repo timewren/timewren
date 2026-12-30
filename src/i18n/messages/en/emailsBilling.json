@@ -128,7 +128,11 @@
     "calloutTitle": "What happens now?",
     "calloutBody": "After {date} the account continues on Free, with room for {clients} active clients and {seats} users. Your data stays in place, and you can still export it.",
     "paidSeats": "Extra seats you have already paid for come on top: {count} until and including {date}.",
-    "subject": "Your TimeTrack subscription has been cancelled"
+    "subject": "Your TimeTrack subscription has been cancelled",
+    "unpaidBody": "Your {brand} subscription has been cancelled. Your latest invoice is not paid, so the account moves to Free when the cancellation has been processed.",
+    "unpaidKeep": "If the invoice is paid before the cancellation has been processed, you have access to all features until **{date}** instead. If you pay later, access does not reopen by itself.",
+    "unpaidCallout": "Free has room for {clients} active clients and {seats} users. Moving to Free deletes no data, and you can still export it.",
+    "unpaidInvoice": "You can find the invoice under [page]Settings, Subscription[/page], in Payment history or under Manage payment."
   },
   "planEnding": {
     "preview": "After that, the account continues on Free, and your data stays in place.",

@@ -461,6 +461,7 @@
     "noOrganization": "Tu cuenta no tiene espacio de trabajo. Recarga la página e inténtalo de nuevo.",
     "organizationChanged": "La organización activa ha cambiado desde que abriste la página. Vuelve a cargar la página e inténtalo de nuevo.",
     "planInOtherOrganization": "Tu cuenta ya está vinculada a un plan de otra organización. Otra persona propietaria o administradora de esta organización puede elegir el plan, o escríbenos.",
+    "extraSeatsAlreadyBought": "Ya tienes ese número de plazas adicionales, así que no se ha iniciado una compra nueva. Elige otro número si quieres cambiarlo.",
     "extraSeatsPlanCancelled": "El plan está cancelado, así que no puedes comprar plazas adicionales. Reactiva primero el plan.",
     "seatsLookupFailed": "No hemos podido obtener tus plazas adicionales en este momento.",
     "cancelNothingDone": "La cancelación no se ha realizado. No se han cancelado ni el plan ni las plazas adicionales. Puedes cancelar de nuevo en un momento o escribirnos.",

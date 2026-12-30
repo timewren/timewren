@@ -18,7 +18,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn() }),
 }));
-vi.mock("next-intl", () => ({
+vi.mock("next-intl", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-intl")>()),
   useTranslations: () => (key: string) =>
     key.startsWith("format.") ? "yyyy-MM-dd" : key,
   useLocale: () => "da",
@@ -193,6 +194,47 @@ describe("abonnementssiden", () => {
       isPaused: false,
       ...state,
     });
+
+    it.each([
+      ["active", true, "pendingCancel.expiresOn", "pendingCancel.unpaid"],
+      ["past_due", true, "pendingCancel.unpaidBody", "pendingCancel.expiresOn"],
+      ["active", false, "cancel.description", "cancel.unpaidBody"],
+      ["past_due", false, "cancel.unpaidBody", "cancel.description"],
+    ])(
+      "%s, opsagt %s: siden lover kun adgang til slutdatoen, når der er betalt (#1763)",
+      async (status, cancelled, said, unsaid) => {
+        const details = plan(cancelled);
+        mocks.details = { ...details, data: { ...details.data, status } };
+        await render();
+        expect(container.textContent).toContain(said);
+        expect(container.textContent).not.toContain(unsaid);
+      },
+    );
+
+    it.each([
+      ["past_due", "unpaidBody"],
+      ["active", "freeBodyNoDate"],
+    ])(
+      "%s: vinduet kender fakturaens status fra siden (#1763)",
+      async (status, said) => {
+        const details = plan(false);
+        mocks.details = { ...details, data: { ...details.data, status } };
+        await render();
+        const click = (find: () => HTMLElement | null | undefined) =>
+          act(async () => find()?.click());
+        await click(() => button("cancel.title"));
+        await click(() => document.querySelector('input[value="unused"]'));
+        await click(() =>
+          [...document.querySelectorAll("button")].find(
+            (b) => b.textContent === "next",
+          ),
+        );
+        const texts = [...document.querySelectorAll("p")].map(
+          (p) => p.textContent,
+        );
+        expect(texts).toContain(said);
+      },
+    );
 
     it("spærrer Genaktivér, mens opslaget prøves igen med ældre data", async () => {
       mocks.details = plan(true);

@@ -30,6 +30,7 @@ describe("listen over databehandlere", () => {
   // Kendte forskelle, til næste version af aftalen er varslet
   const MISSING_IN_DPA = [
     "netcup",
+    "scaleway",
     "fejlspor",
     "revenuecat",
     "appStore",

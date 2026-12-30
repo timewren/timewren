@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import {
+  CorrectionNote,
+  LEGAL_PAGES_UPDATED,
+} from "@/components/marketing/CorrectionNote";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
 import { legalCopyT } from "@/i18n/legal-copy";
@@ -22,12 +26,13 @@ export default function GDPRPage() {
 
       <MarketingHero
         title="GDPR Compliance"
-        subtitle="Sidst opdateret: 30. december 2026. TimeTrack overholder den europæiske databeskyttelsesforordning (GDPR)"
+        subtitle={`Sidst opdateret: ${LEGAL_PAGES_UPDATED}. TimeTrack overholder den europæiske databeskyttelsesforordning (GDPR)`}
       />
 
       {/* Content Section */}
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <div className="typeset typeset-doc mx-auto max-w-4xl">
+          <CorrectionNote />
           <div className="rounded-2xl border border-brand-200 bg-brand-50 p-6">
             <p className="text-sm text-slate-700">
               <strong>TL;DR:</strong> Dine data tilhører dig. Vi beskytter dem,
@@ -256,8 +261,9 @@ export default function GDPRPage() {
               (EU). Filer og backup ligger i Helsinki, Finland (EU)
             </li>
             <li>
-              <strong>Backups:</strong> Daglig automatisk backup af databasen,
-              de seneste 30 gemmes. Gendannelse testes automatisk hver måned
+              <strong>Backups:</strong> Daglig automatisk backup af databasen.
+              Den er krypteret og gemmes i omkring en måned. Gendannelse af den
+              løbende backup testes automatisk hver måned
             </li>
             <li>
               <strong>Adgangskontrol:</strong> Multi-factor authentication

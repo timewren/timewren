@@ -26,6 +26,46 @@ import type postgres from "postgres";
  */
 export const MIGRATION_LOCK_KEY = 630_573_001;
 
+/** Forbindelsens navn i pg_stat_activity, så den kan kendes fra appens egne. */
+export const MIGRATION_APPLICATION_NAME = "timetrack-migrate";
+
+/**
+ * Hvor længe en sætning venter på en tabel. Mens den venter, fx på en
+ * databasekopi, stiller alle nye kald til tabellen sig bag den. Uden grænsen
+ * stod kunderne stille, til kopien var færdig.
+ */
+export const TABLE_LOCK_TIMEOUT_MS = 5_000;
+
+/**
+ * migrate-safe.ts blev afbrudt, men ingen migration mangler. startup.sh sender
+ * en alarm og starter appen, også med MIGRATION_FAILURE=stop.
+ */
+export const REPAIRS_INTERRUPTED_EXIT_CODE = 75;
+
+const INTERRUPTED = new Set([
+  "55P03", // lock_not_available: TABLE_LOCK_TIMEOUT_MS er gået
+  "57014", // query_canceled: pg_cancel_backend
+  "57P01", // admin_shutdown: pg_terminate_backend
+  "CONNECTION_CLOSED",
+  "CONNECTION_DESTROYED",
+  "CONNECTION_ENDED",
+]);
+
+/**
+ * Blev sætningen afbrudt udefra? Så skal hele forløbet standse. Det næste
+ * forsøg ville ellers vente lige så længe, og postgres.js åbner selv en ny
+ * forbindelse uden migrationslåsen. Drizzle lægger databasens fejl i `cause`.
+ */
+export function isInterrupted(error: unknown): boolean {
+  let current = error;
+  for (let depth = 0; current && depth < 5; depth++) {
+    const { code, cause } = current as { code?: unknown; cause?: unknown };
+    if (typeof code === "string" && INTERRUPTED.has(code)) return true;
+    current = cause;
+  }
+  return false;
+}
+
 /** Hvor længe en instans venter på en anden, før den giver op. */
 export const DEFAULT_LOCK_TIMEOUT_MS = 5 * 60_000;
 const DEFAULT_POLL_INTERVAL_MS = 2_000;

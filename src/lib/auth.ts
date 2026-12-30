@@ -75,6 +75,7 @@ import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { claimSeat, releaseSeat } from "./auth/seat-claim";
 import { SIGN_IN_AGAIN_CODE } from "./auth/sign-in-again";
+import { endSessionBeforeSignOut } from "./auth/sign-out";
 import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
 import { signupLocaleFromRequest } from "./auth/signup-locale";
 import { microsoftTenant, socialClient } from "./auth/social-providers";
@@ -1410,6 +1411,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     // link — kun via Microsoft. Kun aktiv når Microsoft-login er konfigureret,
     // så en fejlkonfiguration aldrig kan lukke et helt domæne ude.
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-out") return endSessionBeforeSignOut(ctx);
       // Impersonation kræver en årsag (header fra admin-UI'et), så auditten
       // er komplet, også når endpointet kaldes uden om UI'et (#1375).
       if (ctx.path === "/admin/impersonate-user") {

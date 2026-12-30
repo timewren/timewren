@@ -25,7 +25,7 @@
     "server": "Something went wrong at TimeTrack. Please try again shortly.",
     "serverWithId": "Something went wrong at TimeTrack. If it keeps happening, send me the error id {id}.",
     "copyFailed": "The text was not copied. Your browser did not allow access to the clipboard. Select the text and copy it yourself.",
-    "signOutFailed": "You are still signed in. The server could not be reached, so check your connection before you leave the computer.",
+    "signOutFailed": "You are still signed in. Signing out did not work. Check your connection and try again before you leave the computer.",
     "validation": "Some fields are not filled in correctly. Check them and try again.",
     "unauthorized": "You are no longer signed in. Please sign in again.",
     "forbidden": "You do not have permission to do this.",

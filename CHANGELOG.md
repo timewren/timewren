@@ -62,6 +62,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - The flex balance counts everything when you check out while the same day is being changed in the timesheet. Before, the hours from one of them could be missing until the day was calculated again.
 - If you are already checked in or out, for example in another tab, the attendance box says so and is updated. Before, checking out showed an error, and the box still said you were checked in.
 - Time of a few seconds is saved as 0.01 hours when it comes from the desktop app, and when the segments of an entry are changed or deleted. Before, saving it could fail.
+- Signing out only says it worked when the session has ended. If it could not be ended, `POST /api/auth/sign-out` answers 503. When you sign out in the web app, you then stay on the page with a message that you are still signed in, so you can try again. This also applies to the page shown after a trial and to changing account from an invitation.
+- The page for accepting an invitation shows error messages as text. Before, some of them could show an internal name instead.
 - Making a time entry from a calendar event without a duration shows a message that says so.
 - Importing from the desktop app saves an invoice, its lines, its time and the link to the app together. If the import is interrupted, the next one continues, and the invoice is made only once. Webhooks and emails are sent after the invoice is saved.
 - Importing from the desktop app again does not change an invoice that is already imported. An invoice that is later sent or paid in the app is no longer updated by importing again; the import says that the two differ. A status that could not be set the first time is still set by the next import.

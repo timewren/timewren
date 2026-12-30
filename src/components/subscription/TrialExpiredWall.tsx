@@ -15,11 +15,11 @@ import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
 import { TimewrenBillingPanel } from "@/components/subscription/TimewrenBillingPanel";
 import { Button } from "@/components/ui/Button";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
-import { signOut } from "@/lib/auth-client";
 import { freeMemberLockedMessage } from "@/lib/billing/plan-gate";
 import { checkoutStarted } from "@/lib/billing/timewren-funnel";
 import { planNameForTier, totalPriceForTierSeats } from "@/lib/config";
 import { kr } from "@/lib/marketing/pricing-copy";
+import { signOutOrTell } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 
 type BillingCycle = "monthly" | "yearly";
@@ -265,9 +265,9 @@ export function TrialExpiredWall({ subscription }: TrialExpiredWallProps) {
           </Link>
           <button
             type="button"
-            onClick={() =>
-              signOut().then(() => window.location.assign("/login"))
-            }
+            onClick={async () => {
+              if (await signOutOrTell()) window.location.assign("/login");
+            }}
             className="inline-flex items-center gap-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
           >
             <LogOut className="h-3.5 w-3.5" />

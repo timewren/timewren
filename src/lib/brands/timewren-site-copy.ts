@@ -82,6 +82,14 @@ export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 export const TELEMETRY_DOCS_URL = `${REPO_URL}/blob/main/docs/telemetry.md`;
 
 /**
+ * Dagen, rettelsen om, hvor mails bliver gemt, blev udgivet (ÅÅÅÅ-MM-DD).
+ * `null`, til den er udgivet; så vises noten på privatlivssiden ikke. Udfyld den
+ * i udgivelsens egen ændring: email-storage.test.ts er rød, når linjen om Resend
+ * i CHANGELOG.md står under en version, og datoen ikke er den samme.
+ */
+export const MAIL_CORRECTED_ON: string | null = null;
+
+/**
  * Dato pr. juridisk tekst (privacy, terms, cookies), vist som "Last updated".
  * Ret den, når teksterne i legal.* ændres.
  */
@@ -89,7 +97,7 @@ export const LEGAL_LAST_UPDATED: Record<
   "privacy" | "terms" | "cookies",
   string
 > = {
-  privacy: "2026-12-22", // Hvad AI-funktioner sender; Fejlspor hos Hetzner i EU
+  privacy: MAIL_CORRECTED_ON ?? "2026-12-30", // Hvor mails bliver gemt
   terms: "2026-12-22",
   cookies: "2026-12-25",
 };

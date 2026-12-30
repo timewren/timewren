@@ -75,7 +75,7 @@ export default function FAQPage() {
         name: "Hvad sker der med min data? (GDPR)",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Database, filer og backup ligger hos Hetzner i Tyskland og Finland (EU) og behandles efter GDPR. Enkelte underleverandører, fx til mail og fejlrapporter, er amerikanske; den fulde liste står på timetrack.dk/tillid. Du ejer altid dine data og kan eksportere eller slette dem, når du vil.",
+          text: "Database, filer og backup ligger hos Hetzner i Tyskland og Finland (EU) og behandles efter GDPR. Enkelte underleverandører er amerikanske, fx Resend, som gemmer vores mails i USA; se databehandlerne på timetrack.dk/tillid. Du ejer altid dine data og kan eksportere eller slette dem, når du vil.",
         },
       },
       {
@@ -316,7 +316,7 @@ export default function FAQPage() {
               {
                 question: "Hvad sker der med min data? (GDPR)",
                 answer:
-                  "Database, filer og backup ligger hos Hetzner i Tyskland og Finland (EU) og behandles efter GDPR. Enkelte underleverandører, fx til mail og fejlrapporter, er amerikanske; den fulde liste står på timetrack.dk/tillid. Du ejer altid dine data og kan eksportere eller slette dem, når du vil.",
+                  "Database, filer og backup ligger hos Hetzner i Tyskland og Finland (EU) og behandles efter GDPR. Enkelte underleverandører er amerikanske, fx Resend, som gemmer vores mails i USA; se databehandlerne på timetrack.dk/tillid. Du ejer altid dine data og kan eksportere eller slette dem, når du vil.",
               },
               {
                 question: "Hvad sker der med mine data, hvis TimeTrack lukker?",

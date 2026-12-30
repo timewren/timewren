@@ -10,7 +10,7 @@
       "Open source"
     ],
     "country": "Denmark",
-    "data": "Database in Germany, files and backups in Finland",
+    "data": "Database in Germany, files and backups in Finland, emails in the US",
     "yes": "Yes",
     "checked": "Checked December 2026",
     "unknown": "A dash means the sources below did not confirm this option.",
@@ -47,7 +47,7 @@
     "self": "Selbst hosten",
     "rows": ["Firmensitz", "Datenstandort", "Selbst hosten", "Open Source"],
     "country": "Dänemark",
-    "data": "Datenbank in Deutschland, Dateien und Backups in Finnland",
+    "data": "Datenbank in Deutschland, Dateien und Backups in Finnland, E-Mails in den USA",
     "yes": "Ja",
     "checked": "Geprüft im Dezember 2026",
     "unknown": "Ein Strich bedeutet, dass die folgenden Quellen diese Option nicht bestätigen.",
@@ -90,7 +90,7 @@
       "Código abierto"
     ],
     "country": "Dinamarca",
-    "data": "Base de datos en Alemania, archivos y copias de seguridad en Finlandia",
+    "data": "Base de datos en Alemania, archivos y copias de seguridad en Finlandia, correos en EE. UU.",
     "yes": "Sí",
     "checked": "Revisado en diciembre de 2026",
     "unknown": "Un guion indica que las fuentes siguientes no confirman esta opción.",

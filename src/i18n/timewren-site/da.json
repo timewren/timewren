@@ -618,6 +618,7 @@
     "englishPrevails": "Ved uoverensstemmelser er den engelske version gældende.",
     "englishVersion": "Engelsk version",
     "lastUpdated": "Sidst opdateret: {date}",
+    "mailCorrection": "Rettet {date}: Vi skrev før kun Irland som sted for vores mails. De sendes derfra, men Resend gemmer dem i USA, også indholdet. Kun teksten er rettet. Leverandøren er den samme.",
     "privacy": {
       "title": "Privatlivspolitik",
       "intro": "Denne politik beskriver, hvilke personoplysninger Mahope indsamler, når du bruger timewren.com og TimeWren Cloud, hvordan vi bruger dem, hvem vi deler dem med, og hvilke rettigheder du har.",
@@ -653,14 +654,14 @@
         {
           "title": "4. Underdatabehandlere, vi altid bruger",
           "paragraphs": [
-            "Vi deler kun data med tredjeparter, når det er nødvendigt for at drive tjenesten. Disse underdatabehandlere bruges for alle konti i TimeWren Cloud:"
+            "Vi deler kun data med tredjeparter, når det er nødvendigt for at drive tjenesten. Her er underdatabehandlere, der bruges for alle konti i TimeWren Cloud:"
           ],
           "items": [
-            "**Hetzner Online GmbH (Tyskland):** server, database, filer, backup og vores egen mailserver. Databasen ligger i Nürnberg, Tyskland, og filer og backup i Helsinki, Finland. Begge i EU.",
+            "**Hetzner Online GmbH (Tyskland):** server, database, filer, backup og vores egen mailserver. Databasen ligger i Tyskland, og filer og backup i Helsinki, Finland. Begge i EU.",
             "**Stripe Payments Europe, Ltd. (Irland):** betaling for betalte planer: kortoplysninger, faktureringsnavn og -adresse, momsnummer, fakturaer og kvitteringer. Bruges kun, når en konto vælger en betalt plan. Data kan overføres til Stripe, Inc. i USA under EU-U.S. Data Privacy Framework og EU's standardkontraktbestemmelser.",
             "**RevenueCat, Inc. (USA):** holder styr på abonnementer, der er købt i TimeWren-appen via App Store eller Google Play: dit konto-id hos TimeWren, købshistorik og tekniske enhedsoplysninger, men ikke navn, e-mail eller kortoplysninger. Bruges kun, når du køber i appen. Når du sletter din konto, sletter vi også dine købsdata hos RevenueCat. Grundlag: EU-standardkontraktbestemmelser.",
-            "**Resend, Inc. (USA):** afsender mails fra TimeWren Cloud (login-links, notifikationer, påmindelser) og modtager mails, du videresender. Resends EU-region i Irland. Grundlag: EU-standardkontraktbestemmelser og EU-U.S. Data Privacy Framework.",
-            "**Fejlspor (drevet af Mahope, Danmark):** fejlrapportering i en selvhostet, Sentry-kompatibel tjeneste, som Mahope selv driver på egne servere hos Hetzner i EU (fejlspor.mahoje.dk). Ingen fejlrapport sendes til Sentrys egen cloud. En fejlrapport kan indeholde bruger-id, URL og tekniske detaljer; standard-persondata er slået fra.",
+            "**Resend (Plus Five Five, Inc., USA):** afsender mails fra TimeWren Cloud (login-links, notifikationer, påmindelser) og modtager mails, du videresender. Mails sendes fra Irland. Resend gemmer mails, også indholdet, og logge i USA. Grundlag: EU-standardkontraktbestemmelser og EU-U.S. Data Privacy Framework.",
+            "**Fejlspor (drevet af Mahope, Danmark):** fejlrapportering i en selvhostet, Sentry-kompatibel tjeneste, som Mahope selv driver på egne servere hos Hetzner i EU (fejlspor.mahoje.dk). Fejlrapporter fra hjemmesiden og serveren sendes ikke til Sentrys egen cloud. En fejlrapport kan indeholde bruger-id, URL og tekniske detaljer; standard-persondata er slået fra. En fejlbesked kan i sjældne tilfælde indeholde et navn.",
             "**Discord Inc. (USA):** interne driftsbeskeder til os om hændelser i tjenesten, uden navn, e-mail og feedbacktekst. Grundlag: EU-U.S. Data Privacy Framework og EU-standardkontraktbestemmelser."
           ]
         },

@@ -9,7 +9,7 @@ import { type SubProcessor, subProcessors } from "@/lib/legal/sub-processors";
 // Opgjort ud fra den faktiske drift (prod-server, Dokploy, prod-env og kode).
 // Kilder og åbne punkter står i PR'en til issue #682. Ændres driften — ny
 // udbyder, ny region, ny backup — skal siden opdateres samtidig.
-const LAST_UPDATED = "22. december 2026";
+const LAST_UPDATED = "30. december 2026";
 const CONTACT_EMAIL = "timetrack@timetrack.dk";
 
 const TITLE = "Tillid og data: hvor ligger dine data?";
@@ -225,9 +225,9 @@ export default function TillidPage() {
           <Section id="hosting" title="Hosting">
             <p>
               TimeTrack kører på en dedikeret cloud-server hos Hetzner Online
-              GmbH i datacentret i Nürnberg, Tyskland. Databasen (PostgreSQL) og
-              cachen kører på samme server og kan ikke nås direkte fra
-              internettet. Login på serveren kræver en SSH-nøgle.
+              GmbH i et datacenter i Tyskland. Databasen (PostgreSQL) og cachen
+              kører på samme server og kan ikke nås direkte fra internettet.
+              Login på serveren kræver en SSH-nøgle.
             </p>
             <p>
               Filer, du uploader, fx vedhæftninger, ligger i Hetzners
@@ -236,15 +236,15 @@ export default function TillidPage() {
             <p>
               TimeTracks egen mailserver, der tager imod mails til
               @timetrack.dk, og den cookieløse statistik (Umami, som jeg selv
-              driver) kører også på Hetzner-servere i Helsinki.
+              driver) kører også på Hetzner-servere i Helsinki. Mailserveren har
+              en reserve hos netcup i Tyskland.
             </p>
           </Section>
 
           <Section id="databehandlere" title="Databehandlere">
             <p>
-              Det her er de virksomheder, der behandler data for TimeTrack. Står
-              der »Uden for EU«, sker overførslen på det grundlag, der er
-              angivet.
+              Her er virksomheder, der behandler data for TimeTrack. Står der
+              »Uden for EU«, sker overførslen på det grundlag, der er angivet.
             </p>
 
             <h3 className="pt-4 text-lg font-semibold text-gray-900">
@@ -264,8 +264,10 @@ export default function TillidPage() {
               holde data i Danmark, kan du vælge OdinCore (Ordbogen).
             </p>
             <p>
-              Du kan logge ind med e-mail og adgangskode, magisk link eller
-              passkey. Det kræver ingen amerikansk udbyder.
+              Du kan logge ind uden en konto hos Google, Apple, Microsoft,
+              GitHub eller Discord: med e-mail og adgangskode, magisk link eller
+              passkey. Mails med links og koder, også når du bekræfter din
+              e-mail, sendes med amerikanske Resend.
             </p>
           </Section>
 
@@ -276,8 +278,9 @@ export default function TillidPage() {
             </p>
             <ul className="list-disc space-y-2 pl-6">
               <li>
-                <strong>Resend:</strong> Mails sendes allerede fra Resends
-                EU-region. Jeg undersøger en europæisk afsender.
+                <strong>Resend:</strong> Mails sendes fra Irland, men Resend
+                gemmer dem i USA, også indholdet. Jeg undersøger en europæisk
+                afsender.
               </li>
               <li>
                 <strong>Stripe:</strong> Bruges kun til livstidslicensen til
@@ -327,7 +330,7 @@ export default function TillidPage() {
               <li>
                 Den daglige databasedump krypteres på serveren med age, før den
                 uploades til Hetzner Object Storage i Helsinki, altså et andet
-                sted end serveren i Nürnberg. Serveren har kun den offentlige
+                sted end serveren i Tyskland. Serveren har kun den offentlige
                 nøgle; den private nøgle opbevares separat. Opbevaring 30 dage.
               </li>
               <li>

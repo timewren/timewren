@@ -50,7 +50,7 @@ const DESCRIPTION = `Priser på TimeTrack: Gratis, Privat ${PLAN_PRICES.privat.p
 const SEATS_ANSWER = `Team koster ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}, op til ${TEAM_MAX_SEATS}). Virksomhed koster ${PLAN_PRICES.virksomhed.price} (${PLAN_PRICES.virksomhed.extra}). Er I flere end ${BUSINESS_MAX_SEATS}, så skriv til mig. ${VAT_NOTE}`;
 
 const DATA_ANSWER =
-  "Databasen ligger hos Hetzner i Tyskland, og filer og backup hos Hetzner i Finland. Enkelte underleverandører, fx til mail og fejlrapporter, er amerikanske.";
+  "Databasen ligger hos Hetzner i Tyskland, og filer og backup hos Hetzner i Finland. Enkelte underleverandører er amerikanske, fx Resend, som gemmer vores mails i USA.";
 
 export const metadata: Metadata = {
   title: "Priser",
@@ -245,7 +245,7 @@ const faqItems = [
       <>
         {DATA_ANSWER}{" "}
         <Link className={mk.link} href="/tillid">
-          Se alle databehandlere, backup og sletning
+          Se databehandlere, backup og sletning
         </Link>
         .
       </>

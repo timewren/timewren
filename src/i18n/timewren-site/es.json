@@ -634,6 +634,7 @@
     "englishPrevails": "En caso de discrepancias, prevalece la versión inglesa.",
     "englishVersion": "Versión inglesa",
     "lastUpdated": "Última actualización: {date}",
+    "mailCorrection": "Corregido el {date}: Antes indicábamos solo Irlanda como ubicación de nuestros correos. Se envían desde allí, pero Resend los almacena en EE. UU., incluido su contenido. Solo hemos corregido el texto. El proveedor es el mismo.",
     "privacy": {
       "title": "Política de privacidad",
       "intro": "Esta política explica qué datos personales recoge Mahope cuando utiliza timewren.com y TimeWren Cloud, cómo los utilizamos, con quién los compartimos y qué derechos tiene.",
@@ -669,14 +670,14 @@
         {
           "title": "4. Subencargados que utilizamos siempre",
           "paragraphs": [
-            "Solo compartimos datos con terceros cuando es necesario para prestar el servicio. Estos subencargados se utilizan para todas las cuentas de TimeWren Cloud:"
+            "Solo compartimos datos con terceros cuando es necesario para prestar el servicio. Aquí figuran subencargados que se utilizan para todas las cuentas de TimeWren Cloud:"
           ],
           "items": [
-            "**Hetzner Online GmbH (Alemania):** servidor, base de datos, archivos, copias de seguridad y nuestro propio servidor de correo. La base de datos está en Núremberg, Alemania, y los archivos y las copias de seguridad están en Helsinki, Finlandia. Ambas ubicaciones están en la UE.",
+            "**Hetzner Online GmbH (Alemania):** servidor, base de datos, archivos, copias de seguridad y nuestro propio servidor de correo. La base de datos está en Alemania, y los archivos y las copias de seguridad están en Helsinki, Finlandia. Ambas ubicaciones están en la UE.",
             "**Stripe Payments Europe, Ltd. (Irlanda):** pagos de los planes de pago: datos de la tarjeta, nombre y dirección de facturación, número de IVA, facturas y recibos. Solo se usa cuando una cuenta elige un plan de pago. Los datos pueden transferirse a Stripe, Inc. en EE. UU. en virtud del EU-U.S. Data Privacy Framework y las cláusulas contractuales tipo de la UE.",
             "**RevenueCat, Inc. (EE. UU.):** gestiona las suscripciones compradas en la app de TimeWren a través del App Store o Google Play: su ID de cuenta de TimeWren, su historial de compras y datos técnicos del dispositivo, pero no su nombre, correo electrónico ni datos de la tarjeta. Solo se usa cuando usted compra en la app. Cuando elimina su cuenta, también eliminamos sus datos de compra en RevenueCat. Base: cláusulas contractuales tipo de la UE.",
-            "**Resend, Inc. (EE. UU.):** envía correos electrónicos desde TimeWren Cloud (enlaces de inicio de sesión, notificaciones, recordatorios) y recibe los correos que usted le reenvía. Región de la UE de Resend en Irlanda. Base: cláusulas contractuales tipo de la UE y el Marco de Privacidad de Datos UE-EE. UU.",
-            "**Fejlspor (gestionado por Mahope, Dinamarca):** informes de errores en un servicio autoalojado compatible con Sentry, que Mahope gestiona por su cuenta en servidores propios en Hetzner, en la UE (fejlspor.mahoje.dk). Ningún informe de errores va a la nube de Sentry. Un informe puede contener un ID de usuario, la URL y detalles técnicos; la recogida predeterminada de datos personales está desactivada.",
+            "**Resend (Plus Five Five, Inc., EE. UU.):** envía correos electrónicos desde TimeWren Cloud (enlaces de inicio de sesión, notificaciones, recordatorios) y recibe los correos que usted le reenvía. Los correos se envían desde Irlanda. Resend almacena los correos, incluido su contenido, y los registros en EE. UU. Base: cláusulas contractuales tipo de la UE y el Marco de Privacidad de Datos UE-EE. UU.",
+            "**Fejlspor (gestionado por Mahope, Dinamarca):** informes de errores en un servicio autoalojado compatible con Sentry, que Mahope gestiona por su cuenta en servidores propios en Hetzner, en la UE (fejlspor.mahoje.dk). Los informes de errores del sitio web y del servidor no van a la nube de Sentry. Un informe puede contener un ID de usuario, la URL y detalles técnicos; la recogida predeterminada de datos personales está desactivada. En raras ocasiones, un mensaje de error puede contener un nombre.",
             "**Discord Inc. (EE. UU.):** mensajes internos de operaciones dirigidos a nosotros sobre eventos del servicio, sin nombre, correo electrónico ni texto de comentarios. Base: Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo de la UE."
           ]
         },

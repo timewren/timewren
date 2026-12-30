@@ -53,7 +53,13 @@
     "hetzner": {
       "name": "Hetzner Online GmbH (Tyskland)",
       "purpose": "Server, database, filer og backup. Også TimeTracks egen mailserver, statistik og fejlrapportering.",
-      "location": "Tyskland (Nürnberg) og Finland (Helsinki)",
+      "location": "Tyskland og Finland (Helsinki)",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
+    "netcup": {
+      "name": "netcup GmbH (Tyskland)",
+      "purpose": "TimeTracks anden mailserver. Den kan modtage og have en kopi af mails, der sendes til TimeTracks egne adresser, også mails, du sender til TimeTrack for at oprette opgaver.",
+      "location": "Tyskland",
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
     },
     "alunta": {
@@ -63,9 +69,9 @@
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
     },
     "resend": {
-      "name": "Resend, Inc. (USA)",
+      "name": "Resend (Plus Five Five, Inc., USA)",
       "purpose": "Sender og modtager e-mails fra TimeTrack, fx login-links, notifikationer og påmindelser.",
-      "location": "Resends EU-region i Irland. Virksomheden er amerikansk",
+      "location": "Mails sendes fra Irland. Resend gemmer mails, også indholdet, og logge i USA",
       "basis": "EU-U.S. Data Privacy Framework og EU's standardkontraktbestemmelser"
     },
     "fejlspor": {
@@ -73,6 +79,12 @@
       "purpose": "Fejlrapporter, så fejl kan rettes. Mahopes egen tjeneste på egne servere. En rapport kan indeholde bruger-id og teknisk kontekst.",
       "location": "Hetzner i EU",
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
+    "sentry": {
+      "name": "Functional Software, Inc. / Sentry (USA)",
+      "purpose": "Fejlrapporter fra mobilappen i version 1.0.2 og tidligere.",
+      "location": "USA",
+      "basis": "EU-U.S. Data Privacy Framework, med EU-standardkontraktbestemmelser som reserve"
     },
     "umami": {
       "name": "Umami (Mahope, Danmark)",
@@ -94,7 +106,7 @@
     },
     "cloudflare": {
       "name": "Cloudflare, Inc. (USA)",
-      "purpose": "DNS for timetrack.dk og netværksbeskyttelse foran statistikserveren. Selve TimeTrack går ikke gennem Cloudflare.",
+      "purpose": "DNS for timetrack.dk. Fejlrapporter og besøg på www.timetrack.dk går gennem Cloudflares netværk, også fejlrapporter fra kundeportaler på egne domæner. timetrack.dk, app.timetrack.dk og statistikken gør ikke.",
       "location": "Globalt netværk",
       "basis": "EU-U.S. Data Privacy Framework"
     },

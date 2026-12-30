@@ -23,7 +23,7 @@ export default function PrivacyPage() {
 
       <MarketingHero
         title="Privatlivspolitik"
-        subtitle="Sidst opdateret: 26. december 2026"
+        subtitle="Sidst opdateret: 30. december 2026"
       />
 
       {/* Content Section */}
@@ -116,8 +116,8 @@ export default function PrivacyPage() {
           </h2>
           <p className="text-slate-600">
             Vi deler kun dine data med tredjeparter, når det er nødvendigt for
-            at levere vores service. Nedenfor finder du en komplet liste over
-            alle databehandlere.
+            at levere vores service. Nedenfor kan du se databehandlere, og hvad
+            de bruges til.
           </p>
 
           <h3 className="mb-3 mt-6 text-xl font-semibold text-slate-900">

@@ -29,13 +29,13 @@ describe("listen over databehandlere", () => {
 
   // Kendte forskelle, til næste version af aftalen er varslet
   const MISSING_IN_DPA = [
+    "netcup",
     "fejlspor",
     "revenuecat",
     "appStore",
     "googlePlay",
     "messagebird",
   ];
-  const ONLY_IN_DPA = ["Functional Software, Inc. / Sentry (USA)"];
 
   const annex = DPA_MARKDOWN.slice(DPA_MARKDOWN.indexOf("## Bilag C"));
   const rows = annex
@@ -53,7 +53,7 @@ describe("listen over databehandlere", () => {
     }
     expect(
       rows.filter((row) => !listed.some((name) => row.startsWith(name))),
-    ).toEqual(ONLY_IN_DPA);
+    ).toEqual([]);
     expect(
       SUB_PROCESSORS.filter((p) => p.dpa === null).map((p) => p.id),
     ).toEqual(MISSING_IN_DPA);

@@ -22,7 +22,7 @@ export default function GDPRPage() {
 
       <MarketingHero
         title="GDPR Compliance"
-        subtitle="Sidst opdateret: 22. december 2026. TimeTrack overholder den europæiske databeskyttelsesforordning (GDPR)"
+        subtitle="Sidst opdateret: 30. december 2026. TimeTrack overholder den europæiske databeskyttelsesforordning (GDPR)"
       />
 
       {/* Content Section */}
@@ -252,8 +252,8 @@ export default function GDPRPage() {
               <strong>Kryptering:</strong> SSL/TLS for all datatransmission
             </li>
             <li>
-              <strong>Hosting:</strong> Databasen hostes hos Hetzner i Nürnberg,
-              Tyskland (EU). Filer og backup ligger i Helsinki, Finland (EU)
+              <strong>Hosting:</strong> Databasen hostes hos Hetzner i Tyskland
+              (EU). Filer og backup ligger i Helsinki, Finland (EU)
             </li>
             <li>
               <strong>Backups:</strong> Daglig automatisk backup af databasen,
@@ -277,8 +277,8 @@ export default function GDPRPage() {
             Databehandlere
           </h2>
           <p className="text-slate-600">
-            Komplet liste over alle databehandlere. Alle er GDPR-compliant og vi
-            har indgået databehandleraftaler hvor relevant.
+            Her kan du se virksomheder, der behandler data for TimeTrack, og
+            hvad de bruges til.
           </p>
 
           <h3 className="mb-3 mt-6 text-xl font-semibold text-slate-900">
@@ -356,7 +356,7 @@ export default function GDPRPage() {
           <p className="mt-6 text-slate-600">
             Vi bruger ikke Google Analytics eller Facebook Pixel. Googles
             annoncetag (Google Ads) indlæses kun, hvis du siger ja til
-            marketing. Den fulde liste over databehandlere med land står på{" "}
+            marketing. Databehandlerne står med land på{" "}
             <Link
               href="/tillid"
               className="text-brand-600 hover:text-brand-700"

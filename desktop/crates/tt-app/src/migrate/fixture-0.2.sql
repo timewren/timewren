@@ -32,6 +32,9 @@ INSERT INTO time_entries (id, project_id, client_id, klippekort_id, description,
   ('e-kører', 'p-shop', 'c-bager', NULL, 'Kører stadig', '2026-03-05T10:00:00', NULL, NULL, 1, 1, 'timer'),
   ('e-gammel', 'p-slut', 'c-gammel', NULL, 'Sidste opgave', '2026-01-10T10:00:00', '2026-01-10T11:00:00', 3600, 1, 0, 'manual');
 
+-- Ikke ændret, siden de blev faktureret.
+UPDATE time_entries SET updated_at = datetime(start_time);
+
 INSERT INTO invoice_drafts (id, client_id, title, status, subtotal, total, invoice_number, created_at) VALUES
   ('i-1', 'c-bager', 'Marts', 'sent', 1800, 2250, 'F-7', '2026-03-31 12:00:00'),
   ('i-2', 'c-gammel', 'Januar', 'exported', 900, 1125, 'F-8', '2026-01-31 12:00:00');

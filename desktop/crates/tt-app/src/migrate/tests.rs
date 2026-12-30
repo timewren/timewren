@@ -850,7 +850,9 @@ fn andre_daarlige_raekker_stopper_heller_ikke() {
     for part in [
         "• 1 beskadiget række i de gamle data\n",
         "• Klippekort \"Tomt kort\" (",
-        "• 1 registrering på faktura \"F-7\",",
+        "• 1 registrering på faktura \"F-7\". Selve fakturaen er flyttet",
+        // Linjen til 900 er lagt til, uden at 0.2 har talt den med.
+        "mærket \"Tjek beløbet\"",
         "1 registrering kunne ikke flyttes (15. juni 2026)",
     ] {
         assert!(notice.contains(part), "{part}: {notice}");
@@ -876,7 +878,7 @@ fn hele_beskeden_er_paa_brugerens_sprog() {
     crate::i18n::set(Language::Da);
     assert!(kunder(new.path()).contains(&"Customer without a name".to_string()));
     assert!(notice.contains("• Punch card \"Nul\" ("), "{notice}");
-    assert!(notice.contains("• Invoice \"F-9\", which has no entries"), "{notice}");
+    assert!(notice.contains("Your default hourly rate of 850"), "{notice}");
     for dansk in ["Klippekort", "Faktura", "flyttet", "registrering"] {
         assert!(!notice.contains(dansk), "{dansk}: {notice}");
     }
@@ -931,4 +933,344 @@ fn dagene_staar_paa_brugerens_sprog() {
         assert!(notice.contains(&dage) && notice.contains(&timer), "{notice}");
         assert!(!notice.contains("2026-05"), "{notice}");
     }
+}
+
+// ------------------------------------------------- beløb flyttes uændret
+
+/// Fakturaen `number`, som den ligger i den nye database: beløb, momssats,
+/// momsbeløb, status, udstedt, betalt, titel og linjernes beløb.
+#[derive(Debug, PartialEq)]
+struct NyFaktura {
+    beloeb: String,
+    momssats: Option<String>,
+    moms: Option<String>,
+    status: String,
+    udstedt: String,
+    betalt: Option<String>,
+    titel: Option<String>,
+    linjer: Vec<(String, String)>,
+}
+
+fn faktura(dir: &Path, number: &str) -> NyFaktura {
+    let c = Connection::open(dir.join("local.db")).unwrap();
+    // Som tal, så "900" og "900.00" er det samme.
+    let tal = |s: String| s.parse::<Decimal>().unwrap().normalize().to_string();
+    let (id, mut f) = c
+        .query_row(
+            "SELECT id, amount, vat_rate, vat_amount, status, issue_date, paid_date, title FROM invoices WHERE invoice_number = ?1",
+            [number],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    NyFaktura {
+                        beloeb: tal(r.get(1)?),
+                        momssats: r.get::<_, Option<String>>(2)?.map(tal),
+                        moms: r.get::<_, Option<String>>(3)?.map(tal),
+                        status: r.get(4)?,
+                        udstedt: r.get::<_, String>(5)?[..10].into(),
+                        betalt: r.get(6)?,
+                        titel: r.get(7)?,
+                        linjer: vec![],
+                    },
+                ))
+            },
+        )
+        .unwrap_or_else(|e| panic!("faktura {number}: {e}"));
+    let mut st = c.prepare("SELECT description, amount FROM invoice_lines WHERE invoice_id = ?1 ORDER BY sort_order").unwrap();
+    f.linjer = st.query_map([&id], |r| Ok((r.get(0)?, tal(r.get(1)?)))).unwrap().map(Result::unwrap).collect();
+    f
+}
+
+fn flyttet(sql: &str) -> (tempfile::TempDir, MigrationReport) {
+    let old = old_dir(sql);
+    let before = snapshot(old.path());
+    let new = tempfile::tempdir().unwrap();
+    let r = run_once(old.path(), new.path(), device());
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(snapshot(old.path()), before, "den gamle mappe er uændret");
+    (new, r)
+}
+
+fn ikke_faktureret(dir: &Path) -> Vec<String> {
+    let c = Connection::open(dir.join("local.db")).unwrap();
+    let mut st = c
+        .prepare("SELECT description FROM time_entries WHERE is_billed = 0 AND is_prepaid = 0 AND is_billable = 1 ORDER BY start_time")
+        .unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+/// F-7 er skrevet, da timeprisen var 900, og F-8 for en kunde uden timepris.
+#[test]
+fn fakturaens_beloeb_foelger_ikke_nutidens_timepris() {
+    for sql in [
+        "",
+        "UPDATE projects SET hourly_rate = 2000; UPDATE clients SET hourly_rate = 3000;",
+        "UPDATE projects SET hourly_rate = NULL; UPDATE clients SET hourly_rate = NULL; DELETE FROM settings WHERE key = 'default_hourly_rate';",
+    ] {
+        let (new, r) = flyttet(sql);
+        let f7 = faktura(new.path(), "F-7");
+        assert_eq!((f7.beloeb.as_str(), f7.moms.as_deref(), f7.status.as_str()), ("1800", Some("450"), "sent"), "{sql}");
+        assert_eq!(f7.linjer, [("Produktsider".into(), "1800".into())], "{sql}");
+        assert_eq!((f7.udstedt.as_str(), f7.titel.as_deref()), ("2026-03-31", Some("Marts")), "{sql}");
+        let f8 = faktura(new.path(), "F-8");
+        assert_eq!((f8.beloeb.as_str(), f8.moms.as_deref(), f8.status.as_str()), ("900", Some("225"), "sent"), "{sql}");
+        assert!(!r.notice().unwrap().contains("F-"), "intet at tjekke: {:?}", r.notice());
+    }
+}
+
+#[test]
+fn en_faktura_paa_nul_og_en_med_anden_moms_flyttes_som_de_er() {
+    let (new, r) = flyttet(
+        "INSERT INTO invoice_drafts (id, client_id, status, subtotal, vat_rate, total, invoice_number, created_at) VALUES
+           ('i-nul', 'c-bager', 'sent', 0, 25, 0, 'F-9', '2026-04-30 12:00:00'),
+           ('i-eu', 'c-bager', 'paid', 1000, 0, 1000, 'F-10', '2026-04-30 12:00:00'),
+           ('i-halv', 'c-bager', 'sent', 200, 12.5, 225, 'F-11', '2026-04-30 12:00:00');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, time_entry_id, sort_order) VALUES
+           ('i-nul', 'Garanti', 3, 0, 0, NULL, 0),
+           ('i-eu', 'Fast pris', NULL, NULL, 1000, NULL, 0),
+           ('i-halv', 'Bog', 2, 100, 200, NULL, 0);",
+    );
+    assert_eq!(r.invoices, 5, "også fakturaer uden registreringer");
+    let nul = faktura(new.path(), "F-9");
+    assert_eq!((nul.beloeb.as_str(), nul.moms.as_deref()), ("0", Some("0")));
+    let eu = faktura(new.path(), "F-10");
+    assert_eq!((eu.beloeb.as_str(), eu.momssats.as_deref(), eu.moms.as_deref()), ("1000", Some("0"), Some("0")));
+    assert_eq!((eu.status.as_str(), eu.betalt), ("paid", None), "0.2 gemte ingen betalingsdato, så vi finder ikke på en");
+    assert_eq!(faktura(new.path(), "F-11").momssats.as_deref(), Some("12.5"));
+    // Som skærmen og PDF'en viser den.
+    let repo = open_new(new.path());
+    let inv = block_on(repo.list_invoices()).unwrap().into_iter().find(|i| i.invoice_number == "F-11").unwrap();
+    let lines = block_on(repo.invoice_lines(&inv.id)).unwrap();
+    let shown = crate::backend::repo::map::invoice(&inv, &lines, Local::now().date_naive(), Some(250));
+    assert_eq!((shown.subtotal(), shown.vat(), shown.total(), shown.vat_permille), (20_000, Some(2_500), 22_500, Some(125)));
+}
+
+/// 0.2 samlede poster med samme tekst på én linje og gemte kun den første.
+#[test]
+fn samlede_poster_kan_ikke_faktureres_igen() {
+    let entries = "INSERT INTO time_entries (id, project_id, client_id, description, start_time, end_time, duration, is_billable, is_running, source) VALUES
+           ('s-1', 'p-shop', 'c-bager', 'Møde', '2026-05-04T09:00:00', '2026-05-04T10:00:00', 3600, 1, 0, 'manual'),
+           ('s-2', 'p-shop', 'c-bager', 'Møde', '2026-05-05T09:00:00', '2026-05-05T09:20:00', 1200, 1, 0, 'manual'),
+           ('s-3', 'p-shop', 'c-bager', 'Møde', '2026-05-06T09:00:00', '2026-05-06T10:00:00', 3600, 1, 0, 'manual'),
+           ('s-4', 'p-shop', 'c-bager', 'Møde', '2026-06-06T09:00:00', '2026-06-06T10:00:00', 3600, 1, 0, 'manual');
+         UPDATE time_entries SET updated_at = '2026-05-07 08:00:00';
+         {efter}
+         INSERT INTO invoice_drafts (id, client_id, status, subtotal, total, invoice_number, created_at) VALUES
+           ('i-maj', 'c-bager', 'sent', {sum}, {total}, 'F-9', '2026-05-31T12:00:00+00:00');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, time_entry_id, sort_order) VALUES
+           ('i-maj', 'Møde', {timer}, 900, {sum}, 's-1', 0);";
+    let sql = |timer: &str, sum: &str, total: &str, efter: &str| {
+        entries.replace("{timer}", timer).replace("{sum}", sum).replace("{total}", total).replace("{efter}", efter)
+    };
+
+    let (new, r) = flyttet(&sql("2.3333333333333335", "2100.0", "2625.0", ""));
+    assert_eq!(faktura(new.path(), "F-9").beloeb, "2100");
+    assert_eq!(ikke_faktureret(new.path()), ["Møde"], "kun den fra juni");
+    assert!(!r.notice().unwrap().contains("F-9"));
+
+    // Kun to af de tre er faktureret, eller en er ændret efter fakturaen. Så
+    // kan vi ikke vide hvilke, og de nævnes i stedet.
+    let ret = "UPDATE time_entries SET updated_at = '2026-06-02T08:00:00+00:00' WHERE id = 's-2';";
+    for (timer, sum, total, efter) in [("2", "1800.0", "2250.0", ""), ("2.3333333333333335", "2100.0", "2625.0", ret)] {
+        let (new, r) = flyttet(&sql(timer, sum, total, efter));
+        assert_eq!(faktura(new.path(), "F-9").beloeb, sum.trim_end_matches(".0"));
+        assert_eq!(ikke_faktureret(new.path()), ["Møde", "Møde", "Møde"], "intet skjules");
+        let notice = r.notice().unwrap();
+        assert!(notice.contains("Registreringen fra 4. maj 2026 er markeret som faktureret. Måske også: 5. maj 2026, 6. maj 2026"), "{notice}");
+        assert!(notice.contains("• F-9: \"Møde\", "), "{notice}");
+    }
+}
+
+/// Tre møder på én linje, fakturaen er sendt 31. maj. `sidst` kører til sidst.
+fn tre_moeder(status: &str, sidst: &str) -> String {
+    format!(
+        "INSERT INTO time_entries (id, project_id, client_id, description, start_time, end_time, duration, is_billable, is_running, source, updated_at) VALUES
+           ('s-1', 'p-shop', 'c-bager', 'Møde', '2026-05-04T09:00:00', '2026-05-04T10:00:00', 3600, 1, 0, 'manual', '2026-05-07 08:00:00'),
+           ('s-2', 'p-shop', 'c-bager', 'Møde', '2026-05-05T09:00:00', '2026-05-05T10:00:00', 3600, 1, 0, 'manual', '2026-05-07 08:00:00'),
+           ('s-3', 'p-shop', 'c-bager', 'Møde', '2026-05-06T09:00:00', '2026-05-06T10:00:00', 3600, 1, 0, 'manual', '2026-05-07 08:00:00');
+         INSERT INTO invoice_drafts (id, client_id, status, subtotal, total, invoice_number, created_at) VALUES
+           ('i-maj', 'c-bager', '{status}', 2900, 3625, 'F-9', '2026-05-31T12:00:00+00:00');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, time_entry_id, sort_order) VALUES
+           ('i-maj', 'Møde', 3, 900, 2700, 's-1', 0), ('i-maj', 'Kørsel', 1, 200, 200, NULL, 1);
+         {sidst}"
+    )
+}
+
+/// Kan linjens timer ikke forklares, får brugeren det altid at vide, også når
+/// der ingen anden registrering er at pege på.
+#[test]
+fn linjer_der_ikke_kan_forklares_naevnes_altid() {
+    let aendret = "updated_at = '2026-06-02 08:00:00'";
+    // Linjens tekst er rettet: de tre registreringer passer stadig sammen.
+    let (new, r) = flyttet(&tre_moeder("sent", "UPDATE invoice_lines SET description = 'Møder i maj' WHERE time_entry_id = 's-1';"));
+    assert!(ikke_faktureret(new.path()).is_empty());
+    assert!(!r.notice().unwrap().contains("F-9"));
+    // (rettelse, dage der nævnes, dage der ikke nævnes)
+    let sager = [
+        // Linjens tekst er rettet, og den dækker kun to af de tre.
+        ("UPDATE invoice_lines SET description = 'Møder i maj', quantity = 2 WHERE time_entry_id = 's-1';".to_string(), vec!["4. maj", "5. maj", "6. maj"], vec![]),
+        // En af registreringerne har fået ny tekst.
+        (format!("UPDATE time_entries SET description = 'Workshop', {aendret} WHERE id = 's-2';"), vec!["4. maj", "6. maj"], vec![]),
+        // En af dem er flyttet til ingen eller en anden kunde.
+        (format!("UPDATE time_entries SET client_id = 'c-gammel', project_id = NULL, {aendret} WHERE id IN ('s-2', 's-3');"), vec!["4. maj"], vec!["5. maj", "6. maj"]),
+        // Den gemte er væk.
+        ("UPDATE time_entries SET end_time = '2026-05-04T08:00:00', duration = -3600 WHERE id = 's-1';".to_string(), vec!["5. maj", "6. maj"], vec![]),
+    ];
+    for (sql, med, uden) in sager {
+        let (_new, r) = flyttet(&tre_moeder("sent", &sql));
+        let notice = r.notice().unwrap();
+        let linje = notice.lines().find(|l| l.starts_with("• F-9: \"")).unwrap_or_else(|| panic!("{sql}: {notice}"));
+        for dag in med {
+            assert!(linje.contains(dag), "{sql}: {linje}");
+        }
+        for dag in uden {
+            assert!(!linje.contains(dag), "{sql}: {linje}");
+        }
+    }
+}
+
+/// Retter brugeren en anden linje på en flyttet kladde, er de samlede
+/// registreringer stadig faktureret. Fjernes deres linje, frigives de alle.
+#[test]
+fn en_flyttet_kladde_slipper_ikke_sine_registreringer() {
+    let (new, _) = flyttet(&tre_moeder("draft", ""));
+    assert!(ikke_faktureret(new.path()).is_empty());
+    let repo = open_new(new.path());
+    let inv = block_on(repo.list_invoices()).unwrap().into_iter().find(|i| i.status == InvoiceStatus::Draft).unwrap();
+    let mut lines = block_on(repo.invoice_lines(&inv.id)).unwrap();
+    lines[1].unit_price = Decimal::from(300);
+    lines[1].amount = Decimal::from(300);
+    block_on(repo.save_invoice_lines(&inv.id, lines.clone())).unwrap();
+    assert!(ikke_faktureret(new.path()).is_empty());
+    lines.remove(0);
+    block_on(repo.save_invoice_lines(&inv.id, lines)).unwrap();
+    assert_eq!(ikke_faktureret(new.path()), ["Møde", "Møde", "Møde"]);
+}
+
+/// To linjer med samme tekst og forskellig pris: fjernes den ene, kan den
+/// anden stadig dække de samlede registreringer, så de frigives ikke.
+#[test]
+fn en_ens_linje_holder_paa_de_samlede_registreringer() {
+    let (new, _) = flyttet(&tre_moeder(
+        "draft",
+        "UPDATE invoice_lines SET quantity = 2 WHERE time_entry_id = 's-1';
+         UPDATE time_entries SET start_time = '2026-05-03T09:00:00', end_time = '2026-05-03T10:00:00' WHERE id = 's-3';
+         UPDATE invoice_lines SET description = 'Møde', quantity = 1, unit_price = 200, time_entry_id = 's-3' WHERE description = 'Kørsel';",
+    ));
+    assert!(ikke_faktureret(new.path()).is_empty());
+    let repo = open_new(new.path());
+    let inv = block_on(repo.list_invoices()).unwrap().into_iter().find(|i| i.status == InvoiceStatus::Draft).unwrap();
+    let mut lines = block_on(repo.invoice_lines(&inv.id)).unwrap();
+    lines.remove(1);
+    block_on(repo.save_invoice_lines(&inv.id, lines)).unwrap();
+    assert_eq!(ikke_faktureret(new.path()), ["Møde"], "kun den, linjen pegede på");
+}
+
+/// Passer satsen og totalen ikke sammen, er 0 % stadig 0 %, og det gamle
+/// totalbeløb nævnes. Fakturaen må ikke sendes til web.
+#[test]
+fn en_usikker_moms_bliver_ikke_til_25_procent() {
+    let (new, r) = flyttet(
+        "INSERT INTO invoice_drafts (id, client_id, status, subtotal, vat_rate, total, invoice_number, created_at) VALUES
+           ('i-a', 'c-bager', 'sent', 1000, 0, 1250, 'F-9', '2026-04-30 12:00:00'),
+           ('i-b', 'c-bager', 'sent', 1000, 0, 'tusind', 'F-10', '2026-04-30 12:00:00');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, sort_order) VALUES
+           ('i-a', 'Bog', 1, 1000, 1000, 0), ('i-b', 'Bog', 1, 1000, 1000, 0);",
+    );
+    for n in ["F-9", "F-10"] {
+        let f = faktura(new.path(), n);
+        assert_eq!((f.momssats.as_deref(), f.titel.as_deref()), (Some("0"), Some("Tjek beløbet")), "{n}");
+    }
+    let notice = r.notice().unwrap();
+    assert!(notice.contains("• F-9 (i alt 1250,00 i de gamle data)\n• F-10"), "{notice}");
+    let bundle = tt_data::import::export_local(&open_new(new.path()), "dev", chrono::Utc::now()).unwrap();
+    let check: Vec<&str> =
+        bundle.invoices.iter().filter(|k| k.item.check).map(|k| k.item.invoice.invoice_number.as_str()).collect();
+    assert_eq!(check.len(), 2, "{check:?}");
+}
+
+#[test]
+fn oererne_passer_med_det_kunden_fik() {
+    // 3 × 33,335 = 100,005. 0.2 viste 100,01 og i alt 125,01.
+    let (new, _) = flyttet(
+        "INSERT INTO invoice_drafts (id, client_id, status, subtotal, total, invoice_number, created_at) VALUES
+           ('i-o', 'c-bager', 'sent', 100.005, 125.00625, 'F-9', '2026-04-30 12:00:00');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, sort_order) VALUES
+           ('i-o', 'A', 1, 33.335, 33.335, 0), ('i-o', 'B', 1, 33.335, 33.335, 1), ('i-o', 'C', 1, 33.335, 33.335, 2);",
+    );
+    let f = faktura(new.path(), "F-9");
+    assert_eq!((f.beloeb.as_str(), f.moms.as_deref()), ("100.01", Some("25")));
+    let sum: Decimal = f.linjer.iter().map(|(_, a)| a.parse::<Decimal>().unwrap()).sum();
+    assert_eq!(sum, Decimal::new(10001, 2), "linjerne giver fakturaens beløb: {f:?}");
+}
+
+#[test]
+fn et_beloeb_der_ikke_kan_laeses_flyttes_med_maerke() {
+    let (new, r) = flyttet(
+        "INSERT INTO invoice_drafts (id, client_id, title, status, subtotal, total, invoice_number, created_at) VALUES
+           ('i-a', 'c-bager', 'April', 'sent', 'ni hundrede', 1125, 'F-9', '2026-04-30 12:00:00'),
+           ('i-b', 'c-bager', NULL, 'sent', 900, 1125, 'F-10', '2026-04-30 12:00:00'),
+           ('i-c', 'c-bager', NULL, 'exported', 500, 625, NULL, '2026-04-30 12:00:00');
+         INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, amount, sort_order) VALUES
+           ('i-a', 'Arbejde', 1, 900, 900, 0), ('i-b', 'Arbejde', 1, 400, 400, 0), ('i-b', 'Mere', 1, 500, '5OO', 1),
+           ('i-c', 'Arbejde', 1, 500, 500, 0);",
+    );
+    let a = faktura(new.path(), "F-9");
+    assert_eq!((a.beloeb.as_str(), a.titel.as_deref()), ("900", Some("Tjek beløbet: April")));
+    let b = faktura(new.path(), "F-10");
+    assert_eq!((b.beloeb.as_str(), b.titel.as_deref()), ("900", Some("Tjek beløbet")), "det gemte beløb vinder");
+    assert_eq!(b.linjer.len(), 3, "forskellen har sin egen linje: {b:?}");
+    assert_eq!(b.linjer[2].1, "500");
+    assert_eq!(faktura(new.path(), "Uden nummer").beloeb, "500");
+    let notice = r.notice().unwrap();
+    assert!(notice.contains("mærket \"Tjek beløbet\"") && notice.contains(":\n• F-9 (i alt 1125,00 i de gamle data)\n• F-10 (i alt 1125,00 i de gamle data)"), "{notice}");
+}
+
+/// Brugte timer på kortet kan være mere end de poster, der ligger i appen.
+#[test]
+fn klippekortets_forbrug_laeses_fra_den_gamle_app() {
+    let (new, _) = flyttet(
+        "UPDATE klippekort SET used_hours = 7.25 WHERE id = 'k-10';
+         UPDATE time_entries SET klippekort_deducted_hours = 1.5 WHERE id = 'e-2';
+         INSERT INTO klippekort (id, client_id, name, total_hours, used_hours, hourly_rate, status, created_at) VALUES
+           ('k-over', 'c-bager', 'Overtrukket', 2, 3, 700, 'used', '2026-02-04 09:00:00');
+         INSERT INTO time_entries (id, client_id, klippekort_id, description, start_time, end_time, duration, is_billable, is_running, source, klippekort_deducted_hours) VALUES
+           ('o-1', 'c-bager', 'k-over', 'Over kortet', '2026-02-10T09:00:00', '2026-02-10T12:00:00', 10800, 1, 0, 'manual', 3);",
+    );
+    let repo = open_new(new.path());
+    let cards = block_on(repo.list_klippekort(None, true)).unwrap();
+    let card = |name: &str| cards.iter().find(|c| c.name == name).unwrap().clone();
+    let d = |s: &str| s.parse::<Decimal>().unwrap();
+    assert_eq!((card("10 timer").used_hours, card("10 timer").remaining_hours), (d("7.25"), d("2.75")));
+    let over = card("Overtrukket");
+    assert_eq!((over.used_hours, over.remaining_hours, over.overdraft_hours), (d("2"), d("0"), Some(d("1"))));
+    let entries: Vec<_> = poster(new.path()).into_iter().filter(|e| e.description.as_deref() == Some("Over kortet")).collect();
+    assert_eq!(entries.len(), 1, "posten deles ikke i to");
+    assert_eq!((entries[0].hours, entries[0].is_prepaid), (d("3"), Some(true)));
+}
+
+/// Standardtimeprisen gjaldt i 0.2, når hverken projekt eller kunde havde en.
+#[test]
+fn standardtimeprisen_fra_indstillingerne_foelger_med() {
+    let (new, r) = flyttet(
+        "UPDATE clients SET hourly_rate = 0 WHERE id = 'c-bager';
+         UPDATE invoice_lines SET unit_price = 700, amount = 700 WHERE invoice_id = 'i-2';
+         UPDATE invoice_drafts SET subtotal = 700, total = 875 WHERE id = 'i-2';
+         INSERT INTO time_entries (id, client_id, description, start_time, end_time, duration, is_billable, is_running, source) VALUES
+           ('u-3', 'c-gammel', 'Uden pris', '2026-02-09T09:00:00', '2026-02-09T10:00:00', 3600, 1, 0, 'manual'),
+           ('u-1', NULL, 'Uden kunde', '2026-02-10T09:00:00', '2026-02-10T10:00:00', 3600, 1, 0, 'manual'),
+           ('u-2', 'c-bager', 'Gratis kunde', '2026-02-11T09:00:00', '2026-02-11T10:00:00', 3600, 1, 0, 'manual');",
+    );
+    let rate = |text: &str| {
+        poster(new.path()).into_iter().find(|e| e.description.as_deref() == Some(text)).unwrap().billable_rate
+    };
+    assert_eq!(rate("Sidste opgave"), Some(Decimal::from(700)), "faktureret: prisen på fakturaen");
+    assert_eq!(rate("Uden pris"), Some(Decimal::from(850)));
+    assert_eq!(rate("Uden kunde"), Some(Decimal::from(850)));
+    assert_eq!(rate("Gratis kunde"), Some(Decimal::ZERO), "0 er en rigtig pris");
+    assert_eq!(rate("Kurv"), Some(Decimal::from(900)), "projektets egen pris");
+    let clients = block_on(open_new(new.path()).list_clients(true)).unwrap();
+    let rate = |name: &str| clients.iter().find(|c| c.name == name).unwrap().default_hourly_rate;
+    assert_eq!((rate("Gammel kunde"), rate("Bageriet")), (None, Some(Decimal::ZERO)), "kundernes egne felter røres ikke");
+    assert!(r.notice().unwrap().contains("standardtimepris på 850,00"), "{:?}", r.notice());
 }

@@ -28,10 +28,11 @@ use chrono::{DateTime, Datelike as _, Local, NaiveDate, NaiveDateTime, Utc};
 use futures_lite::future::block_on;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive as _;
 use serde::{Deserialize, Serialize};
 use tt_data::{
-    EntryFilter, LocalRepo, MatchingRule, NewClient, NewInvoiceDraft, NewPrepaidPackage, NewProject,
-    NewTimeEntry, ProjectStatus, Repository, RuleKind, RuleSource,
+    EntryFilter, LocalRepo, MatchingRule, NewClient, NewPrepaidPackage, NewProject,
+    NewTimeEntry, PrepaidPackage, ProjectStatus, Repository, RuleKind, RuleSource, money::round_money,
 };
 
 use crate::backend::aktivitet::local_instants;
@@ -65,6 +66,10 @@ pub struct NotMoved {
     pub file: Option<String>,
     /// Klippekort, fakturaer og ulæselige rækker, én sætning pr. stk.
     pub other: Vec<String>,
+    /// Flyttede fakturaer, hvis tal ikke kunne læses eller ikke passer sammen.
+    pub check_amount: Vec<String>,
+    /// Flyttede fakturaer med de registreringer, de måske også dækker.
+    pub check_billed: Vec<String>,
 }
 
 /// Resultatet, gemt i `MARKER`.
@@ -100,6 +105,9 @@ pub struct MigrationReport {
     pub local_only_rules: u32,
     /// 0.2's fakturaopsætning (afsender, bank, nummerering) er flyttet. // gendan
     pub invoice_profile: bool,
+    /// 0.2's standardtimepris i øre. Den nye app viser den ikke i
+    /// indstillingerne, så beskeden nævner den.
+    pub default_rate: Option<i64>,
     pub not_moved: NotMoved,
     /// Den nye database havde allerede data. Har brugeren selv tastet noget
     /// ind igen, står det nu dobbelt.
@@ -167,6 +175,9 @@ impl MigrationReport {
         } else if self.settings && !self.was_logged_in {
             parts.push(t("migrering.settings").into());
         }
+        if let Some(rate) = self.default_rate.filter(|_| self.error.is_none()) {
+            parts.push(tf("migrering.default_rate", &[("rate", &crate::ui::format::money(rate))]));
+        }
         let left = &self.not_moved;
         if left.entries > 0 {
             const SHOWN: usize = 10;
@@ -200,6 +211,13 @@ impl MigrationReport {
             parts.push(t("migrering.on_computer").into());
         }
         let mut parts: Vec<String> = parts.into_iter().map(|p| p + ".").collect();
+        if !left.check_amount.is_empty() {
+            let title = tf("migrering.check_amount", &[("mark", t("migrering.check_title"))]);
+            parts.push(format!("{title}:\n• {}", left.check_amount.join("\n• ")));
+        }
+        if !left.check_billed.is_empty() {
+            parts.push(format!("{}:\n• {}", t("migrering.check_billed"), left.check_billed.join("\n• ")));
+        }
         if !left.other.is_empty() {
             parts.push(format!("{}:\n• {}", t("migrering.left.title"), left.other.join("\n• ")));
         }
@@ -438,17 +456,22 @@ fn import(
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", staging.display()));
         }
+        let _ = std::fs::remove_file(tt_data::local::upgrade_copy(&staging));
     };
     remove_staging();
     let result = (|| {
         if target.exists() {
+            // Kopien erstatter `target`, så gem den, som den var.
+            if let Err(e) = tt_data::local::copy_before_upgrade(&target) {
+                eprintln!("TT ingen kopi af databasen før opgraderingen: {e}");
+            }
             copy_database(&target, &staging)?;
         }
         let repo = LocalRepo::open(&staging, device)
             .map_err(|e| format!("den nye database kan ikke åbnes: {e}"))?;
         report.merged = !block_on(repo.list_clients(true)).map_err(|e| e.to_string())?.is_empty()
             || !block_on(repo.list_entries(EntryFilter::default())).map_err(|e| e.to_string())?.is_empty();
-        let left = import_data(&old, &repo, &staging, report)?;
+        let left = import_data(&old, &repo, report)?;
         drop(repo);
         if !left.is_empty() {
             report.not_moved.entries = left.len() as u32;
@@ -481,9 +504,7 @@ fn import(
         }
         std::fs::rename(&staging, &target).map_err(|e| e.to_string())
     })();
-    if result.is_err() {
-        remove_staging();
-    }
+    remove_staging();
     result
 }
 
@@ -820,6 +841,16 @@ fn old_range(start: &str, end: Option<&str>, secs: Option<i64>) -> Option<(DateT
     Some((start, Some(end)))
 }
 
+/// `created_at` og `updated_at` i 0.2: UTC, med offset eller som SQLite's
+/// `datetime('now')`.
+fn old_utc(s: &str) -> Option<DateTime<Utc>> {
+    let s = s.trim();
+    DateTime::parse_from_rfc3339(s)
+        .map(|t| t.with_timezone(&Utc))
+        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").map(|t| t.and_utc()))
+        .ok()
+}
+
 fn old_date(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s.get(..10)?, "%Y-%m-%d").ok()
 }
@@ -890,8 +921,25 @@ fn left_row(start: &str, end: Option<&str>, secs: Option<i64>) -> tt_data::unsyn
     }
 }
 
+/// Et flyttet klippekort med forbruget fra 0.2 og de poster, der er trukket.
+struct OldCard {
+    card: PrepaidPackage,
+    used: Decimal,
+    entries: Vec<(String, Decimal)>,
+}
+
 fn has_column(c: &Connection, table: &str, col: &str) -> bool {
     c.prepare(&format!("SELECT {col} FROM {table} LIMIT 0")).is_ok()
+}
+
+/// Noter rækker, der ikke kunne læses.
+fn unreadable(report: &mut MigrationReport, table: &str, bad: Vec<String>) {
+    if !bad.is_empty() {
+        // En faktura, der mangler, efterlader sine poster som ufakturerede.
+        let key = if table == "invoice_drafts" { "migrering.left.bad_invoices" } else { "migrering.left.bad_rows" };
+        report.not_moved.other.push(tf_n(key, bad.len(), &[]));
+        report.skipped.push(format!("{} rækker i tabellen {table} kunne ikke læses", bad.len()));
+    }
 }
 
 /// Flytter alt, den nye app kan gemme, og giver de poster, der må blive
@@ -899,19 +947,22 @@ fn has_column(c: &Connection, table: &str, col: &str) -> bool {
 fn import_data(
     old: &Connection,
     repo: &LocalRepo,
-    db: &Path,
     report: &mut MigrationReport,
 ) -> Result<Vec<tt_data::unsynced_csv::Row>, String> {
     let e = |e: tt_data::DataError| e.to_string();
     let named = |name: String, fallback: &str| if name.trim().is_empty() { t(fallback).to_string() } else { name };
-    let unreadable = |report: &mut MigrationReport, table: &str, bad: Vec<String>| {
-        if !bad.is_empty() {
-            // En faktura, der mangler, efterlader sine poster som ufakturerede.
-            let key = if table == "invoice_drafts" { "migrering.left.bad_invoices" } else { "migrering.left.bad_rows" };
-            report.not_moved.other.push(tf_n(key, bad.len(), &[]));
-            report.skipped.push(format!("{} rækker i tabellen {table} kunne ikke læses", bad.len()));
-        }
-    };
+    // Standardtimeprisen gjaldt i 0.2, når hverken projekt eller kunde havde
+    // en. Den nye app har samme regel og samme plads til den.
+    let kv = old_settings(old);
+    let default_rate = kv
+        .get("default_hourly_rate")
+        .and_then(|v| v.trim().replace(',', ".").parse::<Decimal>().ok())
+        .filter(|r| *r > Decimal::ZERO)
+        .map(round_money);
+    if let Some(rate) = default_rate {
+        repo.set_setting("defaultHourlyRate", &rate.to_string()).map_err(e)?;
+        report.default_rate = (rate * Decimal::ONE_HUNDRED).to_i64();
+    }
     // Kunder.
     let mut clients: HashMap<String, String> = HashMap::new();
     let mut client_names: HashMap<String, String> = HashMap::new();
@@ -1003,13 +1054,13 @@ fn import_data(
     }
 
     // Klippekort (kun med kunde; web kræver det).
-    let mut cards: HashMap<String, String> = HashMap::new();
+    let mut cards: HashMap<String, OldCard> = HashMap::new();
     let mut inactive_cards = vec![];
     let auto = if has_column(old, "klippekort", "auto_deduct") { "auto_deduct" } else { "1" };
     let (list, bad) = rows_lossy(
         old,
         &format!(
-            "SELECT id, client_id, project_id, name, total_hours, hourly_rate, status, expires_at, created_at, {auto} FROM klippekort ORDER BY created_at"
+            "SELECT id, client_id, project_id, name, total_hours, hourly_rate, status, expires_at, created_at, {auto}, used_hours FROM klippekort ORDER BY created_at"
         ),
         3,
         |r| {
@@ -1024,11 +1075,12 @@ fn import_data(
                 r.get::<_, Option<String>>(7)?,
                 r.get::<_, String>(8)?,
                 r.get::<_, i64>(9)? != 0,
+                r.get::<_, f64>(10)?,
             ))
         },
     )?;
     unreadable(report, "klippekort", bad);
-    for (id, client, project, name, total, rate, status, expires, created, auto_deduct) in list {
+    for (id, client, project, name, total, rate, status, expires, created, auto_deduct, used) in list {
         // Kortet kan høre til et projekt uden selv at have kunden.
         let client_id = client.and_then(|c| clients.get(&c).cloned()).or_else(|| {
             project
@@ -1067,17 +1119,20 @@ fn import_data(
         if status != "active" {
             inactive_cards.push(k.id.clone());
         }
-        cards.insert(id, k.id);
+        let used = dec(Some(used)).unwrap_or_default().max(Decimal::ZERO);
+        cards.insert(id, OldCard { card: k, used, entries: vec![] });
         report.punch_cards += 1;
     }
 
     // Poster (ikke en kørende timer).
-    let mut entries: HashMap<String, String> = HashMap::new();
-    let mut card_fallback = 0;
+    let mut entries: Vec<fakturaer::MovedEntry> = vec![];
+    let deducted = if has_column(old, "time_entries", "klippekort_deducted_hours") { "klippekort_deducted_hours" } else { "0" };
     let (list, bad) = rows_lossy(
         old,
-        "SELECT id, project_id, client_id, klippekort_id, description, start_time, end_time, duration, is_billable
-         FROM time_entries WHERE is_running = 0 ORDER BY start_time",
+        &format!(
+            "SELECT id, project_id, client_id, klippekort_id, description, start_time, end_time, duration, is_billable, {deducted}, updated_at
+             FROM time_entries WHERE is_running = 0 ORDER BY start_time"
+        ),
         5,
         |r| {
             Ok((
@@ -1090,11 +1145,13 @@ fn import_data(
                 r.get::<_, Option<String>>(6)?,
                 r.get::<_, Option<i64>>(7)?,
                 r.get::<_, i64>(8)? != 0,
+                r.get::<_, f64>(9)?,
+                r.get::<_, Option<String>>(10)?,
             ))
         },
     )?;
     let mut left: Vec<_> = bad.iter().map(|start| left_row(start, None, None)).collect();
-    for (id, project, client, card, description, start, end, duration, billable) in list {
+    for (id, project, client, card, description, start, end, duration, billable, deducted, updated) in list {
         let duration = duration.filter(|d| *d > 0);
         // Til en post, der må blive liggende: med de gamle navne og den gamle tekst.
         let project_name = project.as_ref().and_then(|p| project_names.get(p)).cloned();
@@ -1119,9 +1176,11 @@ fn import_data(
         }
         let project_id = project.and_then(|p| projects.get(&p).cloned());
         let client_id = client
-            .and_then(|c| clients.get(&c).cloned())
+            .as_ref()
+            .and_then(|c| clients.get(c).cloned())
             .or_else(|| project_id.as_ref().and_then(|p| project_client.get(p).cloned()));
-        let mut input = NewTimeEntry {
+        // Kortets saldo læses fra 0.2 bagefter; et træk her ville regne den om.
+        let input = NewTimeEntry {
             project_id,
             client_id,
             // Teksten var valgfri i 0.2. Uden den bruges appens egen regel.
@@ -1138,21 +1197,32 @@ fn import_data(
             start_time: Some(start_at),
             end_time: end_at,
             is_billable: Some(billable),
-            prepaid_package_id: card.and_then(|k| cards.get(&k).cloned()),
+            no_prepaid: true,
             ..Default::default()
         };
-        let mut created = accepted(block_on(repo.create_entry(input.clone())))?;
-        // Et udløbet eller opbrugt kort afviser posten. Gem den uden kort.
-        if created.is_err() && input.prepaid_package_id.take().is_some() {
-            created = accepted(block_on(repo.create_entry(input)))?;
-            card_fallback += u32::from(created.is_ok());
-        }
         // Fx slutning før start: vi gætter ikke, hvad der er rigtigt.
-        let Ok(created) = created else {
+        let Ok(created) = accepted(block_on(repo.create_entry(input)))? else {
             left.push(stays);
             continue;
         };
-        entries.insert(id, created.entry.id);
+        let entry = created.entry;
+        if let Some(card) = card.and_then(|k| cards.get_mut(&k)) {
+            let hours = dec(Some(deducted)).filter(|h| *h > Decimal::ZERO).unwrap_or(entry.hours);
+            card.entries.push((entry.id.clone(), hours));
+        }
+        entries.push(fakturaer::MovedEntry {
+            old_id: id,
+            new_id: entry.id,
+            client,
+            // Samme valg som 0.2's fakturaer.
+            label: description
+                .filter(|d| !d.is_empty())
+                .or(project_name)
+                .unwrap_or_else(|| "Konsulentarbejde".into()),
+            secs,
+            start: start_at,
+            changed: updated.as_deref().and_then(old_utc),
+        });
         report.entries += 1;
     }
     let running = count(old, "SELECT COUNT(*) FROM time_entries WHERE is_running = 1");
@@ -1161,126 +1231,14 @@ fn import_data(
             t("migrering.skip.running").into(),
         );
     }
-    if card_fallback > 0 {
-        report.skipped.push(format!(
-            "{card_fallback} registreringer kunne ikke trækkes fra deres klippekort (udløbet eller opbrugt) og er gemt uden kort"
-        ));
+    for card in cards.values() {
+        repo.set_old_card_usage(&card.card, card.used, &card.entries).map_err(e)?;
     }
 
-    // Fakturaer: kladde med de samme poster, derefter sendt/betalt. Udstedte
-    // fakturaer beholder nummer og dato fra 0.2 (sat direkte i `invoices`
-    // bagefter), så et nummer, kunden har fået, aldrig skifter. tt-core
-    // fortsætter efter det højeste slutnummer, så intet genbruges.
-    // "exported" (sendt til Billy) tæller som sendt, så posterne ikke kan
-    // faktureres igen.
-    let number_col = if has_column(old, "invoice_drafts", "invoice_number") {
-        "d.invoice_number"
-    } else {
-        "NULL"
-    };
-    let title_col = if has_column(old, "invoice_drafts", "title") { "d.title" } else { "NULL" };
-    let mut keep_numbers: Vec<(String, String, String)> = vec![];
-    let mut titles: Vec<(String, String)> = vec![];
-    let (invoices, bad) = rows_lossy(
-        old,
-        &format!(
-            "SELECT d.id, d.client_id, d.status, d.due_date, d.notes, {number_col}, d.created_at, {title_col} FROM invoice_drafts d ORDER BY d.created_at"
-        ),
-        0,
-        |r| {
-            Ok((
-                (
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, Option<String>>(3)?,
-                    r.get::<_, Option<String>>(4)?,
-                    r.get::<_, Option<String>>(5)?,
-                    r.get::<_, String>(6)?,
-                ),
-                r.get::<_, Option<String>>(7)?,
-            ))
-        },
-    )?;
-    unreadable(report, "invoice_drafts", bad);
-    for ((id, client, status, due, notes, number, created), title) in invoices {
-        let label = number.clone().or_else(|| title.clone()).filter(|l| !l.trim().is_empty());
-        let label = label.unwrap_or_else(|| created.get(..10).unwrap_or_default().to_owned());
-        let Some(client_id) = clients.get(&client).cloned() else {
-            report.not_moved.other.push(tf("migrering.left.invoice", &[("name", &label)]));
-            continue;
-        };
-        let mut st = old
-            .prepare("SELECT time_entry_id FROM invoice_lines WHERE invoice_id = ?1 AND time_entry_id IS NOT NULL")
-            .map_err(|e| e.to_string())?;
-        let lines: Vec<String> = st
-            .query_map([&id], |r| r.get::<_, String>(0))
-            .map_err(|e| e.to_string())?
-            .flatten()
-            .collect();
-        let ids: Vec<String> = lines.iter().filter_map(|old_id| entries.get(old_id).cloned()).collect();
-        if ids.is_empty() {
-            let key = if lines.is_empty() { "migrering.left.free_invoice" } else { "migrering.left.invoice" };
-            report.not_moved.other.push(tf(key, &[("name", &label)]));
-        } else if ids.len() < lines.len() {
-            // Fakturaen flyttes alligevel, så dens andre poster ikke kan
-            // faktureres igen, men beløbet er ikke længere det samme.
-            let missing = lines.len() - ids.len();
-            report.not_moved.other.push(tf_n("migrering.left.invoice_lines", missing, &[("name", &label)]));
-        }
-        if ids.is_empty() {
-            report.skipped.push(t("migrering.skip.invoice_empty").into());
-            continue;
-        }
-        let inv = match block_on(repo.create_invoice_draft(NewInvoiceDraft {
-            client_id,
-            time_entry_ids: ids,
-            notes,
-            due_date: due.as_deref().and_then(old_date),
-        })) {
-            Ok(i) => i,
-            Err(err) => {
-                report.not_moved.other.push(tf("migrering.left.invoice", &[("name", &label)]));
-                report.skipped.push(tf("migrering.skip.invoice", &[("error", &err.to_string())]));
-                continue;
-            }
-        };
-        if matches!(status.as_str(), "sent" | "paid" | "exported") {
-            block_on(repo.send_invoice(&inv.id)).map_err(e)?;
-            if let Some(n) = number.filter(|n| !n.trim().is_empty()) {
-                let date = old_instant(&created).unwrap_or_else(Utc::now);
-                // Samme tekstform som tt-data selv gemmer (serde).
-                let date = serde_json::to_value(date).map_err(|e| e.to_string())?;
-                keep_numbers.push((inv.id.clone(), n, date.as_str().unwrap_or_default().to_string()));
-            }
-        }
-        if status == "paid" {
-            block_on(repo.mark_invoice_paid(&inv.id, None)).map_err(e)?;
-        }
-        if let Some(t) = title.filter(|t| !t.trim().is_empty()) {
-            titles.push((inv.id.clone(), t.trim().to_string()));
-        }
-        report.invoices += 1;
-    }
-    if !keep_numbers.is_empty() || !titles.is_empty() {
-        let c = Connection::open(db).map_err(|e| e.to_string())?;
-        c.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
-        for (id, number, date) in keep_numbers {
-            c.execute(
-                "UPDATE invoices SET invoice_number = ?2, issue_date = ?3 WHERE id = ?1",
-                rusqlite::params![id, number, date],
-            )
-            .map_err(|e| format!("fakturanummer {number}: {e}"))?;
-        }
-        for (id, title) in titles {
-            c.execute("UPDATE invoices SET title = ?2 WHERE id = ?1", rusqlite::params![id, title])
-                .map_err(|e| format!("fakturatitel: {e}"))?;
-        }
-    }
+    fakturaer::import(old, repo, &clients, &entries, report)?;
 
     // Fakturaopsætningen (gendan). Gemmes efter fakturaerne, så tælleren
-    // står, hvor 0.2 slap (udstedelserne ovenfor må ikke tælle den op).
-    let kv = old_settings(old);
+    // står, hvor 0.2 slap.
     if let Some(p) = invoice_profile_from_0_2(&kv, report.invoices > 0, &mut report.skipped) {
         match accepted(repo.save_invoice_profile(p))? {
             Ok(_) => report.invoice_profile = true,
@@ -1465,6 +1423,8 @@ pub fn rule_from_condition(kind: &str, op: &str, value: &str) -> Option<(RuleKin
     }
 }
 
+mod fakturaer;
+pub use fakturaer::title_without_mark;
 pub mod laering;
 
 #[cfg(test)]

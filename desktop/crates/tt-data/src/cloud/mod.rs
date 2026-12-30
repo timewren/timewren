@@ -287,6 +287,43 @@ impl CloudRepo {
         .await
     }
 
+    /// Brugerens poster i web, der ikke er faktureret, uden om cachen.
+    pub(crate) async fn unbilled_entries(&self) -> Result<Vec<TimeEntry>> {
+        self.run(|i| {
+            let mut filter = json!({ "isBilled": false, "onlyOwn": true, "limit": 1000 });
+            let mut all = Vec::new();
+            loop {
+                let page: EntriesPage = i.query("extension.entries.list", json!({ "filter": filter }))?;
+                all.extend(page.entries);
+                match page.next_cursor.filter(|_| page.has_more) {
+                    Some(c) => filter["cursor"] = json!(c),
+                    None => return Ok(all),
+                }
+            }
+        })
+        .await
+    }
+
+    /// Gør en post i web ikke-fakturerbar og ændr intet andet. Går uden om
+    /// køen: kun web's eget svar tæller. `false`, hvis posten er ændret i web,
+    /// siden den blev flyttet, eller web ikke gjorde det.
+    pub(crate) async fn close_entry(&self, e: &TimeEntry, pause: Duration) -> Result<bool> {
+        let id = e.id.clone();
+        self.run(move |i| {
+            std::thread::sleep(pause);
+            let mut e: TimeEntry = i.query("extension.entries.get", json!({ "id": id }))?;
+            if !crate::import::untouched(&e) || e.is_billed == Some(true) || e.invoice_id.is_some() {
+                return Ok(false);
+            }
+            e.is_billable = Some(false);
+            let data = wire::entry_update_data(&e, true, false);
+            let done: TimeEntry = i.mutate("extension.entries.update", json!({ "id": id, "data": data }))?;
+            i.changed(&[Entity::Entries]);
+            Ok(done.is_billable == Some(false))
+        })
+        .await
+    }
+
     async fn run<T, F>(&self, f: F) -> Result<T>
     where
         T: Send + 'static,
@@ -1646,6 +1683,11 @@ impl CloudRepo {
     pub async fn invoice_totals(&self, id: &str) -> Result<InvoiceTotals> {
         let id = id.to_owned();
         self.run(move |i| i.query("extension.invoices.totals", json!({ "id": id }))).await
+    }
+
+    /// Virksomhedsprofil og standardskabelon (`extension.company.get`).
+    pub(crate) async fn company(&self) -> Result<Value> {
+        self.run(move |i| i.query("extension.company.get", json!({}))).await
     }
 
     /// Fakturaens PDF fra web (`extension.invoices.pdfLink`, hentet med

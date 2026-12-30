@@ -27,7 +27,7 @@ pub(crate) mod files;
 mod aktivitet;
 mod gendan;
 pub(crate) use gendan::{join_danish, unique_path};
-mod map;
+pub(crate) mod map;
 mod moenstre;
 // ux-vaelger: "Altid sådan" og regeloversigten.
 mod regler;
@@ -2169,13 +2169,28 @@ impl Backend for RepoBackend {
             }
             return Ok(from_counts(&local_report.counts, 0, local_report.warnings));
         };
-        let result = self.run("Importen", cloud.import_bundle(&bundle, dry_run))?;
+        let result = self.run("Importen", cloud.import_bundle(&bundle, dry_run));
+        // Stopper den undervejs, kan noget være flyttet. Et nyt forsøg fortsætter.
+        let result = result.map_err(|e| match e {
+            BackendError::Unauthorized => e,
+            _ if dry_run => e,
+            _ => {
+                let reason = match e {
+                    BackendError::Offline => "Der er ingen forbindelse".into(),
+                    BackendError::Other(m) => m,
+                    e => e.to_string(),
+                };
+                BackendError::Other(format!(
+                    "Flytningen stoppede, før den var færdig. {reason}. Noget kan allerede være flyttet eller rettet i web. Flyt dine data igen, så fortsætter den. Intet oprettes to gange"
+                ))
+            }
+        })?;
         let mut warnings = local_report.warnings;
         warnings.extend(result.warnings.iter().cloned());
         // Afviste elementer er ikke flyttet: importen er først færdig, når
         // alt er kommet med (et nyt forsøg opretter intet to gange).
         let failed = result.failed.total();
-        if !dry_run && failed == 0 {
+        if !dry_run && failed == 0 && result.errors.is_empty() {
             let _g = lock(&self.shared.files);
             let mut state = files::load_state(self.dir())?;
             state.imported_at = Some(Utc::now());
@@ -2185,6 +2200,7 @@ impl Backend for RepoBackend {
             failed: failed as u32,
             errors: result.errors.clone(),
             upgrade_url: result.upgrade_url.clone(),
+            kept: result.kept as u32,
             ..from_counts(&result.created, result.skipped.total(), warnings)
         })
     }

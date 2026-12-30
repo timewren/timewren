@@ -1025,6 +1025,13 @@ pub struct Invoice {
     /// har ingen titel på fakturaer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// Momssats i procent på en faktura fra 0.2, også 0. Kun lokal tilstand.
+    /// `None`: appens egen sats.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vat_rate: Option<Decimal>,
+    /// Momsbeløbet på en udstedt faktura fra 0.2, som kunden fik det.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vat_amount: Option<Decimal>,
 }
 
 /// Subtotal, moms og total, som web's PDF viser dem

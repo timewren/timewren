@@ -67,6 +67,14 @@ pub fn import_summary(r: &ImportReport) -> String {
             )
         };
     }
+    let kept = [("n", &*n.to_string()), ("kept", &*r.kept.to_string())];
+    if r.kept > 0 {
+        let key = if r.dry_run { "onboarding.import.summary_dry_kept" } else { "onboarding.import.summary_done_kept" };
+        return tf(key, &kept);
+    }
+    if !r.errors.is_empty() {
+        return tf("onboarding.import.summary_done_wrong", &kept[..1]);
+    }
     match (r.dry_run, n, r.skipped) {
         (true, 0, 0) => t("onboarding.import.summary_dry_nothing").into(),
         (true, 0, s) => tf(
@@ -1295,6 +1303,11 @@ mod tests {
         );
         let failed = ImportReport { failed: 2, errors: vec!["entry e1: Kunde k1 blev ikke importeret".into()], ..r.clone() };
         assert_eq!(import_summary(&failed), "12 ting er flyttet, men 2 blev afvist. Ret fejlene, og flyt igen");
+        // Overskriften siger ikke, at alt er flyttet, når noget ikke er.
+        let kept = ImportReport { kept: 3, ..r.clone() };
+        assert_eq!(import_summary(&kept), "12 ting er flyttet, men 3 fakturaer bliver i appen. Se hvorfor herunder");
+        let wrong = ImportReport { errors: vec!["Faktura F-1 står i web med 1000,00 kr.".into()], ..r.clone() };
+        assert_eq!(import_summary(&wrong), "12 ting er flyttet, men noget skal rettes i web. Se hvad herunder");
         assert_eq!(import_rows(&r).len(), 6);
         assert_eq!(import_rows(&r)[2], ("poster", "Registreringer", 10));
     }

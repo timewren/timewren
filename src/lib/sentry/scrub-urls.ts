@@ -10,7 +10,8 @@ import type { Breadcrumb, Event, getClient, StackFrame } from "@sentry/nextjs";
 
 const FILTERED = "[Filtered]";
 
-// Stier, hvor segmentet efter præfikset er en hemmelighed (adgangslink).
+// Stier, hvor segmentet efter præfikset er en hemmelighed (adgangslink) eller
+// noget, brugeren har skrevet (opslag i CVR-tjenesten, integrations/cvr.ts).
 const TOKEN_PATH_PREFIXES = [
   "/portal/t/",
   "/portal/timeseddel/",
@@ -19,6 +20,8 @@ const TOKEN_PATH_PREFIXES = [
   "/api/data-export/",
   "/api/auth/reset-password/",
   "/api/files/public/",
+  "/v1/telefon/",
+  "/v1/virksomhed/",
 ];
 
 // Segmentet efter hvert præfiks, uanset hvor i stien det står: to links kan

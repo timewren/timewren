@@ -543,6 +543,8 @@ pub struct Invoice {
     /// og device-API'et fortæller ingen af delene. Så vises beløbet ekskl.
     /// moms, som web's fakturaliste gør.
     pub vat_permille: Option<u32>,
+    /// Momsbeløbet i øre på en udstedt faktura fra 0.2, som kunden fik det.
+    pub vat_stored: Option<i64>,
     /// Nummeret som tekst ("2026-7", "INV-001"), når det har et præfiks.
     /// `number` er kun det afsluttende tal. // gendan
     pub number_text: Option<String>,
@@ -630,8 +632,8 @@ impl Invoice {
 
     /// Momsen i øre, når satsen kendes.
     pub fn vat(&self) -> Option<i64> {
-        self.vat_permille
-            .map(|p| round_div(self.subtotal() * p as i64, 1000))
+        self.vat_stored
+            .or_else(|| self.vat_permille.map(|p| round_div(self.subtotal() * p as i64, 1000)))
     }
 
     /// I alt: inkl. moms, når momsen kendes, ellers ekskl. (se `vat_permille`).

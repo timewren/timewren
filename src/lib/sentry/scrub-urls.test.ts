@@ -28,6 +28,14 @@ describe("scrubUrl", () => {
       `https://timetrack.dk/api/auth/reset-password/${TOKEN}?callbackURL=/x`,
       "https://timetrack.dk/api/auth/reset-password/[Filtered]?[Filtered]",
     ],
+    [
+      "https://cvr.mahoje.dk/v1/telefon/22334455",
+      "https://cvr.mahoje.dk/v1/telefon/[Filtered]",
+    ],
+    [
+      "https://cvr.mahoje.dk/v1/virksomhed/22334455",
+      "https://cvr.mahoje.dk/v1/virksomhed/[Filtered]",
+    ],
     // Et ukendt sted med en nøgle-lignende sti
     [
       `https://timewren.com/invite/${TOKEN}`,

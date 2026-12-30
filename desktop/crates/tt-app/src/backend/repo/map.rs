@@ -2,6 +2,7 @@
 //! og `Backend`'s typer (øre, minutter, lokal tid). Ingen IO, så alt kan
 //! testes uden database.
 
+use tt_core::faktura::is_draft_invoice_number;
 use chrono::{DateTime, Duration, Local, NaiveDate, NaiveTime, Timelike, Utc};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::{Decimal, RoundingStrategy};
@@ -663,7 +664,7 @@ pub fn invoice_status(s: td::InvoiceStatus) -> InvoiceStatus {
 
 /// Fakturanummeret som tal. Kladder ("Kladde") har ingen.
 pub fn invoice_number(raw: &str) -> Option<u32> {
-    if tt_core::faktura::is_draft_invoice_number(Some(raw)) {
+    if is_draft_invoice_number(Some(raw)) {
         return None;
     }
     tt_core::faktura::trailing_number(raw).and_then(|n| u32::try_from(n).ok())
@@ -686,6 +687,11 @@ pub fn invoice_line(l: &td::InvoiceLine) -> InvoiceLine {
     }
 }
 
+/// Procent ("12.5") som promille (125).
+fn permille(rate: Decimal) -> Option<u32> {
+    (rate * Decimal::TEN).round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero).to_u32()
+}
+
 /// `vat_permille`: momssatsen, når appen selv afgør momsen (lokal tilstand),
 /// `None` i cloud (se `Invoice::vat_permille`).
 pub fn invoice(
@@ -695,9 +701,11 @@ pub fn invoice(
     vat_permille: Option<u32>,
 ) -> Invoice {
     let issued = i.issue_date.map(local_date).unwrap_or(today);
+    let number = invoice_number(&i.invoice_number);
+    let sent = i.status != td::InvoiceStatus::Draft && !i.invoice_number.trim().is_empty();
     Invoice {
         id: i.id.clone(),
-        number: invoice_number(&i.invoice_number),
+        number,
         customer_id: i.client_id.clone(),
         status: invoice_status(i.status),
         issued,
@@ -708,9 +716,13 @@ pub fn invoice(
         lines: lines.iter().map(invoice_line).collect(),
         lines_loaded: true,
         subtotal_hint: kroner_to_ore(i.amount),
-        vat_permille,
-        // Kun rigtige numre (kladder hedder "Kladde" eller "UDKAST-…").
-        number_text: invoice_number(&i.invoice_number).map(|_| i.invoice_number.clone()),
+        // Satsen fra 0.2, når appen selv afgør momsen.
+        vat_permille: vat_permille.map(|standard| i.vat_rate.and_then(permille).unwrap_or(standard)),
+        vat_stored: vat_permille.and(i.vat_amount).map(kroner_to_ore),
+        // Kladder hedder "Kladde" eller "UDKAST-…". Et nummer på en sendt
+        // faktura vises, som det er, også når det ikke slutter på et tal.
+        number_text: (number.is_some() || (sent && i.invoice_number != "Kladde" && !is_draft_invoice_number(Some(&i.invoice_number))))
+            .then(|| i.invoice_number.clone()),
         title: i.title.clone(),
         notes: i.notes.clone(),
         delivery: None,
@@ -728,10 +740,7 @@ pub fn web_invoice_totals(t: &td::InvoiceTotals) -> WebInvoiceTotals {
         subtotal: kroner_to_ore(t.subtotal),
         vat: kroner_to_ore(t.vat_amount),
         total: kroner_to_ore(t.total),
-        vat_permille: (t.vat_rate * Decimal::TEN)
-            .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)
-            .to_u32()
-            .unwrap_or(0),
+        vat_permille: permille(t.vat_rate).unwrap_or(0),
         show_vat: t.show_vat,
         currency: t.currency.clone(),
     }

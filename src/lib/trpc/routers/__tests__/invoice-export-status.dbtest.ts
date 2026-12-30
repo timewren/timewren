@@ -1403,10 +1403,11 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       return (log.metadata as Row).dueDate;
     };
     /** Due three days ago here. */
-    const LATE = { issueDate: day(-12), dueDate: day(-3) };
+    // Regnes i hver prøve: filen kan være indlæst før midnat og køre efter.
+    const late = () => ({ issueDate: day(-12), dueDate: day(-3) });
 
     it("e-conomic: nothing goes out before the due date it worked out itself", async () => {
-      const seeded = await seedDraft(LATE);
+      const seeded = await seedDraft(late());
       fakes.economic.daysOfCredit = 38;
       await remind(seeded);
       await exportTo("economic", seeded, true);
@@ -1427,7 +1428,7 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
     it.each(["billy", "economic"] as const)(
       "%s: the date in the answer to the booking counts most",
       async (provider) => {
-        const seeded = await seedDraft(LATE);
+        const seeded = await seedDraft(late());
         await remind(seeded);
         answerWith(isBooking, { dueDate: dueIn(40) });
         await exportTo(provider, seeded, true);
@@ -1438,20 +1439,20 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       },
     );
 
-    it.each([
-      ["billy", { dueDate: dueIn(26) }],
-      ["dinero", { PaymentConditionNumberOfDays: 38 }],
-      ["economic", { dueDate: dueIn(26) }],
-    ] as const)(
+    it.each(["billy", "dinero", "economic"] as const)(
       "%s: a date changed there is read back with the draft",
-      async (provider, over) => {
-        const seeded = await seedDraft(LATE);
+      async (provider) => {
+        const over =
+          provider === "dinero"
+            ? { PaymentConditionNumberOfDays: 38 }
+            : { dueDate: dueIn(26) };
+        const seeded = await seedDraft(late());
         await remind(seeded);
         answerWith((method) => method === "GET", over);
         await exportTo(provider, seeded, false);
         expect(await markedDueDate(seeded)).toBe(dueIn(26));
 
-        const booked = await seedDraft(LATE);
+        const booked = await seedDraft(late());
         await remind(booked);
         answerWith(() => true, over);
         await exportTo(provider, booked, true);
@@ -1462,7 +1463,7 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
     );
 
     it("e-conomic: a later sync knows the date when the booked invoice has none", async () => {
-      const seeded = await seedDraft({ ...LATE, invoiceNumber: "2026-A" });
+      const seeded = await seedDraft({ ...late(), invoiceNumber: "2026-A" });
       fakes.economic.daysOfCredit = 38;
       await remind(seeded);
       await exportTo("economic", seeded, false);
@@ -1476,7 +1477,7 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
     it.each([undefined, null, "", "18/1 2027", "2027-02-31", 20270118])(
       "e-conomic: with an unreadable due date (%s) the reminders are as before",
       async (dueDate) => {
-        const seeded = await seedDraft(LATE);
+        const seeded = await seedDraft(late());
         await remind(seeded);
         answerWith(() => true, { dueDate });
         await exportTo("economic", seeded, true);

@@ -26,6 +26,7 @@ interface Mail {
   to: string;
   subject: string;
   text?: string;
+  html?: string;
   headers?: unknown;
 }
 const h = vi.hoisted(() => ({
@@ -88,6 +89,15 @@ interface FakeSubscription {
   trialEnd: number;
   /** Købt efter prøven: Alunta har ingen prøve. */
   noTrial?: boolean;
+  /**
+   * Andre måder, Alunta kunne vise en prøve på: væk, når den er slut, eller
+   * altid (in)aktiv.
+   */
+  trial?: "gone-after" | "always-active" | "never-active";
+  /** Kortet trækkes så mange dage senere end dagen efter prøven. */
+  chargeDelay?: number;
+  /** Opsagt efter betalingen: løber til og med denne dag. */
+  cancelledUntil?: number;
   net: number;
   cancelled?: boolean;
   status?: string;
@@ -137,7 +147,13 @@ const CASES: {
   /** Planen vælges efter kørslen denne dag. */
   chosenAfter?: number;
   /** Ændres hos Alunta (og med `synced` også hos os) efter kørslen `day`. */
-  change?: { day: number; to: Partial<FakeSubscription>; synced?: boolean };
+  change?: {
+    day: number;
+    to: Partial<FakeSubscription>;
+    synced?: boolean;
+    /** Ændres kun hos os. */
+    local?: Local;
+  };
   /** Afviste forsøg; kun varslerne har en nøgle. */
   mail?: (
     day: number,
@@ -224,6 +240,7 @@ const CASES: {
   },
   {
     id: "opsagt-hos-os",
+    alunta: { cancelled: true },
     local: { cancelAtPeriodEnd: true },
     on: [],
     off: [],
@@ -366,10 +383,11 @@ const CASES: {
     off: [[6, DRIP]],
   },
   {
-    // Vores kopi har stadig den gamle dato, så kunden får den neutrale.
+    // Vores kopi har stadig den gamle dato, så den neutrale ville være
+    // forkert. Forskellen meldes.
     id: "ny-dato-kun-hos-alunta-foer-foerste",
     change: { day: 5, to: { trialEnd: 20 } },
-    on: [[6, DRIP]],
+    on: [],
     off: [[6, DRIP]],
   },
   {
@@ -447,7 +465,7 @@ const CASES: {
   {
     id: "forlaenget-foer-varslet",
     change: { day: 3, to: { trialEnd: 20 } },
-    on: [[6, DRIP]],
+    on: [],
     off: [[6, DRIP]],
   },
   {
@@ -713,6 +731,8 @@ const CASES: {
     // Der var ingen betaling at varsle om, da prøven sluttede.
     id: "koebt-efter-proeven",
     alunta: { noTrial: true },
+    // Fra tilmeldingen; Alunta har aldrig vist en prøve.
+    local: { trialEndsAt: at(12, 10) },
     chosenAfter: 12,
     on: [],
     off: [],
@@ -743,14 +763,15 @@ const CASES: {
     off: [[6, DRIP]],
   },
   {
-    // Det afbrudte forsøg kan være sendt, så varslet kommer ikke på dag 7.
+    // Resend fik den afbrudte, og de næste forsøg afvises: kunden får ikke
+    // en til på dag 7, og heller ikke et varsel, men det meldes.
     id: "neutral-doed-og-afvist",
     alunta: { noPrice: true },
     change: { day: 6, to: { noPrice: false } },
     crash: { day: 6, type: DRIP, accepted: true },
     mail: (day, _key, hour) =>
       day === 6 && hour !== 9 ? { statusCode: 429 } : null,
-    on: [[7, DRIP]],
+    on: [],
     off: [[6, DRIP]],
   },
   {
@@ -772,6 +793,149 @@ const CASES: {
     // Det første varsel kom frem, men det sidste gik måske tabt.
     id: "sidste-doed-i-sidste-koersel",
     crash: { day: 12, type: DAY, accepted: false, claimedHour: 15 },
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Afvist kl. 10, men kl. 15 lykkes det med samme nøgle.
+    id: "neutral-doed-og-afvist-kl-10",
+    alunta: { noPrice: true },
+    crash: { day: 6, type: DRIP, accepted: false },
+    mail: (day, _key, hour) =>
+      day === 6 && hour === 10 ? { statusCode: 429 } : null,
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Ingen dato at stole på: hverken varsel eller neutral mail.
+    id: "proeven-vises-ikke",
+    alunta: { noTrial: true },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    // Valgt på den sidste dag, og Alunta viser ikke prøven bagefter.
+    id: "valgt-paa-sidste-dag-og-vaek",
+    alunta: { trial: "gone-after" },
+    chosenAfter: 12,
+    on: [],
+    off: [],
+  },
+  {
+    // Varslet har et beløb, men nu er der to abonnementer og en uklar pris.
+    id: "ekstra-pladser-efter-varslet",
+    change: { day: 7, to: { seats: true } },
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "proeven-forsvinder-efter-varslet",
+    change: { day: 8, to: { noTrial: true } },
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "proeven-staar-som-inaktiv",
+    alunta: { trial: "never-active" },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "proeven-staar-altid-som-aktiv",
+    alunta: { trial: "always-active" },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "proeven-forsvinder-efter",
+    alunta: { trial: "gone-after" },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Så skal den manglende besked stadig meldes.
+    id: "proeven-forsvinder-efter-og-afvist",
+    alunta: { trial: "gone-after" },
+    mail: () => ({ statusCode: 422 }),
+    on: [],
+    off: [],
+  },
+  {
+    // Kortet trækkes først på dag 17, men kun en opsigelse senest dag 12
+    // stopper betalingen.
+    id: "trukket-senere",
+    alunta: { chargeDelay: 4 },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "kun-betalingen-flyttes",
+    change: { day: 8, to: { chargeDelay: 4 } },
+    on: [
+      [6, WEEK],
+      [9, WEEK],
+      [12, DAY],
+    ],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "kun-betalingen-flyttes-langt",
+    change: { day: 11, to: { chargeDelay: 20 } },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Den neutrale har Aluntas dato, ikke vores.
+    id: "afkortet-kun-hos-alunta",
+    alunta: { trialEnd: 9, noPrice: true },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Varslet fejlede tidligt i prøven og blev umuligt: ingen mail, og det
+    // skal ses, selv om den neutrale er fravalgt.
+    id: "afvist-tidligt-afmeldt",
+    alunta: { noPriceBetween: [at(7), at(60)] },
+    optedOut: true,
+    mail: (day) => (day === 6 ? { statusCode: 422 } : null),
+    on: [],
+    off: [],
+  },
+  {
+    // Kortet blev afvist, før meldingen dagen efter prøven.
+    id: "kort-afvist-uden-mail",
+    mail: () => ({ statusCode: 422 }),
+    change: { day: 12, to: {}, local: { status: "past_due" } },
+    on: [],
+    off: [],
+  },
+  {
+    id: "opsagt-efter-betalingen-uden-mail",
+    mail: () => ({ statusCode: 422 }),
+    change: {
+      day: 12,
+      to: { cancelledUntil: 42 },
+      local: { cancelAtPeriodEnd: true },
+    },
+    on: [],
+    off: [],
+  },
+  {
+    // Opsagt i prøven: der kom ingen betaling, så der mangler ingen mail.
+    id: "opsagt-i-proeven-uden-mail",
+    mail: () => ({ statusCode: 422 }),
+    change: {
+      day: 11,
+      to: { cancelled: true },
+      local: { cancelAtPeriodEnd: true },
+    },
+    on: [],
+    off: [],
+  },
+  {
+    // Det sidste varsel fik aldrig et svar.
+    id: "sidste-uden-svar",
+    mail: (day) => (day === 12 ? { statusCode: null } : null),
     on: [[6, WEEK]],
     off: [[6, DRIP]],
   },
@@ -822,6 +986,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     const currency = sub.currency ?? "DKK";
     const cancelled =
       sub.cancelled ||
+      sub.cancelledUntil !== undefined ||
       (sub.cancelledOnDay !== undefined &&
         today === dateOf(sub.cancelledOnDay)) ||
       (sub.cancelledFrom !== undefined && new Date() >= sub.cancelledFrom);
@@ -852,13 +1017,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         data: {
           uuid: `sub-${id}`,
           status: sub.status ?? (cancelled ? "under_cancellation" : "active"),
-          end_date: cancelled ? `${trialEnd}T21:59:59.999999Z` : null,
+          start_date: `${dateOf(
+            CASES.find((c) => c.id === id)?.chosenAfter ?? 0,
+          )}T00:00:00.000000Z`,
+          end_date: cancelled
+            ? `${dateOf(sub.cancelledUntil ?? sub.trialEnd)}T21:59:59.999999Z`
+            : null,
           interval: 1,
           currency,
           binding_months: null,
-          trial: sub.noTrial
-            ? null
-            : { end_date: trialEnd, is_active: today <= trialEnd },
+          trial:
+            sub.noTrial || (sub.trial === "gone-after" && today > trialEnd)
+              ? null
+              : {
+                  end_date: trialEnd,
+                  is_active:
+                    sub.trial === "always-active" ||
+                    (sub.trial !== "never-active" && today <= trialEnd),
+                },
           customer: { uuid: `cust-${id}` },
         },
       });
@@ -902,7 +1078,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         ],
         charges: sub.invoiced
           ? []
-          : [{ currency, amount: sub.net + vat, charge_date: start }],
+          : [
+              {
+                currency,
+                amount: sub.net + vat,
+                charge_date: addDaysToDateStr(start, sub.chargeDelay ?? 0),
+              },
+            ],
       },
     });
   };
@@ -1092,6 +1274,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
             .update(schema.subscriptions)
             .set({ trialEndsAt: new Date(dateOf(next.trialEnd)) })
             .where(eq(schema.subscriptions.userId, id));
+        if (change.local)
+          await db
+            .update(schema.subscriptions)
+            .set(change.local)
+            .where(eq(schema.subscriptions.userId, id));
       }
     }
   }, 240_000);
@@ -1246,6 +1433,65 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     }
   });
 
+  it("en betaling, der trækkes senere, har sin egen dato og prøvens sidste dag", () => {
+    const texts = (id: string) =>
+      mailsTo(id).map(({ subject, text }) => [
+        subject.replace(/^.* (om \d+ dage?)$/, "$1"),
+        /trækkes (\d+\. \w+ \d+)/.exec(text?.replace(/\s+/g, " ") ?? "")?.[1],
+        /senest (\d+\. \w+ \d+)/.exec(text?.replace(/\s+/g, " ") ?? "")?.[1],
+      ]);
+    const last = "1. april 2027";
+    expect(texts("trukket-senere")).toEqual([
+      ["om 11 dage", "6. april 2027", last],
+      ["om 5 dage", "6. april 2027", last],
+    ]);
+    expect(texts("kun-betalingen-flyttes")).toEqual([
+      ["om 7 dage", "2. april 2027", last],
+      ["om 8 dage", "6. april 2027", last],
+      ["om 5 dage", "6. april 2027", last],
+    ]);
+    expect(texts("kun-betalingen-flyttes-langt")).toEqual([
+      ["om 7 dage", "2. april 2027", last],
+      ["om 21 dage", "22. april 2027", last],
+    ]);
+  });
+
+  it("den neutrale mail har altid Aluntas dato", () => {
+    const neutral = CASES.flatMap(({ id, brand, local, dripSent }) => {
+      const mail = h.mails.find(
+        ({ to, key }) => to === `${id}@kunde-post.dk` && key?.startsWith(DRIP),
+      );
+      return mail && !brand && !local && !dripSent
+        ? [[id, /slutter (\d+\. \w+ \d+)/.exec(mail.html ?? "")?.[1]]]
+        : [];
+    });
+    expect(neutral.length).toBeGreaterThan(5);
+    for (const [id, date] of neutral)
+      expect(date, id).toBe(
+        id === "afkortet-kun-hos-alunta" ? "29. marts 2027" : "1. april 2027",
+      );
+  });
+
+  it("melder, når prøven slutter en anden dag hos Alunta", async () => {
+    expect(await reported("first_payment_moved")).toEqual([
+      "afkortet-kun-hos-alunta",
+      "flyttet-uden-mail",
+      "forlaenget-foer-varslet",
+      "forlaenget-kun-hos-alunta",
+      "ny-dato-kun-hos-alunta-foer-foerste",
+      "ny-dato-kun-hos-alunta-foer-sidste",
+    ]);
+  });
+
+  it("melder, når et sendt varsel er blevet usikkert", async () => {
+    expect(await reported("first_payment_unclear")).toEqual([
+      "ekstra-pladser-efter-varslet",
+      "pris-forsvinder",
+      "proeven-forsvinder-efter-varslet",
+      "varsel-doed-og-pris-forsvundet",
+    ]);
+  });
+
   it("et ukendt udfald prøves kun igen med samme nøgle samme dag", () => {
     const keys = h.attempts
       .filter(({ to }) => to === "mail-uden-svar@kunde-post.dk")
@@ -1301,29 +1547,50 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     expect(mornings[8].itemsSucceeded).toBe(sent.length);
   });
 
-  it("melder en fejl, når den sidste mail ikke er sendt før betalingen", async () => {
-    const missed = results.flatMap(({ metadata }) =>
+  const errorIds = (label: string) =>
+    results.flatMap(({ metadata }) =>
       ((metadata as { errors?: { id?: string; error: string }[] }).errors ?? [])
-        .filter(({ error }) => error.startsWith("first_payment_missed"))
+        .filter(({ error }) => error.startsWith(label))
         .map(({ id }) => id),
     );
-    const subs = await db.query.subscriptions.findMany();
-    const names = subs
-      .filter(({ id }) => missed.includes(id))
+  const reported = async (label: string) => {
+    const ids = errorIds(label);
+    return (await db.query.subscriptions.findMany())
+      .filter(({ id }) => ids.includes(id))
       .map(({ userId }) => userId)
       .sort();
-    expect(names).toEqual([
-      "adresse-spaerret",
-      "adresse-spaerret-afmeldt",
-      "alunta-nede-til-betalingen",
-      "neutral-afvist-sidste-dag",
-      "neutral-doed-i-sidste-koersel",
-      "sidste-afvist-hele-dagen",
-      "sidste-doed-i-sidste-koersel",
-      // Planen blev valgt efter dagens sidste kørsel.
-      "valgt-paa-sidste-dag",
-      "varsel-doed-og-pris-forsvundet",
-    ]);
+  };
+
+  it("melder hver kunde én gang, selv om jobbet ser på dem i tre dage", () => {
+    const ids = errorIds("first_payment_missed");
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("melder en fejl, når den sidste mail ikke er sendt før betalingen", async () => {
+    expect(await reported("first_payment_missed")).toEqual(
+      [
+        "adresse-spaerret",
+        "adresse-spaerret-afmeldt",
+        "alunta-nede-til-betalingen",
+        "afvist-tidligt-afmeldt",
+        "kort-afvist-uden-mail",
+        "neutral-afvist-sidste-dag",
+        "neutral-doed-i-sidste-koersel",
+        "neutral-doed-og-afvist",
+        "opsagt-efter-betalingen-uden-mail",
+        "proeven-forsvinder-efter-og-afvist",
+        "proeven-staar-som-inaktiv",
+        "proeven-vises-ikke",
+        "sidste-afvist-hele-dagen",
+        "sidste-doed-i-sidste-koersel",
+        "sidste-uden-svar",
+        // Planen blev valgt efter dagens sidste kørsel.
+        "valgt-paa-sidste-dag",
+        "valgt-paa-sidste-dag-og-vaek",
+        "varsel-doed-og-pris-forsvundet",
+      ].sort(),
+    );
     // Også hvert mislykket forsøg i løbet af dagen kan ses.
     expect(later.some(({ itemsFailed }) => Number(itemsFailed) > 0)).toBe(true);
   });

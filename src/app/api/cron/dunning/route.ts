@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { awaitsCancellationMessage } from "@/lib/billing/cancellation-message";
 import { isAfterMailStart } from "@/lib/billing/mail-start";
 import {
   buildPaymentLink,
@@ -59,7 +60,7 @@ export const GET = withCronLogging("dunning", async (_request) => {
   let failed = 0;
 
   for (const sub of pastDueSubs) {
-    if (!sub.pastDueSince) continue;
+    if (!sub.pastDueSince || awaitsCancellationMessage(sub)) continue;
 
     const daysSincePastDue = Math.floor(
       (Date.now() - sub.pastDueSince.getTime()) / (1000 * 60 * 60 * 24),

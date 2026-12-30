@@ -3,9 +3,11 @@ import { extensionStoreUrl } from "@/lib/app-stores";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
 import {
   getsFirstPaymentNotice,
+  hasFirstPaymentNotice,
   isReminderDue,
   remindOrNotify,
   retryFirstPaymentMails,
+  startTimeLimit,
 } from "@/lib/billing/first-payment-notice";
 import { mailStart } from "@/lib/billing/mail-start";
 import { brand } from "@/lib/brand";
@@ -119,6 +121,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
 
   let sentCount = 0;
   const errors: CronFailure[] = [];
+  const outOfTime = startTimeLimit();
 
   const candidates = daily ? await usersDueForDrip(now) : null;
 
@@ -298,8 +301,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
               sub.organizationId ?? orgId,
             ))
           ) {
-            const endsAt = new Date(sub.trialEndsAt);
-            const sendReminder = (idempotencyKey?: string) =>
+            const sendReminder = (endsAt: Date, idempotencyKey?: string) =>
               sendDripUpgradeReminderEmail({
                 to: user.email,
                 userName: user.name,
@@ -320,6 +322,8 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
                 now,
                 `${getAppUrl()}/dashboard/settings/subscription`,
                 sendReminder,
+                errors,
+                outOfTime,
               );
               // Alunta svarer ikke, eller adressen er spærret: ingen anden
               // mail i stedet, vi prøver igen.
@@ -328,8 +332,13 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
                 sentCount++;
                 continue;
               }
-            } else {
-              await sendReminder();
+            } else if (
+              // Er varslet slukket igen midt i prøven, har kunden allerede
+              // fået dato og beløb.
+              !sub.trialStartsAt ||
+              !(await hasFirstPaymentNotice(user.id, sub.trialStartsAt, now))
+            ) {
+              await sendReminder(new Date(sub.trialEndsAt));
               sentCount++;
               continue;
             }
@@ -560,6 +569,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
           idempotencyKey,
         }),
       errors,
+      outOfTime,
     );
   }
 

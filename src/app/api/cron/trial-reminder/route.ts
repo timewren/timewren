@@ -1,8 +1,10 @@
 import { and, eq, gte, lte } from "drizzle-orm";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
 import {
+  MAX_REPORT_MS,
   reportMissedNotices,
   sendFirstPaymentNotices,
+  startTimeLimit,
 } from "@/lib/billing/first-payment-notice";
 import { mailStart } from "@/lib/billing/mail-start";
 import { deliverPlanEndNotices } from "@/lib/billing/plan-end-notice";
@@ -182,22 +184,31 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
   }
 
   const noticeFrom = mailStart("FIRST_PAYMENT_NOTICE_FROM", now.getTime());
-  const notices = noticeFrom
-    ? await sendFirstPaymentNotices(
-        { now, start: noticeFrom, subscriptionUrl: upgradeUrl },
-        errors,
-      )
-    : null;
+  const outOfTime = startTimeLimit();
+  // Meldingen først og med sin egen tid: den kører kun her, mens varslerne
+  // prøves igen hver time.
   let missed = 0;
   if (noticeFrom) {
     try {
-      missed = await reportMissedNotices(now, errors);
+      const report = await reportMissedNotices(
+        now,
+        errors,
+        startTimeLimit(MAX_REPORT_MS),
+      );
+      missed = report.missed;
+      failed += report.failed;
     } catch (err) {
       console.error("[trial-reminder] Failed to look for missed notices");
       failed++;
       errors.push(cronFailure(undefined, err, "first_payment_report"));
     }
   }
+  const notices = noticeFrom
+    ? await sendFirstPaymentNotices(
+        { now, start: noticeFrom, subscriptionUrl: upgradeUrl, outOfTime },
+        errors,
+      )
+    : null;
   failed += (notices?.failed ?? 0) + missed;
 
   const planEndFailures: CronFailure[] = [];

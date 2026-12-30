@@ -147,6 +147,7 @@ export async function stopAndSaveTimer(
       endTime: end.toISOString(),
       fromTimer: true,
       timerSessionId: stop.sessionId,
+      stopId: claim.stopId,
       // Same klippekort rule as a stop in the web app
       ...(choice?.mode === "none"
         ? { noPrepaid: true }

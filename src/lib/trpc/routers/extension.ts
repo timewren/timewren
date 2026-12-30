@@ -3208,12 +3208,10 @@ export const extensionRouter = router({
         return { id: legacySaved.id, success: true, alreadySaved: true };
       }
       const timerSessionId = ownSession?.id ?? null;
-      await assertStopNotSuperseded(
-        ctx.db,
-        userId,
-        timerSessionId,
-        input.stopId,
-      );
+      await assertStopNotSuperseded(ctx.db, userId, timerSessionId, {
+        stopId: input.stopId,
+        stoppedAt: input.endTime,
+      });
       // Før transaktionen: opslagene må ikke vente på en ekstra forbindelse
       const stamps = await newEntryStamps(ctx.db, {
         userId,
@@ -3276,6 +3274,11 @@ export const extensionRouter = router({
                   organizationId: orgId,
                   sessionId: timerSessionId,
                   entryId: merged.entry.id,
+                  stop: {
+                    stopId: input.stopId,
+                    stoppedAt: input.endTime,
+                    hours: input.hours,
+                  },
                 }))
               ) {
                 // Samtidigt gem af samme session vandt — rul tilbage (P2-3)
@@ -3331,6 +3334,11 @@ export const extensionRouter = router({
               organizationId: orgId,
               sessionId: timerSessionId,
               entryId: inserted.id,
+              stop: {
+                stopId: input.stopId,
+                stoppedAt: input.endTime,
+                hours: input.hours,
+              },
             }))
           ) {
             throw new SessionAlreadySavedError();

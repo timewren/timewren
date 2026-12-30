@@ -61,6 +61,7 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
       intent: true,
       intentAt: true,
       intentFrom: true,
+      stopId: true,
       version: true,
       isRunning: true,
       startTime: true,
@@ -208,6 +209,8 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
           detail: {
             trackedSeconds,
             sessionId: timerState.currentSessionId ?? undefined,
+            // Which stop this was, for an entry that arrives later
+            stopId: timerState.stopId ?? undefined,
             pausedAt: timerState.isRunning
               ? new Date(intentAtMs).toISOString()
               : undefined,

@@ -1251,12 +1251,11 @@ export const timeRouter = router({
         });
         if (legacy) return asDeduplicatedCreate(legacy);
       }
-      await assertStopNotSuperseded(
-        ctx.db,
-        userId,
-        timerSessionId,
-        resolved.stopId,
-      );
+      await assertStopNotSuperseded(ctx.db, userId, timerSessionId, {
+        stopId: input.stopId,
+        stoppedAt: input.endTime,
+        replayed: input.offlineReplay,
+      });
 
       // Verify project or client belongs to user/org
       let projectName: string | undefined;
@@ -1434,6 +1433,11 @@ export const timeRouter = router({
                 organizationId: ctx.orgId,
                 sessionId: timerSessionId,
                 entryId: mergedSession.entry.id,
+                stop: {
+                  stopId: input.stopId,
+                  stoppedAt: input.endTime,
+                  hours: input.hours,
+                },
                 // Legacy-stoppet er claimet FØR denne transaktion: en
                 // cancelStop der genoptager imellem må afvise gemningen
                 // (CodeRabbit, PR #858) — se markSessionSaved.
@@ -1496,6 +1500,11 @@ export const timeRouter = router({
             organizationId: ctx.orgId,
             sessionId: timerSessionId,
             entryId: entry.id,
+            stop: {
+              stopId: input.stopId,
+              stoppedAt: input.endTime,
+              hours: input.hours,
+            },
             // Se kommentaren ved den anden saveSessionEntry ovenfor.
             requireStatus: legacyStop ? "stopping" : undefined,
           }))
@@ -1790,12 +1799,10 @@ export const timeRouter = router({
           deduplicated: true,
         };
       }
-      await assertStopNotSuperseded(
-        ctx.db,
-        userId,
-        continuingSession?.id,
-        input.data.stopId,
-      );
+      await assertStopNotSuperseded(ctx.db, userId, continuingSession?.id, {
+        stopId: input.data.stopId,
+        stoppedAt: input.data.endTime,
+      });
       // "Fortsæt" fra en timer: den forlængede post skal stadig kunne rumme
       // sit timetal (lib/timer/entry-span.ts) — fx når der er lagt tid til
       // sessionen. En almindelig redigering røres ikke.
@@ -2158,6 +2165,7 @@ export const timeRouter = router({
             organizationId: ctx.orgId,
             sessionId: continuingSession.id,
             entryId: input.id,
+            stop: { stopId: input.data.stopId, stoppedAt: input.data.endTime },
           });
           if (!won) throw new SessionAlreadySavedError();
         }

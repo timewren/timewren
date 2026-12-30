@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   and,
+  asc,
   eq,
   gte,
   inArray,
@@ -11,7 +12,12 @@ import {
   sql,
 } from "drizzle-orm";
 import type { db as dbType } from "@/lib/db";
-import { timeEntries, timerSessions, timerStates } from "@/lib/db/schema";
+import {
+  timeEntries,
+  timerEvents,
+  timerSessions,
+  timerStates,
+} from "@/lib/db/schema";
 import { SAME_SESSION_START_TOLERANCE_MS } from "@/lib/time/same-session";
 
 /**
@@ -460,12 +466,134 @@ export async function markSessionSaved(
 }
 
 /**
+ * The end and hours a client sends are not exact to the second. Less than this
+ * left on a paused timer is no time worked.
+ */
+const ESTIMATE_TOLERANCE_SECONDS = 60;
+
+/** The stop an entry comes from, as far as the client says. */
+export interface EntryStop {
+  stopId?: string;
+  /** End of the entry. Older clients send no stop id. */
+  stoppedAt?: string | Date | null;
+  hours?: number;
+  /** Sent from a queue, maybe long after the stop. */
+  replayed?: boolean;
+}
+
+/** Time to take off a timer, and when it was on it. */
+interface StoppedTime {
+  seconds: number;
+  at?: Date;
+  /** The log says which stop this was. */
+  exact: boolean;
+}
+
+const endOf = ({ stoppedAt }: EntryStop) =>
+  stoppedAt ? new Date(stoppedAt).getTime() : Number.NaN;
+
+/** When the timer was paused or parked, and with how much time on it. */
+async function sessionPauses(
+  db: Pick<Db, "query">,
+  userId: string,
+  sessionId: string,
+) {
+  const events = await db.query.timerEvents.findMany({
+    where: and(
+      eq(timerEvents.userId, userId),
+      inArray(timerEvents.event, ["pause", "cron_park"]),
+      sql`${timerEvents.detail} ->> 'sessionId' = ${sessionId}`,
+    ),
+    orderBy: asc(timerEvents.createdAt),
+    columns: { event: true, baseSeconds: true, createdAt: true, detail: true },
+  });
+  return events.flatMap(({ event, baseSeconds, createdAt, detail }) => {
+    if (!baseSeconds) return [];
+    const { pausedAt, stopId } = (detail ?? {}) as Record<string, unknown>;
+    return {
+      parked: event === "cron_park",
+      seconds: baseSeconds,
+      loggedAt: createdAt,
+      /** NaN when the timer was not running at the stop */
+      pausedAt: Date.parse(String(pausedAt)),
+      stopId,
+    };
+  });
+}
+
+/**
+ * The time to take off the timer for an entry that arrives late.
+ *
+ * If the log knows the stop, it is the time the cleanup parked. The hours of the
+ * entry do not matter then: the user may have changed them when saving.
+ *
+ * Otherwise the stop is found by the end of the entry, and the timer may have
+ * been stopped later on another device. Then it is the time on the timer at that
+ * end, and NEVER more than the entry holds: time left on the timer can be seen
+ * and corrected, time taken off it is gone.
+ */
+async function stoppedTime(
+  db: Pick<Db, "query">,
+  userId: string,
+  sessionId: string,
+  stop: EntryStop,
+): Promise<StoppedTime | undefined> {
+  const pauses = await sessionPauses(db, userId, sessionId);
+  const known = pauses.find(
+    (p) => p.parked && stop.stopId !== undefined && p.stopId === stop.stopId,
+  );
+  if (known) {
+    return { seconds: known.seconds, at: known.loggedAt, exact: true };
+  }
+  if (!stop.hours) return undefined;
+  const end = endOf(stop);
+  // Logged before the log had stop ids: it can be this stop. One with another
+  // id cannot.
+  const unnamed = pauses.filter((p) => p.parked && p.stopId === undefined);
+  const pause = Number.isNaN(end)
+    ? stop.stopId && unnamed.length === 1
+      ? unnamed[0]
+      : undefined
+    : (stop.stopId ? unnamed : pauses).find((p) =>
+        p.parked ? p.loggedAt.getTime() >= end : p.pausedAt >= end,
+      );
+  if (!pause) return undefined;
+  const sinceEnd = Math.max(0, Math.ceil((pause.pausedAt - end) / 1000)) || 0;
+  const atEnd = Math.max(
+    pause.seconds - sinceEnd,
+    // The entry may end while the timer was paused
+    pauses[pauses.indexOf(pause) - 1]?.seconds ?? 0,
+  );
+  return {
+    seconds: Math.min(atEnd, Math.round(stop.hours * 3600)),
+    at: pause.parked ? pause.loggedAt : new Date(pause.pausedAt),
+    exact: false,
+  };
+}
+
+/** Whether the cleanup parked a stop of this session after the entry ended. */
+export async function wasParkedSince(
+  db: Pick<Db, "query">,
+  userId: string,
+  sessionId: string,
+  stop: EntryStop,
+): Promise<boolean> {
+  const end = endOf(stop);
+  const pauses = await sessionPauses(db, userId, sessionId);
+  return pauses.some((p) => p.parked && p.loggedAt.getTime() >= end);
+}
+
+/**
  * Efter en session er gemt UDEN for stop-protokollen (fx gem-dialogen efter
  * at oprydnings-cron'en har parkeret claimet som pauset): bærer rækken stadig
  * sessionen, er dens tid nu gemt. En pauset rest ryddes (den ER posten); en
  * række der er genoptaget, får et nyt sessionId, så ingen skriver videre på
  * den gemte session. Under et igangværende stop røres intet — confirm
  * rydder. Samme transaktion som posten.
+ *
+ * The time of the saved stop comes off the row; otherwise the next stop would
+ * save it again. Everything else stays: time worked or added after the stop is
+ * in no entry. See `stoppedTime`.
  */
 export async function settleRowForSavedSession(
   db: Db,
@@ -479,9 +607,23 @@ export async function settleRowForSavedSession(
      * minutter til imens, bliver de stående som en ny pauset session.
      */
     expectedElapsedSeconds?: number;
+    stop?: EntryStop;
   },
 ): Promise<void> {
   const now = new Date();
+  const quickStopped = args.expectedElapsedSeconds;
+  const late =
+    quickStopped === undefined && args.stop
+      ? await stoppedTime(db, args.userId, args.sessionId, args.stop)
+      : undefined;
+  const saved = quickStopped ?? late?.seconds;
+  // A paused timer the log says nothing about: the entry holds its hours, and
+  // more than that must not be cleared.
+  const savedPaused =
+    saved ??
+    (args.stop?.hours ? Math.round(args.stop.hours * 3600) : undefined);
+  const clearBelow =
+    (savedPaused ?? 0) + (late?.exact ? 1 : ESTIMATE_TOLERANCE_SECONDS);
   const notStopping = sql`(${timerStates.intent} IS NULL OR ${timerStates.intent} <> 'stopping')`;
   await db
     .update(timerStates)
@@ -509,21 +651,27 @@ export async function settleRowForSavedSession(
         sessionMatchSql(args.sessionId),
         sql`NOT COALESCE(${timerStates.isRunning}, false)`,
         notStopping,
-        args.expectedElapsedSeconds !== undefined
-          ? sql`COALESCE(${timerStates.elapsedSeconds}, 0) = ${args.expectedElapsedSeconds}`
-          : undefined,
+        quickStopped !== undefined
+          ? sql`COALESCE(${timerStates.elapsedSeconds}, 0) = ${quickStopped}`
+          : savedPaused !== undefined
+            ? sql`GREATEST(COALESCE(${timerStates.elapsedSeconds}, 0), COALESCE(${timerStates.baseSeconds}, 0)) < ${clearBelow}`
+            : undefined,
       ),
     );
   const fresh = newSessionId();
-  if (args.expectedElapsedSeconds !== undefined) {
-    // Resten efter den gemte tid (et quick-add der landede imens) bliver
-    // stående som en ny pauset session — aldrig den gemte tid igen.
-    const saved = args.expectedElapsedSeconds;
+  if (savedPaused !== undefined) {
+    // Resten efter den gemte tid (et quick-add der landede imens, eller tid
+    // efter en genoptagelse) bliver stående som en ny pauset session —
+    // aldrig den gemte tid igen.
+    const onRow =
+      quickStopped === undefined
+        ? sql`GREATEST(COALESCE(${timerStates.elapsedSeconds}, 0), COALESCE(${timerStates.baseSeconds}, 0))`
+        : sql`COALESCE(${timerStates.elapsedSeconds}, 0)`;
     const [rest] = await db
       .update(timerStates)
       .set({
-        elapsedSeconds: sql`GREATEST(COALESCE(${timerStates.elapsedSeconds}, 0) - ${saved}, 0)`,
-        baseSeconds: sql`GREATEST(COALESCE(${timerStates.elapsedSeconds}, 0) - ${saved}, 0)`,
+        elapsedSeconds: sql`GREATEST(${onRow} - ${savedPaused}, 0)`,
+        baseSeconds: sql`GREATEST(${onRow} - ${savedPaused}, 0)`,
         currentSessionId: sql`${fresh}::uuid`,
         version: sql`${timerStates.version} + 1`,
         updatedAt: now,
@@ -558,9 +706,20 @@ export async function settleRowForSavedSession(
       });
     }
   }
+  // Time the row carries in its start instead of its base must lie before the
+  // pause; the timer cannot have run since then without counting new time.
+  const parkedAt = late?.at?.toISOString();
   const [resumed] = await db
     .update(timerStates)
     .set({
+      ...(saved !== undefined && {
+        baseSeconds: sql`GREATEST(COALESCE(${timerStates.baseSeconds}, 0) - ${saved}, 0)`,
+        elapsedSeconds: sql`GREATEST(COALESCE(${timerStates.elapsedSeconds}, 0) - ${saved}, 0)`,
+      }),
+      ...(saved !== undefined &&
+        parkedAt && {
+          startTime: sql`CASE WHEN ${timerStates.startTime} < ${parkedAt}::timestamp THEN LEAST(${parkedAt}::timestamp, ${timerStates.startTime} + GREATEST(${saved} - COALESCE(${timerStates.baseSeconds}, 0), 0) * interval '1 second') ELSE ${timerStates.startTime} END`,
+        }),
       currentSessionId: sql`${fresh}::uuid`,
       version: sql`${timerStates.version} + 1`,
       updatedAt: now,
@@ -614,6 +773,7 @@ export async function saveSessionEntry(
     entryId: string;
     /** quickStop: den stoppede tid (se settleRowForSavedSession) */
     expectedElapsedSeconds?: number;
+    stop?: EntryStop;
     /** Se markSessionSaved — kun den ældre apps legacy-stop sender denne. */
     requireStatus?: TimerSessionStatus;
   },

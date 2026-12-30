@@ -153,6 +153,9 @@
       "invoiceNotFound": "Factuur {id} bestaat niet",
       "creditNoteAmount": "Een creditnota moet een bedrag van 0 of minder hebben",
       "invoiceIsDraft": "Factuur {id} is een concept en kan niet worden gecrediteerd",
+      "invoiceAlreadySaved": "Er is geen nieuwe factuur gemaakt. {number} in TimeTrack heeft dezelfde klant, hetzelfde bedrag, dezelfde datum en notitie en komt waarschijnlijk van een import die is onderbroken. Open {number} en controleer of de regels en de tijd erop staan. Klopt de factuur, dan hoef je verder niets te doen, maar de import noemt de factuur elke keer. Heb je de factuur niet nodig, verwijder dan het concept, of crediteer de factuur als die is verzonden. Daarna kan de factuur worden geïmporteerd.",
+      "invoiceDiffers": "De factuur is eerder geïmporteerd, maar {number} heeft in TimeTrack een andere status of een ander bedrag dan in de app of heeft geen regels. De import wijzigt geen factuur die al is geïmporteerd, en een verwijderd concept wordt niet opnieuw geïmporteerd. Open {number} en pas die daar aan als de app gelijk heeft.",
+      "invoiceSavedTwice": "De factuur is geïmporteerd als {number}, maar {other} in TimeTrack heeft dezelfde klant, hetzelfde bedrag, dezelfde datum en notitie en komt waarschijnlijk van een import die is onderbroken. De import heeft geen van beide gewijzigd. Open beide en vergelijk de regels en de tijd. Is er een te veel, verwijder die dan als het een concept is, of crediteer die als die is verzonden. Heb je beide nodig, dan hoef je verder niets te doen, maar de import noemt ze elke keer.",
       "refMissing": {
         "client": "Klant {id} is niet geïmporteerd",
         "project": "Project {id} is niet geïmporteerd",

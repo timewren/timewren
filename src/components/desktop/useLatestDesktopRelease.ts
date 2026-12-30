@@ -1,32 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { DesktopRelease } from "@/lib/desktop-latest-release";
 import { getDesktopReleasesRepo } from "@/lib/release-repos";
 
-// Public releases repo — anonymous GitHub API works because it is public.
 const RELEASES_REPO = getDesktopReleasesRepo();
-const LATEST_API = `https://api.github.com/repos/${RELEASES_REPO}/releases/latest`;
+// Our own server asks GitHub, so the browser never does.
+const LATEST_API = "/api/desktop/latest-release";
 
-// Cache the latest release in localStorage to avoid hammering the
-// unauthenticated GitHub API (60 req/hour per IP — shared behind NAT).
-const CACHE_KEY = `desktop-latest-release:${RELEASES_REPO ?? "disabled"}`;
+// Cache the latest release in localStorage, so the buttons show at once.
+// v2: the answer from our own route, not GitHub's.
+const CACHE_KEY = `desktop-latest-release:v2:${RELEASES_REPO ?? "disabled"}`;
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-interface GithubAsset {
-  name: string;
-  browser_download_url: string;
-}
-interface GithubRelease {
-  tag_name: string;
-  assets: GithubAsset[];
-}
-
-function readCache(): GithubRelease | null {
+function readCache(): DesktopRelease | null {
   if (typeof localStorage === "undefined") return null;
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { at: number; data: GithubRelease };
+    const parsed = JSON.parse(raw) as { at: number; data: DesktopRelease };
     if (Date.now() - parsed.at > CACHE_TTL) return null;
     return parsed.data;
   } catch {
@@ -34,7 +26,7 @@ function readCache(): GithubRelease | null {
   }
 }
 
-function writeCache(data: GithubRelease) {
+function writeCache(data: DesktopRelease) {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
@@ -66,11 +58,11 @@ export interface LatestDesktopRelease {
 }
 
 /**
- * Fetches the latest desktop release from the public releases repo (cached in
+ * Fetches the latest desktop release from our own server (cached in
  * localStorage). Shared by the dashboard download card + settings page.
  */
 export function useLatestDesktopRelease(): LatestDesktopRelease {
-  const [release, setRelease] = useState<GithubRelease | null>(null);
+  const [release, setRelease] = useState<DesktopRelease | null>(null);
   const [loaded, setLoaded] = useState(!RELEASES_REPO);
   const [os, setOs] = useState<"windows" | "macos" | "other">("other");
 
@@ -88,7 +80,7 @@ export function useLatestDesktopRelease(): LatestDesktopRelease {
     }
 
     fetch(LATEST_API)
-      .then((r) => (r.ok ? (r.json() as Promise<GithubRelease>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<DesktopRelease>) : null))
       .then((data) => {
         if (!active) return;
         if (data) {
@@ -105,17 +97,13 @@ export function useLatestDesktopRelease(): LatestDesktopRelease {
     };
   }, []);
 
-  const winUrl =
-    release?.assets.find((a) => a.name.endsWith("-setup.exe"))
-      ?.browser_download_url ?? null;
-  const macUrl =
-    release?.assets.find((a) => a.name.endsWith(".dmg"))
-      ?.browser_download_url ?? null;
+  const winUrl = release?.winUrl ?? null;
+  const macUrl = release?.macUrl ?? null;
 
   return {
     loaded,
     os,
-    version: release?.tag_name?.replace(/^v/, ""),
+    version: release?.version,
     winUrl,
     macUrl,
     hasDownloads: Boolean(winUrl || macUrl),

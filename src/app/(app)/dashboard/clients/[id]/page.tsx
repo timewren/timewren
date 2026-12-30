@@ -61,6 +61,7 @@ import { TimeEntryEditModal } from "@/components/TimeEntryEditModal";
 import { QuickTimeEntryModal } from "@/components/time/QuickTimeEntryModal";
 import { ConfirmDialog, ModuleDisabledState } from "@/components/ui";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { usePermission } from "@/hooks/usePermission";
 import {
   type TimeListSummaryEntry,
@@ -2403,6 +2404,8 @@ function InvoicingTab({
 
     return {
       count: selectedEntries.length,
+      // Uden poster, der imens er faktureret eller flyttet til en anden kunde
+      ids: selectedEntries.map((e) => e.id),
       totalHours,
       totalValue,
       hoursWithoutRate: sumHoursWithoutRate(selectedEntries),
@@ -2458,7 +2461,7 @@ function InvoicingTab({
         clientId={clientId}
         clientName={clientName}
         clientEmail={clientEmail}
-        selectedEntryIds={selectedIds}
+        selectedEntryIds={selectedStats.ids}
         totalHours={selectedStats.totalHours}
         totalValue={selectedStats.totalValue}
         hoursWithoutRate={selectedStats.hoursWithoutRate}
@@ -2862,18 +2865,14 @@ function TeamAccessSection({ clientId }: { clientId: string }) {
                   <tr key={member.memberId}>
                     <td className="py-3 pr-4">
                       <div className="flex items-center gap-3">
-                        {member.userImage ? (
-                          // biome-ignore lint/performance/noImgElement: avatar fra OAuth-udbyderens URL, ikke i next/image remotePatterns
-                          <img
-                            src={member.userImage}
-                            alt=""
-                            className="h-8 w-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-sm font-medium text-gray-600 dark:text-gray-300">
-                            {(member.userName ?? "?").charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <UserAvatar
+                          userId={member.userId}
+                          name={member.userName}
+                          image={member.userImage}
+                          size="sm"
+                          alt=""
+                          fallbackClassName="bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                        />
                         <span className="truncate max-w-[150px] font-medium text-gray-900 dark:text-white">
                           {member.userName ?? t("detail.teamAccess.unknown")}
                         </span>

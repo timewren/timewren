@@ -1,8 +1,10 @@
 /**
  * Kørselsoversigt som CSV til skattefri godtgørelse: semikolon som
  * skilletegn og decimalkomma, så Excel med dansk opsætning åbner den rigtigt.
- * Celler der starter med = + - @ får en apostrof foran (CSV-injektion).
+ * Text cells are written with escapeCsv (CSV injection).
  */
+
+import { escapeCsv } from "@/lib/utils/spreadsheet";
 
 export interface MileageCsvTrip {
   date: string;
@@ -29,9 +31,7 @@ export interface MileageCsvHeaders {
 }
 
 function cell(value: string | null | undefined): string {
-  let text = value ?? "";
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return escapeCsv(value);
 }
 
 function decimalComma(n: number | null, digits: number): string {

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { REPAIRS_INTERRUPTED_EXIT_CODE } from "./lib/migration-lock";
 
 // Runs the image's start script with a fake `node` that records its calls.
 const SCRIPT = resolve(__dirname, "startup.sh");
@@ -95,6 +96,21 @@ describe("scripts/startup.sh", () => {
     // Without it the app can stay unhealthy, and cron waits for a healthy app.
     expect(result.stdout).toContain("HEALTH_SCHEMA_CHECK=off");
   });
+
+  it.each(["stop", "continue"])(
+    "alerts and starts the server when only repairs were interrupted with MIGRATION_FAILURE=%s",
+    (MIGRATION_FAILURE) => {
+      fakeNode({ migrateExit: REPAIRS_INTERRUPTED_EXIT_CODE });
+      const result = run({ MIGRATION_FAILURE });
+      expect(result.status).toBe(0);
+      expect(calls()[1]).toMatch(
+        new RegExp(`^${NOTIFY} ${REPAIRS_INTERRUPTED_EXIT_CODE} `),
+      );
+      expect(calls().at(-1)).toBe("server.js");
+      expect(result.stdout).toContain("No migration is missing");
+      expect(result.stdout).not.toContain("The app does not start");
+    },
+  );
 
   it("alerts once while a stopped container restarts, and again after a success", () => {
     const alerts = () => calls().filter((c) => c.startsWith(NOTIFY)).length;

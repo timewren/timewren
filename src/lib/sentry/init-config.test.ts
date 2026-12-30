@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // De tre init-filer (browser, server, edge) skal alle slå tracing, replay og
 // persondata fra. Sentry mockes, så testen kun ser de options, filerne giver.
-const init = vi.fn();
+const on = vi.fn();
+const init = vi.fn((_options: Record<string, unknown>) => ({ on }));
 vi.mock("@sentry/nextjs", () => ({ init }));
 vi.mock("@sentry/browser", () => ({
   BrowserClient: class {
-    constructor(options: unknown) {
+    constructor(options: Record<string, unknown>) {
       init(options);
     }
     init() {}
+    on = on;
   },
   getCurrentScope: () => ({ setClient() {} }),
   makeFetchTransport: vi.fn(),
@@ -29,6 +31,7 @@ const INIT_FILES = {
 beforeEach(() => {
   vi.resetModules();
   init.mockClear();
+  on.mockClear();
   vi.stubGlobal("window", {
     location: { hostname: "timetrack.dk", origin: "https://timetrack.dk" },
   });
@@ -45,6 +48,15 @@ describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (r, load) => {
     expect(init).toHaveBeenCalledTimes(1);
     return init.mock.calls[0][0];
   }
+
+  it("renser alle hændelser som sidste led", async () => {
+    await load();
+    const [name, clean] = on.mock.calls[0];
+    expect(name).toBe("beforeSendEvent");
+    const event = { type: "feedback", request: { url: "/r/abc?q=1" } };
+    clean(event);
+    expect(event.request.url).toBe("/r/[Filtered]?[Filtered]");
+  });
 
   it("tags each event with the host brand and build release", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "timetrack@1.2.3-abc1234");
@@ -87,6 +99,12 @@ describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (r, load) => {
       queues: false,
       stackFrameVariables: false,
     });
+  });
+
+  it("sender kun brugerens id", async () => {
+    const options = await initOptions();
+    const integrations = options.integrations as { name?: string }[];
+    expect(integrations.map((i) => i.name)).toContain("IdOnly");
   });
 
   it("sender hverken traces eller replay", async () => {
@@ -182,7 +200,10 @@ it("reloads stale chunks once across global handlers and drops repeated SDK even
   );
   expect(reload).toHaveBeenCalledTimes(1);
   events.dispatchEvent(Object.assign(new Event("error"), { error }));
-  const send = init.mock.calls[0][0].beforeSend;
+  const send = init.mock.calls[0][0].beforeSend as (
+    event: object,
+    hint: object,
+  ) => unknown;
   expect(
     send({ exception: { values: [{ type: "ChunkLoadError" }] } }, {}),
   ).toBeNull();

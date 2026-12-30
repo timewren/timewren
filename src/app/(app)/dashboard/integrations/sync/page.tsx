@@ -62,6 +62,7 @@ export default function IntegrationsSyncPage() {
   const t = useTranslations("integrations.sync");
   const locale = useLocale();
   const _router = useRouter();
+  const utils = trpc.useUtils();
   const [activeTab, setActiveTab] = useState<TabType>("import");
   const [exportTarget, setExportTarget] = useState<ExportTarget>("billy");
 
@@ -467,6 +468,7 @@ export default function IntegrationsSyncPage() {
       setSelectedInvoicesToExport(new Set());
     }
     if (results.failed > 0) {
+      void utils.accountingVat.questions.invalidate();
       toast.error(t("m.invoicesExportFailed", { count: results.failed }));
     }
   };

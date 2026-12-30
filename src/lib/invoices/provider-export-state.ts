@@ -147,23 +147,22 @@ export async function findUncertainProviderEmail(
 }
 
 /**
- * HTTP answers where Billy/Dinero definitely did not send the mail: the
- * request was rejected before anything went out. Anything else (timeouts,
- * network errors, 5xx) may have been sent and is recorded as uncertain.
- * UNAVAILABLE is a 403 or 404 from in front of the provider's API, which the
- * request never reached (base.ts).
+ * HTTP answers where the accounting system definitely did not create or book
+ * the draft or send the mail, when it wrote the answer itself (isRefusedWrite
+ * in base.ts). Anything else may have been carried out and is recorded as
+ * uncertain: timeouts, network errors, 5xx, and every answer that something in
+ * front of its API can have put in place of its own.
  */
 const DEFINITE_SEND_FAILURES = [400, 401, 403, 404, 409, 422, 429];
 
 export function isDefiniteSendFailure(error: unknown) {
-  if (error instanceof Error && "code" in error) {
-    if (error.code === "UNAVAILABLE") return true;
-  }
-  const statusCode =
-    error && typeof error === "object" && "statusCode" in error
-      ? error.statusCode
-      : undefined;
+  if (!error || typeof error !== "object") return false;
+  const { statusCode, isRefusedWrite } = error as {
+    statusCode?: unknown;
+    isRefusedWrite?: unknown;
+  };
   return (
+    isRefusedWrite === true &&
     typeof statusCode === "number" &&
     DEFINITE_SEND_FAILURES.includes(statusCode)
   );

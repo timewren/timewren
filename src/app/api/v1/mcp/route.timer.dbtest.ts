@@ -2,8 +2,10 @@
  * Starting, reading, stopping and saving a timer through MCP and REST.
  * Requires TT_DB_TESTS=1 and DATABASE_URL to a throwaway database.
  */
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { GET as cleanup } from "@/app/api/cron/timer-cleanup/route";
 import { POST as stopPost } from "@/app/api/v1/timer/stop/route";
 import { db } from "@/lib/db";
 import { projects, timeEntries, timerStates } from "@/lib/db/schema";
@@ -121,6 +123,43 @@ describe.skipIf(!enabled)("timer tools", () => {
     expect(entry.hours).toBe("1.00");
     expect(entry.endTime?.getTime()).toBeLessThanOrEqual(pausedBy);
     expect(entry.endTime?.getTime()).toBeGreaterThan(pausedBy - 60_000);
+  });
+
+  it("stops a timer the cleanup paused after a stop that was never saved", async () => {
+    process.env.CRON_SECRET ||= "timer-tools-cron-secret";
+    const { account, clientId, key } = await setup();
+    await mcpTool(key, "start_timer", { clientId });
+    await age(account, 90);
+    await db
+      .update(timerStates)
+      .set({
+        intent: "stopping",
+        intentAt: new Date(Date.now() - 6 * 60_000),
+        intentFrom: "web",
+        stopId: randomUUID(),
+      })
+      .where(eq(timerStates.userId, account.userId));
+    const cleaned = await cleanup(
+      new Request("http://test.test/api/cron/timer-cleanup", {
+        headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+      }) as never,
+    );
+    expect(cleaned.status).toBe(200);
+    expect(await rowOf(account)).toMatchObject({
+      isRunning: false,
+      intent: null,
+    });
+
+    expect((await mcpTool(key, "stop_timer")).isError).toBe(false);
+    const entries = await entriesOf(account);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].hours).toBe("1.40");
+    expect(await rowOf(account)).toMatchObject({
+      isRunning: false,
+      baseSeconds: 0,
+      elapsedSeconds: 0,
+      intent: null,
+    });
   });
 
   it("refuses to start over a running timer and changes nothing", async () => {

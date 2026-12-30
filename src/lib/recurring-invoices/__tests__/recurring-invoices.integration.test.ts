@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import type { db as DbHandle } from "@/lib/db";
 import * as dbSchema from "@/lib/db/schema";
 import {
   clients,
+  invoiceLines,
   invoices,
   prepaidPackages,
   projects,
@@ -291,6 +292,209 @@ describe.skipIf(!TEST_DATABASE_URL)("gentagne fakturaer (integration)", () => {
       where: eq(timeEntries.id, nov?.id ?? ""),
     });
     expect(novRow?.isBilled).toBe(false);
+  });
+
+  it("tid fra ét projekt følger projektets frist og tekst; skabelonens egne går forud", async () => {
+    await db
+      .update(projects)
+      .set({ paymentTermsDays: 45, invoiceNote: "Rekvisition 1234" })
+      .where(eq(projects.id, projectId));
+    const run = async (month: string, over = {}, otherProject = false) => {
+      const date = new Date(`2026-${month}-05T00:00:00Z`);
+      const entry = {
+        userId: USER,
+        clientId,
+        date,
+        hours: "1",
+        billableRate: "900",
+      };
+      await db
+        .insert(timeEntries)
+        .values([
+          { ...entry, projectId },
+          ...(otherProject ? [{ ...entry, projectId: null }] : []),
+        ]);
+      const next = `2026-${String(Number(month) + 1).padStart(2, "0")}-01`;
+      const tpl = await createTemplate({
+        billingMode: "time",
+        lines: [],
+        anchorDay: 1,
+        nextRunDate: next,
+        ...over,
+      });
+      const [result] = (await runDueRecurringInvoice(db, tpl.id, next)).results;
+      if (result?.status !== "created") throw new Error("expected a draft");
+      const invoice = await db.query.invoices.findFirst({
+        where: eq(invoices.id, result.invoiceId),
+      });
+      return {
+        due: invoice?.dueDate?.toISOString().slice(0, 10),
+        notes: invoice?.notes,
+      };
+    };
+
+    expect(await run("07")).toEqual({
+      due: "2026-09-15",
+      notes: "Rekvisition 1234",
+    });
+    expect(
+      await run("08", { paymentTermsDays: 10, notes: "Fast aftale" }),
+    ).toEqual({ due: "2026-09-11", notes: "Fast aftale" });
+    const mixed = await run("09", {}, true);
+    expect(mixed.due).toBe("2026-10-09");
+    expect(mixed.notes).not.toContain("Rekvisition");
+
+    // Kun tekst på projektet: teksten kommer med, og kundens frist gælder.
+    await db
+      .update(projects)
+      .set({ paymentTermsDays: null })
+      .where(eq(projects.id, projectId));
+    expect(await run("10")).toEqual({
+      due: "2026-11-09",
+      notes: "Rekvisition 1234",
+    });
+
+    // Projektet er flyttet til en anden kunde: den første kundes frist gælder.
+    const [other] = await db
+      .insert(clients)
+      .values({ name: "Ny kunde", userId: USER })
+      .returning({ id: clients.id });
+    await db
+      .update(projects)
+      .set({ clientId: other.id, paymentTermsDays: 45 })
+      .where(eq(projects.id, projectId));
+    const moved = await run("11");
+    expect(moved.due).toBe("2026-12-09");
+    expect(moved.notes).not.toContain("Rekvisition");
+  });
+
+  /**
+   * To poster i juli på hver sit projekt. `aendr` ændrer den anden i sin egen
+   * transaktion, og den slippes først, når kørslen for juli, som har set begge
+   * poster som ledige, venter på den.
+   */
+  async function runWhileChanging(
+    aendr: (
+      tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+      entryId: string,
+    ) => Promise<unknown>,
+  ) {
+    await db
+      .update(projects)
+      .set({ paymentTermsDays: 45, invoiceNote: "Rekvisition 1234" })
+      .where(eq(projects.id, projectId));
+    const [otherProject] = await db
+      .insert(projects)
+      .values({ name: "Andet", userId: USER, clientId })
+      .returning({ id: projects.id });
+    const [own, taken] = await db
+      .insert(timeEntries)
+      .values(
+        [projectId, otherProject.id].map((id) => ({
+          userId: USER,
+          clientId,
+          projectId: id,
+          date: new Date("2026-07-05T00:00:00Z"),
+          hours: "1",
+          billableRate: "900",
+        })),
+      )
+      .returning({ id: timeEntries.id });
+    const tpl = await createTemplate({
+      billingMode: "time",
+      lines: [],
+      anchorDay: 1,
+      nextRunDate: "2026-08-01",
+    });
+
+    const { run } = await db.transaction(async (tx) => {
+      await aendr(tx, taken.id);
+      const [{ pid }] = await tx.execute<{ pid: number }>(
+        sql`SELECT pg_backend_pid() AS pid`,
+      );
+      // Kørslen ser begge poster som ledige og venter så på den ene.
+      const run = runDueRecurringInvoice(db, tpl.id, "2026-08-01");
+      run.catch(() => {});
+      await expect
+        .poll(
+          async () => {
+            const [row] = await db.execute<{ waiting: number }>(
+              sql`SELECT count(*)::int AS waiting FROM pg_locks
+                WHERE NOT granted AND ${pid}::int = ANY(pg_blocking_pids(pid))`,
+            );
+            return row.waiting;
+          },
+          { timeout: 10_000, interval: 20 },
+        )
+        .toBeGreaterThan(0);
+      return { run };
+    });
+
+    const [result] = (await run).results;
+    if (result?.status !== "created") throw new Error("expected a draft");
+    const lines = await db.query.invoiceLines.findMany({
+      where: eq(invoiceLines.invoiceId, result.invoiceId),
+    });
+    const invoice = await db.query.invoices.findFirst({
+      where: eq(invoices.id, result.invoiceId),
+    });
+    return {
+      own,
+      taken,
+      entryIds: lines.map((line) => line.timeEntryId),
+      due: invoice?.dueDate?.toISOString().slice(0, 10),
+      notes: invoice?.notes,
+    };
+  }
+
+  it("en samtidig faktura tager det andet projekts tid: fristen og teksten følger den tid, kladden fik", async () => {
+    const draft = await runWhileChanging(async (tx, entryId) => {
+      const [other] = await tx
+        .insert(invoices)
+        .values({
+          userId: USER,
+          clientId,
+          invoiceNumber: "T-1",
+          amount: "900",
+          issueDate: new Date("2026-08-01T00:00:00Z"),
+        })
+        .returning({ id: invoices.id });
+      await tx
+        .update(timeEntries)
+        .set({ isBilled: true, invoiceId: other.id })
+        .where(eq(timeEntries.id, entryId));
+    });
+    expect(draft.entryIds).toEqual([draft.own.id]);
+    // Kundens 8 dage ville give 9. august.
+    expect(draft.due).toBe("2026-09-15");
+    expect(draft.notes).toBe("Rekvisition 1234");
+  });
+
+  it.each([
+    { til: "en anden kunde", nyKunde: true },
+    { til: "en anden periode", nyKunde: false },
+  ])("en post, der flyttes til $til, kommer ikke med", async ({ nyKunde }) => {
+    const [other] = await db
+      .insert(clients)
+      .values({ name: "Ny kunde", userId: USER })
+      .returning({ id: clients.id });
+    const draft = await runWhileChanging((tx, entryId) =>
+      tx
+        .update(timeEntries)
+        .set(
+          nyKunde
+            ? { clientId: other.id, projectId: null }
+            : { date: new Date("2026-08-05T00:00:00Z") },
+        )
+        .where(eq(timeEntries.id, entryId)),
+    );
+    expect(draft.entryIds).toEqual([draft.own.id]);
+    expect(draft.due).toBe("2026-09-15");
+    const moved = await db.query.timeEntries.findFirst({
+      where: eq(timeEntries.id, draft.taken.id),
+      columns: { isBilled: true, invoiceId: true },
+    });
+    expect(moved).toEqual({ isBilled: false, invoiceId: null });
   });
 
   it("registreret tid uden poster i perioden giver ingen tom kladde", async () => {

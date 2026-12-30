@@ -153,6 +153,9 @@
       "invoiceNotFound": "La factura {id} no existe",
       "creditNoteAmount": "Una factura rectificativa debe tener un importe de 0 o menos",
       "invoiceIsDraft": "La factura {id} es un borrador y no se puede abonar",
+      "invoiceAlreadySaved": "No se ha creado una factura nueva. {number} en TimeTrack tiene el mismo cliente, importe, fecha y nota, y probablemente procede de una importación interrumpida. Abre {number} y comprueba que estén las líneas y el tiempo. Si es correcta, no tienes que hacer nada más, pero la importación la mencionará cada vez. Si no la necesitas, elimina el borrador, o abónala si se ha enviado. Después se podrá importar la factura.",
+      "invoiceDiffers": "La factura se importó anteriormente, pero {number} tiene en TimeTrack un estado o un importe distinto al de la aplicación o no tiene líneas. La importación no modifica una factura ya importada, y un borrador eliminado no se vuelve a importar. Abre {number} y corrígela allí si la aplicación tiene razón.",
+      "invoiceSavedTwice": "La factura se importó como {number}, pero {other} en TimeTrack tiene el mismo cliente, importe, fecha y nota, y probablemente procede de una importación interrumpida. La importación no ha modificado ninguna de las dos. Abre ambas y compara las líneas y el tiempo. Si sobra una, elimínala si es un borrador, o abónala si se ha enviado. Si necesitas las dos, no tienes que hacer nada más, pero la importación las mencionará cada vez.",
       "refMissing": {
         "client": "El cliente {id} no se importó",
         "project": "El proyecto {id} no se importó",
@@ -280,7 +283,14 @@
       "invalidManagerEmail": "Correo del responsable no válido: «{value}»",
       "headerEntries": "La fila de encabezado debe contener las columnas «email» (o «medarbejder»), «dato» y «timer»",
       "invalidDate": "Fecha no válida: «{value}» (usa AAAA-MM-DD)",
-      "invalidHours": "Número de horas no válido: «{value}» (0-24)"
+      "invalidHours": "Número de horas no válido: «{value}» (0-24)",
+      "hoursUnclear": "Horas no válidas: «{value}»",
+      "descriptionMissing": "Falta la descripción",
+      "atLine": "Línea {line}: {message}",
+      "wrongFieldCount": "{found} campos, pero hay {expected} columnas. La línea se omite.",
+      "openQuote": "Falta el cierre de unas comillas. La línea se omite.",
+      "openQuoteRest": "Falta el cierre de unas comillas. La línea y el resto del archivo se omiten.",
+      "textTooLong": "«{column}» tiene {length} caracteres. Caben {max}."
     },
     "period": {
       "pickBoth": "Elige tanto la fecha de inicio como la de fin",

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   details: {} as Record<string, unknown>,
   refetch: vi.fn(),
   seats: undefined as Record<string, unknown> | undefined,
+  seatsUsed: undefined as number | undefined,
   mutate: vi.fn(),
 }));
 
@@ -17,7 +18,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn() }),
 }));
-vi.mock("next-intl", () => ({
+vi.mock("next-intl", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-intl")>()),
   useTranslations: () => (key: string) =>
     key.startsWith("format.") ? "yyyy-MM-dd" : key,
   useLocale: () => "da",
@@ -51,6 +53,14 @@ vi.mock("@/providers/trpc-provider", () => {
             if (name === "subscription.getDetails") return mocks.details;
             if (name === "subscription.seatAddOns" && mocks.seats) {
               return mocks.seats;
+            }
+            if (
+              name === "organization.checkSeatAvailability" &&
+              mocks.seatsUsed !== undefined
+            ) {
+              return {
+                data: { seatsUsed: mocks.seatsUsed, pendingInvites: 0 },
+              };
             }
             return { data: undefined, isLoading: false };
           };
@@ -91,6 +101,7 @@ beforeEach(() => {
   mocks.refetch.mockClear();
   mocks.mutate.mockClear();
   mocks.seats = undefined;
+  mocks.seatsUsed = undefined;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -169,8 +180,12 @@ describe("abonnementssiden", () => {
     const lookup = (state: Record<string, unknown>) => ({
       data: {
         renewing: 0,
+        stopping: null,
+        stoppedLate: false,
         ending: [seat],
         resumable: 4,
+        stoppedEmpty: false,
+        boughtQuantity: null as number | null,
         onReactivate: { continuing: seat, leftOut: [] },
       },
       isLoading: false,
@@ -179,6 +194,47 @@ describe("abonnementssiden", () => {
       isPaused: false,
       ...state,
     });
+
+    it.each([
+      ["active", true, "pendingCancel.expiresOn", "pendingCancel.unpaid"],
+      ["past_due", true, "pendingCancel.unpaidBody", "pendingCancel.expiresOn"],
+      ["active", false, "cancel.description", "cancel.unpaidBody"],
+      ["past_due", false, "cancel.unpaidBody", "cancel.description"],
+    ])(
+      "%s, opsagt %s: siden lover kun adgang til slutdatoen, når der er betalt (#1763)",
+      async (status, cancelled, said, unsaid) => {
+        const details = plan(cancelled);
+        mocks.details = { ...details, data: { ...details.data, status } };
+        await render();
+        expect(container.textContent).toContain(said);
+        expect(container.textContent).not.toContain(unsaid);
+      },
+    );
+
+    it.each([
+      ["past_due", "unpaidBody"],
+      ["active", "freeBodyNoDate"],
+    ])(
+      "%s: vinduet kender fakturaens status fra siden (#1763)",
+      async (status, said) => {
+        const details = plan(false);
+        mocks.details = { ...details, data: { ...details.data, status } };
+        await render();
+        const click = (find: () => HTMLElement | null | undefined) =>
+          act(async () => find()?.click());
+        await click(() => button("cancel.title"));
+        await click(() => document.querySelector('input[value="unused"]'));
+        await click(() =>
+          [...document.querySelectorAll("button")].find(
+            (b) => b.textContent === "next",
+          ),
+        );
+        const texts = [...document.querySelectorAll("p")].map(
+          (p) => p.textContent,
+        );
+        expect(texts).toContain(said);
+      },
+    );
 
     it("spærrer Genaktivér, mens opslaget prøves igen med ældre data", async () => {
       mocks.details = plan(true);
@@ -235,6 +291,71 @@ describe("abonnementssiden", () => {
         mocks.seats = renewing({});
         await render();
         expect(container.textContent).toContain("renewingTitle");
+      },
+    );
+
+    it.each([
+      ["flere i brug end købt", 9, 4, true],
+      ["alle er dækket", 7, 4, false],
+      ["antallet følger brugen", 9, null, false],
+    ])(
+      "beder om at købe de manglende pladser: %s",
+      async (_name, used, bought, shown) => {
+        const { data, ...state } = plan(false);
+        // Rækkens antal kan være højere end det købte, fx efter en opgradering.
+        const extraSeats = bought === null ? 4 : used - 3;
+        mocks.details = {
+          ...state,
+          data: { ...data, extraSeats, seatsPlanConfigured: true },
+        };
+        const seats = lookup({});
+        mocks.seats = {
+          ...seats,
+          data: {
+            ...seats.data,
+            renewing: 4,
+            ending: [],
+            boughtQuantity: bought,
+          },
+        };
+        mocks.seatsUsed = used;
+        await render();
+        expect(container.textContent).toContain("seats.priceLine");
+        expect(container.textContent?.includes("seats.moreInUse")).toBe(shown);
+        // Knappen står klar med de pladser, der er i brug.
+        const field = container.querySelector<HTMLInputElement>("#extra-seats");
+        expect(field?.value).toBe(String(Math.max(4, used - 3)));
+        const buy = [...container.querySelectorAll("button")].find((b) =>
+          ["seats.adjust", "seats.buy"].includes(b.textContent ?? ""),
+        );
+        expect(buy?.disabled).toBe(used - 3 <= 4);
+      },
+    );
+
+    it.each(["active", "trialing"])(
+      "viser, hvad et køb koster oveni, og holder begge køb åbne (%s)",
+      async (status) => {
+        const { data, ...state } = plan(false);
+        mocks.details = {
+          ...state,
+          data: {
+            ...data,
+            status,
+            seatsPlanConfigured: true,
+            seatsPlanConfiguredByTier: { business: true },
+          },
+        };
+        mocks.seatsUsed = 7;
+        await render();
+        expect(container.textContent).toContain("seats.note");
+        expect(container.textContent).toContain("upgrade.note");
+        expect(button("upgrade.to")?.disabled).toBe(false);
+        await act(async () =>
+          container
+            .querySelector<HTMLButtonElement>('[aria-label="seats.more"]')
+            ?.click(),
+        );
+        expect(button("seats.adjust")?.disabled).toBe(false);
       },
     );
 

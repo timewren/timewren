@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import { resumeSeatsInUseLater } from "@/lib/billing/auto-seats";
 import type { db as dbType } from "@/lib/db";
 import {
   absenceRequests,
@@ -1276,6 +1277,7 @@ export const enterpriseEmployeeRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const now = new Date();
+      let joined = false;
       const created: string[] = [];
       const skipped: string[] = [];
       const invited: string[] = [];
@@ -1371,6 +1373,7 @@ export const enterpriseEmployeeRouter = router({
             });
             userId = newUserId;
             userIdByEmail.set(email, userId);
+            joined = true;
           }
 
           // 2. Profil findes → spring over (overskriv ikke)
@@ -1511,6 +1514,7 @@ export const enterpriseEmployeeRouter = router({
           });
         }
       }
+      if (joined) resumeSeatsInUseLater(ctx.orgId);
       const warnings = resolved.missing.map((m) => ({
         email: m.email,
         message: st("enterprise.employee.importManagerMissing", {

@@ -2,12 +2,13 @@
  * Baggrundsjobbet for ZIP-eksporter, både hele organisationen (`org_full`) og
  * den enkelte brugers egne data (`user_full`). Kaldes fra
  * /api/cron/data-export hvert 2. minut:
- * 1. udløbne eksporter slettes fra objektlageret og markeres udløbet,
+ * 1. udløbne eksporter markeres udløbet, og deres filer slettes sammen med de
+ *    andre på listen i cleanup.ts,
  * 2. eksporter, der er gået i stå, markeres fejlet,
  * 3. højst én ventende eksport tages atomisk og bygges.
  */
 
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { tr } from "@/i18n/server-text";
 import { getAppUrl } from "@/lib/config";
 import type { db as dbType } from "@/lib/db";
@@ -26,11 +27,8 @@ import {
   USER_EXPORT_REQUEST_TYPE,
   ZIP_EXPORT_TYPES,
 } from "./access";
-import {
-  deleteOrgExport,
-  isExportStorageConfigured,
-  putOrgExportStream,
-} from "./storage";
+import { queueExportCleanup, runExportCleanup } from "./cleanup";
+import { isExportStorageConfigured, putOrgExportStream } from "./storage";
 import { generateOrgExportZip, generateUserExportZip } from "./zip";
 
 const STUCK_AFTER_MS = 3 * 60 * 60 * 1000;
@@ -53,52 +51,65 @@ export async function processOrgExports(
   };
   const now = new Date();
 
-  // 1. Udløbne: slet ZIP'en og markér udløbet
-  const expired = await db
-    .select({ id: dataExportRequests.id })
-    .from(dataExportRequests)
-    .where(
-      and(
-        inArray(dataExportRequests.requestType, [...ZIP_EXPORT_TYPES]),
-        inArray(dataExportRequests.status, [...ORG_EXPORT_DOWNLOADABLE]),
-        lte(dataExportRequests.expiresAt, now),
-      ),
-    );
-  for (const { id } of expired) {
-    try {
-      if (isExportStorageConfigured()) await deleteOrgExport(id);
-      await db
-        .update(dataExportRequests)
-        .set({ status: "expired" })
-        .where(eq(dataExportRequests.id, id));
-    } catch (err) {
-      result.errors.push(cronFailure(id, err, "Sletning af eksport"));
-    }
-  }
-
-  // 2. Gået i stå (fx genstart midt i en kørsel)
-  await db
-    .update(dataExportRequests)
-    .set({
-      status: "failed",
-      errorMessage: await tr("serverExports", "readme.jobStalled"),
-    })
-    .where(
-      and(
-        inArray(dataExportRequests.requestType, [...ZIP_EXPORT_TYPES]),
-        eq(dataExportRequests.status, "processing"),
-        lte(
-          dataExportRequests.createdAt,
-          new Date(now.getTime() - STUCK_AFTER_MS),
+  // 1. Udløbne: sæt filerne på listen, og markér dem. Listen tager dem på
+  // skift, så en fil, der ikke kan slettes, aldrig spærrer for de andre. Listen
+  // skrives først som i EXPORT_CLEANUP_SQL, så de to ikke kan låse hinanden.
+  await db.transaction(async (tx) => {
+    const expired = await tx
+      .select({ id: dataExportRequests.id })
+      .from(dataExportRequests)
+      .where(
+        and(
+          inArray(dataExportRequests.requestType, [...ZIP_EXPORT_TYPES]),
+          inArray(dataExportRequests.status, [...ORG_EXPORT_DOWNLOADABLE]),
+          lte(dataExportRequests.expiresAt, now),
         ),
-      ),
+      )
+      .orderBy(dataExportRequests.id);
+    if (expired.length === 0) return;
+    const ids = expired.map(({ id }) => id);
+    if (isExportStorageConfigured()) await queueExportCleanup(tx, ids);
+    await tx
+      .update(dataExportRequests)
+      .set({ status: "expired" })
+      .where(inArray(dataExportRequests.id, ids));
+  });
+  result.errors.push(...(await runExportCleanup(db)));
+
+  // 2. Gået i stå (fx genstart midt i en kørsel). Regnes fra starten
+  // (processedAt), så ventetid i køen ikke tæller med. Filen kan være gemt.
+  const stuckBefore = new Date(now.getTime() - STUCK_AFTER_MS);
+  const stalled = await tr("serverExports", "readme.jobStalled");
+  await db.transaction(async (tx) => {
+    const stuck = await tx
+      .update(dataExportRequests)
+      .set({ status: "failed", errorMessage: stalled })
+      .where(
+        and(
+          inArray(dataExportRequests.requestType, [...ZIP_EXPORT_TYPES]),
+          eq(dataExportRequests.status, "processing"),
+          or(
+            lte(dataExportRequests.processedAt, stuckBefore),
+            and(
+              isNull(dataExportRequests.processedAt),
+              lte(dataExportRequests.createdAt, stuckBefore),
+            ),
+          ),
+        ),
+      )
+      .returning({ id: dataExportRequests.id });
+    await queueExportCleanup(
+      tx,
+      stuck.map(({ id }) => id),
     );
+  });
 
   // 3. Tag én ventende eksport atomisk, så overlappende kørsler ikke bygger
   // den samme to gange.
   const claimed = (await db.execute(sql`
     update ${dataExportRequests}
-    set status = 'processing'
+    set status = 'processing',
+        processed_at = ${new Date().toISOString()}::timestamp
     where id = (
       select id from ${dataExportRequests}
       where status = 'pending'
@@ -124,6 +135,7 @@ export async function processOrgExports(
   const isUserExport = request.requestType === USER_EXPORT_REQUEST_TYPE;
   // README, filoversigt og fejltekster på bestillerens sprog.
   const locale = await getRecipientLocale({ userId: request.userId });
+  let ready = false;
   try {
     // Rollen tjekkes igen. Organisations-eksporten kræver stadig ejer eller
     // administrator (en administrator kan være sat ned siden bestillingen).
@@ -174,14 +186,22 @@ export async function processOrgExports(
       byteLength = written.byteLength;
     });
 
-    await db
+    // Slettet eller opgivet, mens filen blev bygget: ingen kan hente den, så
+    // den skal væk igen.
+    const [saved] = await db
       .update(dataExportRequests)
       .set({
         status: "ready",
         processedAt: new Date(),
         fileSizeBytes: byteLength,
       })
-      .where(eq(dataExportRequests.id, request.id));
+      .where(stillProcessing(request.id))
+      .returning({ id: dataExportRequests.id });
+    if (!saved) {
+      await queueExportCleanup(db, [request.id]);
+      return finish(result);
+    }
+    ready = true;
     result.succeeded++;
 
     const user = await db.query.users.findFirst({
@@ -210,10 +230,17 @@ export async function processOrgExports(
     }
   } catch (err) {
     const message = (err as Error).message;
-    await db
-      .update(dataExportRequests)
-      .set({ status: "failed", errorMessage: message.slice(0, 500) })
-      .where(eq(dataExportRequests.id, request.id));
+    // En færdig eksport kan hentes, selv om noget bagefter fejlede. Ellers kan
+    // filen være gemt, før det gik galt.
+    if (!ready) {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(dataExportRequests)
+          .set({ status: "failed", errorMessage: message.slice(0, 500) })
+          .where(stillProcessing(request.id));
+        await queueExportCleanup(tx, [request.id]);
+      });
+    }
     result.failed++;
     result.errors.push(
       cronFailure(
@@ -226,6 +253,12 @@ export async function processOrgExports(
 
   return finish(result);
 }
+
+const stillProcessing = (id: string) =>
+  and(
+    eq(dataExportRequests.id, id),
+    eq(dataExportRequests.status, "processing"),
+  );
 
 function finish(result: OrgExportJobResult): OrgExportJobResult {
   if (result.errors.length > 0) {

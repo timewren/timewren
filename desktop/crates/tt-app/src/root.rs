@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 
-use crate::app::{AppCtx, AppView};
+use crate::app::{AppCtx, AppView, UserNotice};
 use crate::backend::Backend;
 use crate::backend::repo::Notice;
 use crate::backend::services::{ChangeRx, IdleRx};
@@ -29,8 +29,9 @@ pub struct Startup {
     pub onboarded_marker: Option<PathBuf>,
     /// Trackerens idle-signal (brugeren er tilbage efter en lang pause).
     pub idle: Option<IdleRx>,
-    /// Besked om overgangen fra 0.2.x, vist i onboardingen (`migrate`).
-    pub migration_notice: Option<String>,
+    /// Besked om overgangen fra 0.2.x (`migrate`), vist i onboardingen eller,
+    /// når den er gennemført, nederst i vinduet. Den vises kun én gang.
+    pub migration_notice: Option<UserNotice>,
     /// Køres, når appen afsluttes (Cmd+Q, Afslut i trayen, log ud): gemmer
     /// det igangværende aktivitetssegment.
     pub on_quit: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -81,6 +82,9 @@ impl RootView {
             this.onboarding = Some(ob);
         } else {
             this.open_app(window, cx);
+            if let Some(notice) = startup.migration_notice.clone() {
+                AppCtx::global(cx).show_notice(notice, cx);
+            }
         }
         this
     }

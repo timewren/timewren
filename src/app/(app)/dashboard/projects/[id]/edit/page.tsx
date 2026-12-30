@@ -12,6 +12,7 @@ import { z } from "zod";
 import { PageHeader } from "@/components/dashboard-nav";
 import { TagPicker } from "@/components/tags/TagPicker";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
+import { Input, Textarea } from "@/components/ui/Input";
 import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { useModules } from "@/hooks/useModules";
@@ -189,7 +190,7 @@ export default function EditProjectPage({
           ...data,
           clientId: data.clientId || null,
           paymentTermsDays: data.paymentTermsDays
-            ? Number.parseInt(data.paymentTermsDays, 10)
+            ? Number(data.paymentTermsDays)
             : null,
           invoiceNote: data.invoiceNote?.trim() || null,
         },
@@ -416,46 +417,26 @@ export default function EditProjectPage({
               </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="paymentTermsDays"
-                className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300"
-              >
-                {t("form.paymentTerms")}
-              </label>
-              <input
-                id="paymentTermsDays"
-                {...register("paymentTermsDays")}
-                type="number"
-                min={0}
-                max={365}
-                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
-                placeholder="30"
-              />
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {t("form.paymentTermsHint")}
-              </p>
-            </div>
+            <Input
+              label={t("form.paymentTerms")}
+              {...register("paymentTermsDays")}
+              type="number"
+              min="0"
+              max="365"
+              placeholder="30"
+              hint={t("form.paymentTermsHint")}
+              error={errors.paymentTermsDays?.message}
+            />
 
-            <div>
-              <label
-                htmlFor="invoiceNote"
-                className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300"
-              >
-                {t("form.invoiceNote")}
-              </label>
-              <textarea
-                id="invoiceNote"
-                {...register("invoiceNote")}
-                rows={2}
-                maxLength={2000}
-                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
-                placeholder={t("form.invoiceNotePlaceholder")}
-              />
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {t("form.invoiceNoteHint")}
-              </p>
-            </div>
+            <Textarea
+              label={t("form.invoiceNote")}
+              {...register("invoiceNote")}
+              rows={2}
+              maxLength={2000}
+              placeholder={t("form.invoiceNotePlaceholder")}
+              hint={t("form.invoiceNoteHint")}
+              error={errors.invoiceNote?.message}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

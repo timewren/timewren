@@ -14,6 +14,7 @@ describe("sessionHours", () => {
         userId: "a",
         checkedInAt: at("2026-08-24", "08:00"),
         checkedOutAt: at("2026-08-24", "16:00"),
+        timeEntryId: null,
       }),
     ).toBe(8);
     expect(
@@ -21,9 +22,26 @@ describe("sessionHours", () => {
         userId: "a",
         checkedInAt: at("2026-08-24", "08:00"),
         checkedOutAt: null,
+        timeEntryId: null,
       }),
     ).toBe(0);
   });
+
+  it.each([
+    { hours: 999.99, timeEntryId: null, counted: 999.99 },
+    { hours: 1000, timeEntryId: null, counted: 0 },
+    // 30 minutters pause: posten på 999,50 timer kunne gemmes
+    { hours: 1000, timeEntryId: "post", counted: 1000 },
+  ])(
+    "tæller $counted for en session på $hours timer med post $timeEntryId",
+    ({ hours, timeEntryId, counted }) => {
+      const checkedInAt = new Date("2026-08-24T08:00:00Z");
+      const checkedOutAt = new Date(checkedInAt.getTime() + hours * 3_600_000);
+      expect(
+        sessionHours({ userId: "a", checkedInAt, checkedOutAt, timeEntryId }),
+      ).toBeCloseTo(counted, 5);
+    },
+  );
 });
 
 describe("presenceByUserDay", () => {
@@ -33,20 +51,35 @@ describe("presenceByUserDay", () => {
         userId: "a",
         checkedInAt: at("2026-08-24", "08:00"),
         checkedOutAt: at("2026-08-24", "11:00"),
+        timeEntryId: null,
       },
       {
         userId: "a",
         checkedInAt: at("2026-08-24", "12:00"),
         checkedOutAt: at("2026-08-24", "16:30"),
+        timeEntryId: null,
       },
       {
         userId: "b",
         checkedInAt: at("2026-08-24", "09:00"),
         checkedOutAt: at("2026-08-24", "14:00"),
+        timeEntryId: null,
       },
     ]);
     expect(map.get("a|2026-08-24")).toBe(7.5);
     expect(map.get("b|2026-08-24")).toBe(5);
+  });
+
+  it("bruger den danske dag, uanset serverens tidszone", () => {
+    const map = presenceByUserDay([
+      {
+        userId: "a",
+        checkedInAt: new Date("2026-08-23T22:30:00Z"),
+        checkedOutAt: new Date("2026-08-24T05:30:00Z"),
+        timeEntryId: null,
+      },
+    ]);
+    expect([...map]).toEqual([["a|2026-08-24", 7]]);
   });
 });
 
@@ -57,28 +90,33 @@ describe("unpaidBreakHoursByUser (lønrapportens 'Pause fratrukket')", () => {
       userId: "a",
       checkedInAt: at("2026-08-24", "08:00"),
       checkedOutAt: at("2026-08-24", "16:00"),
+      timeEntryId: null,
     },
     {
       userId: "a",
       checkedInAt: at("2026-08-25", "08:00"),
       checkedOutAt: at("2026-08-25", "13:00"),
+      timeEntryId: null,
     },
     // b: to sessioner samme dag = 7,5 t → ét fradrag på 45 min (override)
     {
       userId: "b",
       checkedInAt: at("2026-08-24", "08:00"),
       checkedOutAt: at("2026-08-24", "11:00"),
+      timeEntryId: null,
     },
     {
       userId: "b",
       checkedInAt: at("2026-08-24", "12:00"),
       checkedOutAt: at("2026-08-24", "16:30"),
+      timeEntryId: null,
     },
     // c: præcis 6 t → intet fradrag, optræder ikke
     {
       userId: "c",
       checkedInAt: at("2026-08-24", "08:00"),
       checkedOutAt: at("2026-08-24", "14:00"),
+      timeEntryId: null,
     },
   ];
 

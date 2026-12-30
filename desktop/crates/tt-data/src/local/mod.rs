@@ -5,7 +5,10 @@
 
 // gendan: backup og gendannelse.
 pub mod backup;
+mod fra_0_2;
+pub(crate) use fra_0_2::invoices_to_check;
 pub(crate) mod migrations;
+pub use migrations::{copy_before_upgrade, upgrade_copy};
 pub(crate) mod sql;
 
 use std::path::Path;
@@ -51,6 +54,11 @@ pub fn new_id() -> String {
 impl LocalRepo {
     /// Åbn (eller opret) databasen og kør manglende migrationer.
     pub fn open(path: impl AsRef<Path>, device: DeviceInfo) -> Result<Self> {
+        // Opgraderingen er en transaktion og kan ikke efterlade noget halvt, så
+        // en kopi, der ikke kan laves (fx fuld disk), stopper ikke appen.
+        if let Err(e) = migrations::copy_before_upgrade(path.as_ref()) {
+            log::warn!("ingen kopi af databasen før opgraderingen: {e}");
+        }
         let conn = Connection::open(path)?;
         Self::from_connection(conn, device, Arc::new(CoreRules))
     }
@@ -393,6 +401,8 @@ fn insert_entry(inner: &Inner, conn: &Connection, mut input: NewTimeEntry) -> Re
         global_rate,
     );
     let now = now_str(inner);
+    // Ét øjeblik, som i web: ens tider betyder, at posten ikke er ændret.
+    let at = Some((inner.clock)());
     let id = new_id();
     let mut entry = TimeEntry {
         id: id.clone(),
@@ -414,8 +424,8 @@ fn insert_entry(inner: &Inner, conn: &Connection, mut input: NewTimeEntry) -> Re
         source: Some(if input.from_timer == Some(true) { "timer".into() } else { "manual".into() }),
         client_entry_id: input.client_entry_id.clone(),
         timer_session_id: input.timer_session_id.clone(),
-        created_at: (inner.clock)().into(),
-        updated_at: (inner.clock)().into(),
+        created_at: at,
+        updated_at: at,
         ..TimeEntry::default()
     };
     let mut deduction = None;
@@ -1664,17 +1674,16 @@ impl Repository for LocalRepo {
             if lines.iter().any(|l| l.description.trim().is_empty()) {
                 return Err(DataError::Validation("Linjen mangler en beskrivelse".into()));
             }
+            let before: Vec<Id> = tx
+                .prepare("SELECT time_entry_id FROM invoice_lines WHERE invoice_id = ?1 AND time_entry_id IS NOT NULL")?
+                .query_map([&invoice_id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
             tx.execute("DELETE FROM invoice_lines WHERE invoice_id = ?1", [&invoice_id])?;
             for l in &lines {
                 insert_line(&tx, &invoice_id, l)?;
             }
-            // Poster, hvis linje er fjernet, er ikke længere faktureret.
-            tx.execute(
-                "UPDATE time_entries SET is_billed = 0, invoice_id = NULL
-                 WHERE invoice_id = ?1 AND id NOT IN
-                   (SELECT time_entry_id FROM invoice_lines WHERE invoice_id = ?1 AND time_entry_id IS NOT NULL)",
-                [&invoice_id],
-            )?;
+            fra_0_2::release_removed(&tx, &invoice_id, &before)?;
+            fra_0_2::invoice_checked(&tx, &invoice_id)?;
             tx.execute(
                 "UPDATE invoices SET amount = ?1, updated_at = ?2 WHERE id = ?3",
                 rusqlite::params![lines_total(&lines).to_string(), now_str(inner), invoice_id],

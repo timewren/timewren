@@ -41,7 +41,12 @@ import { daysOffInRange, isPayrollHoliday } from "@/lib/holidays/danish";
 import { loadDayOffLookupsForUsers, loadDaysOff } from "@/lib/holidays/load";
 import { localizeDayOffName } from "@/lib/holidays/names";
 import { round2 } from "@/lib/math/round";
-import { copenhagenToday, toCopenhagenDateStr } from "@/lib/time/copenhagen";
+import {
+  copenhagenDayEndExclusive,
+  copenhagenDayStart,
+  copenhagenToday,
+  toCopenhagenDateStr,
+} from "@/lib/time/copenhagen";
 import { copenhagenDateSql } from "@/lib/time/date-bounds";
 import { effectiveEndDate } from "../absence-registration";
 import { presenceByUserDay } from "../breaks";
@@ -185,6 +190,10 @@ export async function buildEnterpriseDataset(
 ): Promise<EnterpriseDataset> {
   const { orgId, from, to, scope } = params;
   const today = params.today ?? copenhagenToday();
+  // Tidspunkter (check-ind, overarbejde) hører til den danske dag (#1755).
+  // Tidsposternes dato er gemt som UTC-midnat og har sine egne grænser.
+  const dayStart = copenhagenDayStart(from);
+  const dayEnd = copenhagenDayEndExclusive(to);
   const fromDate = parseLocalDate(from);
   const toExclusive = parseLocalDate(to);
   toExclusive.setDate(toExclusive.getDate() + 1);
@@ -498,8 +507,8 @@ export async function buildEnterpriseDataset(
       where: and(
         eq(overtimeLedger.organizationId, orgId),
         inArray(overtimeLedger.userId, userIds),
-        gte(overtimeLedger.createdAt, fromDate),
-        lt(overtimeLedger.createdAt, toExclusive),
+        gte(overtimeLedger.createdAt, dayStart),
+        lt(overtimeLedger.createdAt, dayEnd),
       ),
       columns: {
         userId: true,
@@ -513,11 +522,16 @@ export async function buildEnterpriseDataset(
       where: and(
         eq(checkIns.organizationId, orgId),
         inArray(checkIns.userId, userIds),
-        gte(checkIns.checkedInAt, fromDate),
-        lt(checkIns.checkedInAt, toExclusive),
+        gte(checkIns.checkedInAt, dayStart),
+        lt(checkIns.checkedInAt, dayEnd),
         isNotNull(checkIns.checkedOutAt),
       ),
-      columns: { userId: true, checkedInAt: true, checkedOutAt: true },
+      columns: {
+        userId: true,
+        checkedInAt: true,
+        checkedOutAt: true,
+        timeEntryId: true,
+      },
     }),
     db.query.vacationBalances.findMany({
       where: and(

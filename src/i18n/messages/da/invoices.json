@@ -176,7 +176,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Udstedelsesdato *",
     "dueDate": "Forfaldsdato",
-    "dueDateHint": "Tom = automatisk ud fra kundens betalingsbetingelser (ellers skabelon/14 dage)",
+    "dueDateHint": "Tom = automatisk ud fra projektets eller kundens betalingsbetingelser (ellers skabelon/14 dage)",
     "template": "Faktura-skabelon",
     "defaultTemplate": "Standard-skabelon",
     "defaultSuffix": " (standard)",
@@ -418,7 +418,7 @@
     "defaultTemplate": "Standard-skabelon",
     "templateOption": "{name} ({rate} % moms)",
     "paymentDays": "Betalingsfrist (dage)",
-    "paymentDaysHint": "Tom = kundens betalingsbetingelser",
+    "paymentDaysHint": "Tom = projektets eller kundens betalingsbetingelser",
     "noteLabel": "Note på fakturaen (valgfri)",
     "notePlaceholder": "Fx Aftale om teknisk partnerskab, '{måned}'"
   },
@@ -462,6 +462,9 @@
     "exportedNote": "Fakturaen ligger også i {provider}. Sender {provider} den som e-faktura, så send ikke denne fil, ellers får kunden den to gange."
   },
   "exportQuestions": {
+    "earlierAttemptHint": "Et tidligere forsøg fik ikke et sikkert svar fra {provider}, så fakturaen kan allerede ligge der. Se efter i {provider}, både blandt kladder og bogførte fakturaer. Ligger den som kladde, så slet kladden, og sæt hak. Er den bogført, så eksportér den ikke igen.",
+    "notThere": "Jeg har set efter: Fakturaen er ikke i {provider}, hverken som kladde eller bogført",
+    "notThereFor": "Jeg har set efter: {number} er ikke i {provider}, hverken som kladde eller bogført",
     "supplyType": "Har du solgt ydelser eller varer?",
     "supplyTypeFor": "Har du solgt ydelser eller varer på {number}?",
     "supplyTypeHint": "Svaret afgør, hvor salget skal stå i dit momsregnskab. Arbejde, rådgivning og licenser er ydelser.",

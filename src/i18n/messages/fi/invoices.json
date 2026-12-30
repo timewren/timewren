@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Laskupäivä *",
     "dueDate": "Eräpäivä",
-    "dueDateHint": "Tyhjä = asetetaan automaattisesti asiakkaan maksuehtojen mukaan (muuten pohja/14 päivää)",
+    "dueDateHint": "Tyhjä = asetetaan automaattisesti projektin tai asiakkaan maksuehtojen mukaan (muuten pohja/14 päivää)",
     "template": "Laskupohja",
     "defaultTemplate": "Oletuspohja",
     "defaultSuffix": " (oletus)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Oletuspohja",
     "templateOption": "{name} (ALV {rate} %)",
     "paymentDays": "Maksuaika (päivää)",
-    "paymentDaysHint": "Tyhjä = asiakkaan maksuehdot",
+    "paymentDaysHint": "Tyhjä = projektin tai asiakkaan maksuehdot",
     "noteLabel": "Laskun huomautus (valinnainen)",
     "notePlaceholder": "Esim. Sopimus tekniseen kumppanuuteen, '{måned}'"
   },

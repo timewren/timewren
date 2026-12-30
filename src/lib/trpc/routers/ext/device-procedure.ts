@@ -4,6 +4,7 @@ import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import { hasActiveBan } from "@/lib/auth/banned";
 import { withoutOrgOverride } from "@/lib/auth/org-header";
+import type { AfterCommitEffect } from "@/lib/autopilot/auto-apply";
 import type { db as dbType } from "@/lib/db";
 import { extensionTokens, members, users } from "@/lib/db/schema";
 import { activeTokenStateWhere } from "@/lib/security/extension-token";
@@ -207,11 +208,18 @@ export async function authenticateDeviceTokenById(
 /**
  * Caller mod web's routere som den token-ejende bruger i den valgte org.
  * appRouter importeres dovent: routers/index.ts importerer denne fil.
+ * Er `database` en transaktion, skal `afterCommit` samle det, der først må
+ * sendes, når den er gemt. Med `keepInvoiceDates` flyttes en kladdes datoer
+ * ikke til i dag, når den udstedes.
  */
 export async function createWebCaller(
   database: Db,
   headers: Headers | null,
   auth: DeviceAuth,
+  opts: {
+    afterCommit?: (effect: AfterCommitEffect) => void;
+    keepInvoiceDates?: boolean;
+  } = {},
 ): Promise<WebCaller> {
   const { appRouter } = await import("../index");
   return appRouter.createCaller({
@@ -222,6 +230,7 @@ export async function createWebCaller(
     db: database,
     // Org-override er kun for web-sessionens offline-kø — aldrig for tokens.
     headers: withoutOrgOverride(new Headers(headers ?? undefined)),
+    ...opts,
   }) as unknown as WebCaller;
 }
 

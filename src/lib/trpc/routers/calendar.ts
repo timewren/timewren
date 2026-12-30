@@ -835,6 +835,13 @@ export const calendarRouter = router({
       const durationMs =
         new Date(event.endTime).getTime() - new Date(event.startTime).getTime();
       const hours = Math.round((durationMs / 3600000) * 100) / 100;
+      // En aftale uden varighed kan ikke blive til en post på 0 timer
+      if (hours < 0.01) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: await tr("serverErrors", "calendar.eventNoDuration"),
+        });
+      }
 
       const isBillable = await resolveDefaultBillable(
         db,

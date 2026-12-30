@@ -3,6 +3,7 @@ import type { db as dbType } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
 import { loadInvoiceSettings } from "@/lib/invoice-pdf";
 import {
+  addDaysToDateStr,
   copenhagenToday,
   entryDateFromStr,
   toCopenhagenDateStr,
@@ -58,7 +59,11 @@ export function issuedDates(
   );
   return {
     issueDate: issued,
-    dueDate: dueDate && new Date(dueDate.getTime() + days * DAY_MS),
+    // Regnet i datoer: et klokkeslæt på en ældre kladde kan ellers lægge
+    // forfaldsdatoen før fakturadatoen.
+    dueDate:
+      dueDate &&
+      entryDateFromStr(addDaysToDateStr(toCopenhagenDateStr(dueDate), days)),
   };
 }
 
@@ -84,15 +89,17 @@ export async function issuedValues(
 /**
  * Lås værdierne på en faktura, der netop er udstedt i samme transaktion.
  * `keepDueDate`: brugeren satte forfaldsdatoen i samme kald.
+ * `keepDates`: fakturaen er sendt fra appen med netop de datoer.
  */
 export async function storeIssuedValues(
   tx: Db & Pick<typeof dbType, "update">,
   invoice: InvoiceRow,
   userId: string,
-  opts: { keepDueDate?: boolean } = {},
+  opts: { keepDueDate?: boolean; keepDates?: boolean } = {},
 ): Promise<InvoiceRow> {
   const values = await issuedValues(tx, invoice, userId);
-  if (opts.keepDueDate) values.dueDate = invoice.dueDate;
+  if (opts.keepDates) values.issueDate = invoice.issueDate;
+  if (opts.keepDates || opts.keepDueDate) values.dueDate = invoice.dueDate;
   const [stored] = await tx
     .update(invoices)
     .set(values)

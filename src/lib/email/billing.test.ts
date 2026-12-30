@@ -155,6 +155,23 @@ describe("sendPaymentReminderEmail: mailtype pr. niveau", () => {
   });
 });
 
+// #1763: uden feltet lover mailen adgang til slutdatoen.
+it("bekræftelsen får at vide, at den seneste faktura ikke er betalt", async () => {
+  const unpaid = {
+    canKeepAccess: true,
+    subscriptionUrl: "https://example.com/dashboard/settings/subscription",
+  };
+  const mail = {
+    to: "anna@example.com",
+    userName: "Anna",
+    endDate: "20. januar 2027",
+  };
+  await sendCancellationConfirmedEmail({ ...mail, unpaid });
+  expect(h.props.unpaid).toEqual(unpaid);
+  await sendCancellationConfirmedEmail(mail);
+  expect(h.props.unpaid).toBeUndefined();
+});
+
 // #1683: pladser, der er betalt længere end planen, står i mailene.
 describe("betalte ekstra pladser efter planen", () => {
   const paidSeats = [

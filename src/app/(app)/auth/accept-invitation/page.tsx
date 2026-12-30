@@ -6,8 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
-import { authClient, signOut, useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { SEAT_LIMIT_CODE } from "@/lib/billing/seat-limit";
+import { signOutOrTell } from "@/lib/user-actions";
 import { TRPCProvider, trpc } from "@/providers/trpc-provider";
 
 function AcceptInvitationContent() {
@@ -269,7 +270,7 @@ function AcceptInvitationContent() {
             <button
               type="button"
               onClick={async () => {
-                await signOut();
+                if (!(await signOutOrTell())) return;
                 const acceptPath = `/auth/accept-invitation?token=${token}`;
                 window.location.href = `/login?redirect=${encodeURIComponent(acceptPath)}`;
               }}

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import {
   desktopDevices,
+  invoices,
   prepaidPackages,
   rolePermissions,
   timeEntries,
@@ -72,6 +73,65 @@ async function approveWeek(account: Account) {
     status: "approved",
   });
 }
+
+// Nogle databaser afviser et forfald før fakturadatoen (check_invoice_dates)
+describe.skipIf(!enabled)("datoer på fakturakladder fra desktop", () => {
+  const midnight = new Date(`${DAY}T00:00:00Z`);
+  const afternoon = `${DAY}T14:00:00.000Z`;
+  const loadDates = (id: string) =>
+    db.query.invoices.findFirst({
+      where: eq(invoices.id, id),
+      columns: { issueDate: true, dueDate: true },
+    });
+
+  it("en ny kladde gemmes uden klokkeslæt og kan forfalde samme dag", async () => {
+    const account = await seedAccount();
+    const client = await seedClient(account);
+    const pushed = await push(account, {
+      type: "invoice_draft",
+      action: "create",
+      data: { clientId: client.id, issueDate: afternoon, dueDate: DAY },
+    });
+    expect(pushed.errors).toEqual([]);
+    expect(await loadDates(pushed.accepted[0].remoteId)).toEqual({
+      issueDate: midnight,
+      dueDate: midnight,
+    });
+  });
+
+  it.each([
+    {
+      name: "forfaldet på en kladde med klokkeslæt i fakturadatoen",
+      stored: { issueDate: new Date(afternoon), dueDate: null },
+      data: { dueDate: DAY },
+    },
+    {
+      name: "fakturadatoen, når forfaldet er samme dag",
+      stored: {
+        issueDate: new Date("2026-03-01T00:00:00Z"),
+        dueDate: midnight,
+      },
+      data: { issueDate: afternoon },
+    },
+  ])("en rettelse af $name", async ({ stored, data }) => {
+    const account = await seedAccount();
+    const client = await seedClient(account);
+    const draft = await seedInvoice(account, client.id, {
+      status: "draft",
+      ...stored,
+    });
+    const pushed = await push(account, {
+      type: "invoice_draft",
+      action: "update",
+      data: { id: draft.id, ...data },
+    });
+    expect(pushed.errors).toEqual([]);
+    expect(await loadDates(draft.id)).toEqual({
+      issueDate: midnight,
+      dueDate: midnight,
+    });
+  });
+});
 
 describe.skipIf(!enabled)("poster fra udvidelse og desktop", () => {
   it("får timepris og godkendelsesstatus", async () => {

@@ -6,6 +6,7 @@ import { captureException, init } from '@sentry/react-native';
 import { RN_GLOBAL_OBJ } from '@sentry/react-native/dist/js/utils/worldwide';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { errorCode } from './error-code';
 import { captureError, initMonitoring, PUSH_FIREBASE_WARNING } from './monitoring';
 
 jest.mock('@sentry/react-native', () => ({ captureException: jest.fn(), init: jest.fn() }));
@@ -227,18 +228,64 @@ it('grupperer fejl med faste tekster uden at videresende vilkårlige beskeder', 
 });
 
 it('giver afvisninger uden Error en fast besked', () => {
-  captureError({ token: 'private' });
-  expect(captureException).toHaveBeenCalledWith(new Error('Non-Error rejection'));
+  captureError({ token: 'private' }, 'query');
+  expect(captureException).toHaveBeenCalledWith(new Error('Non-Error rejection'), { tags: { source: 'query', code: undefined } });
 });
 
 it('frasorterer mistet butiksforbindelse', () => {
   jest.mocked(captureException).mockClear();
-  captureError(Object.assign(new Error('Store problem'), { code: '2', userInfo: { underlyingErrorMessage: '' } }));
+  captureError(Object.assign(new Error('Store problem'), { code: '2', userInfo: { underlyingErrorMessage: '' } }), 'query');
   expect(captureException).not.toHaveBeenCalled();
 });
 
 it('rapporterer uventede fejl fra butikken', () => {
   const error = Object.assign(new Error('Invalid billing setup'), { code: '23', userInfo: { underlyingErrorMessage: '' } });
-  captureError(error);
-  expect(captureException).toHaveBeenCalledWith(error);
+  captureError(error, 'query');
+  expect(captureException).toHaveBeenCalledWith(error, { tags: { source: 'query', code: 'STORE_23' } });
+});
+
+it.each([
+  [{ data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500 } }, 'INTERNAL_SERVER_ERROR'],
+  [{ data: { code: 'private', httpStatus: 502 } }, 'HTTP_502'],
+  [{ status: 503 }, 'HTTP_503'],
+  [{ code: '23', userInfo: { underlyingErrorMessage: 'private' } }, 'STORE_23'],
+  [{ code: 'private', underlyingErrorMessage: 'private' }, undefined],
+  [{ code: '23' }, undefined],
+  [{ status: 'private' }, undefined],
+  [new Error('private'), undefined],
+  [{ data: { code: 'TIMEOUT' }, status: Symbol('private') }, undefined],
+  [{ get data() { throw new Error('private'); } }, undefined],
+  [null, undefined],
+])('oversætter kun kendte fejl til en fast kode (%#)', (error, code) => {
+  expect(errorCode(error)).toBe(code);
+});
+
+it('viser kaldested og kode i rapporten', async () => {
+  const event = await monitoringOptions().beforeSend!({
+    type: undefined,
+    tags: { source: 'mutation', code: 'INTERNAL_SERVER_ERROR', note: 'private' },
+    exception: { values: [
+      { type: 'TypeError', value: 'private' },
+      { type: 'TRPCClientError', value: 'private', mechanism: { type: 'generic', handled: true } },
+    ] },
+  }, {});
+  expect(event?.tags).toEqual({ brand: 'timetrack', source: 'mutation', code: 'INTERNAL_SERVER_ERROR' });
+  expect(event?.exception?.values?.map(e => e.value)).toEqual([
+    'mutation: INTERNAL_SERVER_ERROR',
+    'mutation: INTERNAL_SERVER_ERROR',
+  ]);
+  expect(JSON.stringify(event)).not.toContain('private');
+});
+
+it('sender ikke ukendte kaldesteder eller koder', async () => {
+  const beforeSend = monitoringOptions().beforeSend!;
+  const exception = { values: [{ type: 'Error', value: 'private' }] };
+  const unknownCode = await beforeSend({ type: undefined, tags: { source: 'drain', code: 'private' }, exception }, {});
+  expect(unknownCode).toMatchObject({ exception: { values: [{ value: 'drain: unknown' }] } });
+  const thrownObject = { values: [{ type: 'Error', value: 'Non-Error rejection' }] };
+  expect(await beforeSend({ type: undefined, tags: { source: 'drain' }, exception: thrownObject }, {}))
+    .toMatchObject({ exception: { values: [{ value: 'drain: unknown' }] } });
+  const unknownSource = await beforeSend({ type: undefined, tags: { source: 'private', code: 'HTTP_500' }, exception }, {});
+  expect(unknownSource).toMatchObject({ tags: { brand: 'timetrack' }, exception: { values: [{ value: 'JavaScript error' }] } });
+  expect(JSON.stringify([unknownCode, unknownSource])).not.toContain('private');
 });

@@ -4,7 +4,7 @@ import {
   normalizeIndustry,
   projectTermKey,
 } from "../org/industry";
-import { mileageCsv } from "./mileage-csv";
+import { type MileageCsvTrip, mileageCsv } from "./mileage-csv";
 
 const headers = {
   date: "Dato",
@@ -50,7 +50,7 @@ describe("mileageCsv", () => {
           userName: "=HYPERLINK(1)",
           fromAddress: null,
           toAddress: null,
-          purpose: "+1",
+          purpose: "+1+1",
           projectName: null,
           km: 1,
           ratePerKm: null,
@@ -59,7 +59,45 @@ describe("mileageCsv", () => {
       ],
       headers,
     );
-    expect(csv).toContain(";'=HYPERLINK(1);;;'+1;;1,0;;0,00");
+    expect(csv).toContain(";'=HYPERLINK(1);;;'+1+1;;1,0;;0,00");
+  });
+});
+
+describe("mileage CSV cells", () => {
+  const lineFor = (over: Partial<MileageCsvTrip>) =>
+    mileageCsv(
+      [
+        {
+          date: "2026-12-01",
+          userName: "Mads",
+          fromAddress: "Home",
+          toAddress: "Site; north",
+          purpose: "Delivery",
+          projectName: null,
+          km: 42,
+          ratePerKm: 3.94,
+          amount: 165.48,
+          ...over,
+        },
+      ],
+      headers,
+    ).split("\r\n")[1];
+
+  it("leaves an ordinary mileage row unchanged", () => {
+    expect(lineFor({})).toBe(
+      '2026-12-01;Mads;Home;"Site; north";Delivery;;42,0;3,94;165,48',
+    );
+  });
+
+  it("writes formula-like mileage text as escapeCsv does", () => {
+    expect(
+      lineFor({
+        fromAddress: "=1+1",
+        toAddress: "'=1+1",
+        purpose: "-5",
+        amount: -5,
+      }),
+    ).toBe("2026-12-01;Mads;'=1+1;''=1+1;-5;;42,0;3,94;-5,00");
   });
 });
 

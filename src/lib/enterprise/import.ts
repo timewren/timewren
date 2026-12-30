@@ -1,4 +1,7 @@
-import { syncT } from "@/i18n/sync-text";
+import type { Locale } from "@/i18n/config";
+import { currentSyncLocale, syncT } from "@/i18n/sync-text";
+import { parseImportDay, parseImportHours } from "@/lib/imports/values";
+
 /**
  * Pure helpers til bulk-import af medarbejdere fra CSV.
  * Parsing og validering er adskilt fra server-mutationen så de kan testes.
@@ -77,53 +80,160 @@ export function resolveImportManagers(
 
 export interface ParsedImport {
   rows: EmployeeImportRow[];
-  errors: Array<{ line: number; message: string }>;
+  errors: LineError[];
 }
 
-/** Simpel CSV-parser med auto-detekteret separator (; eller ,) og citater. */
-export function parseCsv(text: string): string[][] {
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
-  const delimiter =
-    (firstLine.match(/;/g)?.length ?? 0) >= (firstLine.match(/,/g)?.length ?? 0)
-      ? ";"
-      : ",";
+export interface CsvRow {
+  /** Linjen i filen, hvor rækken begynder. */
+  line: number;
+  cells: string[];
+}
 
-  const rows: string[][] = [];
+/** Semikolon, når første linje med tekst har et uden for citater, ellers komma. */
+function csvDelimiter(text: string): ";" | "," {
+  const header = (/\S.*/.exec(text)?.[0] ?? "").replace(/"[^"]*"/g, "");
+  return header.includes(",") && !header.includes(";") ? "," : ";";
+}
+
+/** Rækkerne frem til filens slutning eller det første citationstegn uden afslutning. */
+function scanCsv(text: string, delimiter: string, firstLine = 1) {
+  const rows: CsvRow[] = [];
   let field = "";
   let row: string[] = [];
-  let inQuotes = false;
+  let state: "text" | "quoted" | "closed" = "text";
+  let line = firstLine;
+  let start = firstLine;
+  let quote = { line, at: 0 };
+  /** Et citationstegn, der er almindelig tekst: 27" skærm */
+  let looseQuote = false;
+
+  const done = (open: boolean) => ({
+    rows,
+    looseQuote,
+    openQuote: open ? quote : null,
+  });
 
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
+    const newline = ch === "\n" || ch === "\r";
+    const ends = ch === "\n" || (ch === "\r" && text[i + 1] !== "\n");
+    if (ends) line++;
+    if (state === "quoted") {
+      if (ch !== '"') {
         field += ch;
+      } else if (text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        state = "closed";
       }
-    } else if (ch === '"') {
-      inQuotes = true;
+    } else if (ch === '"' && state === "text" && field.trim() === "") {
+      // Kun først i feltet: 27" skærm er almindelig tekst
+      field = "";
+      state = "quoted";
+      quote = { line, at: i };
     } else if (ch === delimiter) {
       row.push(field);
       field = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
+      state = "text";
+    } else if (newline) {
+      if (!ends) continue;
       row.push(field);
       field = "";
-      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      state = "text";
+      if (row.some((c) => c.trim() !== ""))
+        rows.push({ line: start, cells: row });
       row = [];
+      start = line;
     } else {
+      if (state === "closed" && ch.trim() !== "") {
+        // Tekst efter et citat over flere linjer: tegnet, der lukkede det, hører til
+        // en senere række
+        if (line > quote.line) return done(true);
+        looseQuote = true;
+      }
+      if (ch === '"') looseQuote = true;
       field += ch;
     }
   }
+  if (state === "quoted") return done(true);
   row.push(field);
-  if (row.some((c) => c.trim() !== "")) rows.push(row);
-  return rows;
+  if (row.some((c) => c.trim() !== "")) rows.push({ line: start, cells: row });
+  return done(false);
+}
+
+/**
+ * Simpel CSV-parser med auto-detekteret separator (; eller ,) og citater. En tekst i
+ * citationstegn kan fylde flere linjer.
+ *
+ * Mangler et citationstegn sin afslutning, står linjen i `openQuote`, og den er ikke med.
+ * Linjerne efter den er kun med (`restRead`), når de læst for sig alle har lige så mange
+ * felter som overskriften, og hvert citationstegn i dem åbner eller lukker et felt.
+ * Ellers kan de være resten af teksten.
+ */
+export function readCsv(text: string): {
+  rows: CsvRow[];
+  openQuote: { line: number; restRead: boolean } | null;
+} {
+  const delimiter = csvDelimiter(text);
+  const { rows, openQuote } = scanCsv(text, delimiter);
+  if (!openQuote) return { rows, openQuote: null };
+
+  const { line, at } = openQuote;
+  const after = text.slice(at).replace(/^[^\r\n]*(\r\n|\r|\n|$)/, "");
+  const rest = scanCsv(after, delimiter, line + 1);
+  const width = rows[0]?.cells.length ?? 0;
+  const restRead =
+    !rest.openQuote &&
+    !rest.looseQuote &&
+    (width > 1 || rest.rows.length === 0) &&
+    rest.rows.every((row) => row.cells.length === width);
+  return {
+    rows: restRead ? [...rows, ...rest.rows] : rows,
+    openQuote: { line, restRead },
+  };
+}
+
+export interface LineError {
+  line: number;
+  message: string;
+}
+
+const byLine = (a: LineError, b: LineError) => a.line - b.line;
+
+/**
+ * Overskriften og de rækker, der passer til den. En linje med for mange eller for få
+ * felter er ikke med, for dens værdier kan stå i de forkerte kolonner.
+ */
+export function readTable(text: string): {
+  header: string[];
+  rows: CsvRow[];
+  errors: LineError[];
+} {
+  const { rows, openQuote } = readCsv(text);
+  const [first, ...lines] = rows;
+  const header = first?.cells.map((h) => h.trim()) ?? [];
+  const fits = (row: CsvRow) => row.cells.length === header.length;
+  const errors = lines
+    .filter((row) => !fits(row))
+    .map(({ line, cells }) => ({
+      line,
+      message: syncT("enterprise.import.wrongFieldCount", {
+        found: cells.length,
+        expected: header.length,
+      }),
+    }));
+  if (openQuote) {
+    errors.push({
+      line: openQuote.line,
+      message: syncT(
+        openQuote.restRead
+          ? "enterprise.import.openQuote"
+          : "enterprise.import.openQuoteRest",
+      ),
+    });
+  }
+  return { header, rows: lines.filter(fits), errors: errors.sort(byLine) };
 }
 
 const HEADER_ALIASES: Record<string, keyof RawRow> = {
@@ -173,44 +283,32 @@ function normalizeRole(value: string): EmployeeImportRow["role"] | null {
   return null;
 }
 
-function isValidYmd(y: number, m: number, d: number): boolean {
-  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
-  const date = new Date(y, m - 1, d);
-  return date.getMonth() === m - 1 && date.getDate() === d;
-}
-
-function normalizeDate(value: string): string | null {
-  const v = value.trim();
-  if (v === "") return null;
-  // YYYY-MM-DD
-  let m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) {
-    return isValidYmd(Number(m[1]), Number(m[2]), Number(m[3])) ? v : "invalid";
-  }
-  // DD-MM-YYYY eller DD/MM/YYYY
-  m = v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-  if (m) {
-    if (!isValidYmd(Number(m[3]), Number(m[2]), Number(m[1]))) return "invalid";
-    return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  }
-  return "invalid";
+/** null når feltet er tomt. Sproget afgør, om 05-11-2026 læses med dagen først. */
+function normalizeDate(value: string, locale: Locale): string | null {
+  if (value.trim() === "") return null;
+  return parseImportDay(value, locale) ?? "invalid";
 }
 
 /**
  * Parse + validér CSV-tekst til import-rækker. Header-rækken er påkrævet;
  * kolonnenavne matcher danske og engelske aliaser (rækkefølge er ligegyldig).
  */
-export function parseEmployeeImport(text: string): ParsedImport {
-  const errors: ParsedImport["errors"] = [];
-  const cells = parseCsv(text);
-  if (cells.length === 0) {
+export function parseEmployeeImport(
+  text: string,
+  locale: Locale = currentSyncLocale(),
+): ParsedImport {
+  const table = readTable(text);
+  const { errors } = table;
+  if (table.header.length === 0) {
     return {
       rows: [],
-      errors: [{ line: 1, message: syncT("enterprise.import.fileEmpty") }],
+      errors: errors.length
+        ? errors
+        : [{ line: 1, message: syncT("enterprise.import.fileEmpty") }],
     };
   }
 
-  const header = cells[0].map((h) => h.trim().toLowerCase());
+  const header = table.header.map((h) => h.toLowerCase());
   const columnMap = new Map<number, keyof RawRow>();
   for (let i = 0; i < header.length; i++) {
     const key = HEADER_ALIASES[header[i]];
@@ -234,11 +332,10 @@ export function parseEmployeeImport(text: string): ParsedImport {
   const rows: EmployeeImportRow[] = [];
   const seenEmails = new Set<string>();
 
-  for (let r = 1; r < cells.length; r++) {
-    const line = r + 1;
+  for (const { line, cells } of table.rows) {
     const raw: RawRow = {};
     for (const [idx, key] of columnMap) {
-      raw[key] = (cells[r][idx] ?? "").trim();
+      raw[key] = cells[idx].trim();
     }
 
     const name = raw.name ?? "";
@@ -278,8 +375,8 @@ export function parseEmployeeImport(text: string): ParsedImport {
 
     let weeklyHours = 37;
     if (raw.weeklyHours) {
-      const parsed = Number(raw.weeklyHours.replace(",", "."));
-      if (Number.isNaN(parsed) || parsed < 1 || parsed > 60) {
+      const parsed = parseImportHours(raw.weeklyHours);
+      if (parsed === null || parsed < 1 || parsed > 60) {
         errors.push({
           line,
           message: syncT("enterprise.import.invalidWeeklyHours", {
@@ -291,7 +388,7 @@ export function parseEmployeeImport(text: string): ParsedImport {
       weeklyHours = Math.round(parsed * 10) / 10;
     }
 
-    const startDate = normalizeDate(raw.startDate ?? "");
+    const startDate = normalizeDate(raw.startDate ?? "", locale);
     if (startDate === "invalid") {
       errors.push({
         line,
@@ -324,7 +421,7 @@ export function parseEmployeeImport(text: string): ParsedImport {
     });
   }
 
-  return { rows, errors };
+  return { rows, errors: errors.sort(byLine) };
 }
 
 /** Skabelon-CSV til download (dansk Excel-format). */
@@ -351,7 +448,7 @@ export interface TimeEntryImportRow {
 
 export interface ParsedTimeEntryImport {
   rows: TimeEntryImportRow[];
-  errors: Array<{ line: number; message: string }>;
+  errors: LineError[];
 }
 
 const ENTRY_HEADER_ALIASES: Record<string, keyof RawEntryRow> = {
@@ -406,17 +503,22 @@ interface RawEntryRow {
  * Parse + validér en TimeLog-eksport (CSV) til tidsregistrerings-rækker.
  * Kræver kolonnerne email, dato og timer; projekt og beskrivelse er valgfri.
  */
-export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
-  const errors: ParsedTimeEntryImport["errors"] = [];
-  const cells = parseCsv(text);
-  if (cells.length === 0) {
+export function parseTimeEntryImport(
+  text: string,
+  locale: Locale = currentSyncLocale(),
+): ParsedTimeEntryImport {
+  const table = readTable(text);
+  const { errors } = table;
+  if (table.header.length === 0) {
     return {
       rows: [],
-      errors: [{ line: 1, message: syncT("enterprise.import.fileEmpty") }],
+      errors: errors.length
+        ? errors
+        : [{ line: 1, message: syncT("enterprise.import.fileEmpty") }],
     };
   }
 
-  const header = cells[0].map((h) => h.trim().toLowerCase());
+  const header = table.header.map((h) => h.toLowerCase());
   const implicitEmail = new Set(["employee", "medarbejder", "bruger"]);
   const hasEmail = header.some(
     (h) => ENTRY_HEADER_ALIASES[h] === "email" && !implicitEmail.has(h),
@@ -451,11 +553,10 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
   }
 
   const rows: TimeEntryImportRow[] = [];
-  for (let r = 1; r < cells.length; r++) {
-    const line = r + 1;
+  for (const { line, cells } of table.rows) {
     const raw: RawEntryRow = {};
     for (const [idx, key] of columnMap) {
-      raw[key] = (cells[r][idx] ?? "").trim();
+      raw[key] = cells[idx].trim();
     }
 
     const email = (raw.email ?? "").toLowerCase();
@@ -469,7 +570,7 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
       continue;
     }
 
-    const date = normalizeDate(raw.date ?? "");
+    const date = normalizeDate(raw.date ?? "", locale);
     if (date === null || date === "invalid") {
       errors.push({
         line,
@@ -480,8 +581,8 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
       continue;
     }
 
-    const hours = Number((raw.hours ?? "").replace(",", "."));
-    if (Number.isNaN(hours) || hours <= 0 || hours > 24) {
+    const hours = parseImportHours(raw.hours ?? "");
+    if (hours === null || hours > 24) {
       errors.push({
         line,
         message: syncT("enterprise.import.invalidHours", {
@@ -503,7 +604,7 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
     });
   }
 
-  return { rows, errors };
+  return { rows, errors: errors.sort(byLine) };
 }
 
 export type TimeLogProjectPath = [client: string | null, project: string];

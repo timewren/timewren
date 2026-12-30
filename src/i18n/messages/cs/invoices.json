@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Datum vystavení *",
     "dueDate": "Datum splatnosti",
-    "dueDateHint": "Prázdné = nastaví se automaticky podle platebních podmínek klienta (jinak šablona/14 dnů)",
+    "dueDateHint": "Prázdné = nastaví se automaticky podle platebních podmínek projektu nebo klienta (jinak šablona/14 dnů)",
     "template": "Šablona faktury",
     "defaultTemplate": "Výchozí šablona",
     "defaultSuffix": " (výchozí)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Výchozí šablona",
     "templateOption": "{name} (DPH {rate} %)",
     "paymentDays": "Lhůta splatnosti (dny)",
-    "paymentDaysHint": "Prázdné = platební podmínky klienta",
+    "paymentDaysHint": "Prázdné = platební podmínky projektu nebo klienta",
     "noteLabel": "Poznámka na faktuře (volitelné)",
     "notePlaceholder": "Např. Dohoda o technickém partnerství, '{måned}'"
   },

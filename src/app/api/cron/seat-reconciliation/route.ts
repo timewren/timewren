@@ -1,4 +1,4 @@
-import { count, eq, isNotNull } from "drizzle-orm";
+import { and, count, eq, isNotNull } from "drizzle-orm";
 import {
   type AluntaSubscription,
   alunta,
@@ -8,7 +8,13 @@ import { syncSeatsToUsage } from "@/lib/billing/auto-seats";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
 import { syncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
-import { paidExtraSeats } from "@/lib/billing/seat-addons";
+import {
+  alarmPendingStop,
+  finishPendingStop,
+  paidExtraSeats,
+  stopReplacedSeats,
+} from "@/lib/billing/seat-addons";
+import { loadPendingStops } from "@/lib/billing/seat-stops";
 import { expectedSeatsForSubscription } from "@/lib/billing/seats";
 import { isAluntaSeatsPlan } from "@/lib/config";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
@@ -75,21 +81,75 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
   let checked = 0;
   let corrected = 0;
   let overSeat = 0;
+  /** Kun antallet: så mange tomme pladser ville være stoppet. */
+  let emptySeatsHeld = 0;
   let failed = 0;
 
   const errors: CronFailure[] = [];
-  for (const sub of active) {
+
+  // Pladser, kunden stoppede, mens vi genoptog dem. Først, så resten ser dem
+  // som stoppet, og uanset om planen løber.
+  const pendingStops = { finished: 0, waiting: 0, failed: 0 };
+  const pending = await loadPendingStops(db).catch((err) => {
+    pendingStops.failed++;
+    failed++;
+    errors.push(cronFailure(undefined, err, "ventende stop"));
+    return [];
+  });
+  for (const stop of pending) {
     try {
+      const { data } = await alunta.subscriptions.get(stop.seatUuid);
+      const finished = await finishPendingStop(db, stop, data);
+      pendingStops[finished ? "finished" : "waiting"]++;
+      checked++;
+    } catch (err) {
+      pendingStops.failed++;
+      failed++;
+      errors.push(cronFailure(stop.seatUuid, err));
+      await alarmPendingStop(stop, err);
+    }
+  }
+
+  for (const sub of active) {
+    // En fejl her må ikke stoppe resten af rækkens afstemning.
+    const partFailed = (err: unknown, part: string) => {
+      failed++;
+      errors.push(cronFailure(sub.id, err, part));
+    };
+    try {
+      // Før pladserne tælles: ellers kan antallet blive sat på det abonnement,
+      // et betalt køb har erstattet.
+      try {
+        corrected += (await stopReplacedSeats(db, sub)).length;
+      } catch (err) {
+        partFailed(err, "erstattede pladser");
+      }
+
       // Pladser følger forbrug (8/9-2026): for Team/Business med seats-add-on
       // sættes Aluntas quantity til faktisk brugte ekstra pladser (skruer også
       // NED når medlemmer er fjernet eller invitationer udløbet), før
-      // Alunta-sandheds-tjekket nedenfor — så de to er enige.
+      // Alunta-sandheds-tjekket nedenfor — så de to er enige. Pladser fra et
+      // køb, der har erstattet andre, hæves ikke.
+      let short = false;
       if (sub.organizationId && canAutoExpandTier(sub)) {
         const synced = await syncSeatsToUsage(sub.organizationId, {
           reason: "daglig afstemning",
         });
         if (synced.ok && synced.changed) corrected++;
+        if (synced.ok && synced.held) emptySeatsHeld++;
+        short = synced.ok && !!synced.short;
+        if (!synced.ok && synced.error) partFailed(synced.error, "pladsantal");
       }
+
+      // Læst igen: afstemningen ovenfor kan have sat antallet efter ét af flere
+      // tilkøb, og en webhook kan have ændret rækken, siden kørslen begyndte.
+      // Før opslaget hos Alunta, så et køb imens ikke overskrives med det gamle.
+      const saved = await db.query.subscriptions.findFirst({
+        where: eq(subscriptions.id, sub.id),
+        columns: { maxSeats: true, planTier: true, aluntaSubscriptionId: true },
+      });
+      // Er planen skiftet imens, gælder opslaget nedenfor den gamle.
+      if (saved?.aluntaSubscriptionId !== sub.aluntaSubscriptionId) continue;
 
       const { data: aluntaSub } = await alunta.subscriptions.get(
         sub.aluntaSubscriptionId as string,
@@ -141,13 +201,26 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
         .where(eq(members.organizationId, sub.organizationId as string));
 
       // 1) maxSeats afviger fra Alunta → auto-korrigér (Alunta = sandhed)
-      if (sub.maxSeats !== expectedSeats || sub.planTier !== planTier) {
-        await db
+      if (saved.maxSeats !== expectedSeats || saved.planTier !== planTier) {
+        const written = await db
           .update(subscriptions)
           .set({ maxSeats: expectedSeats, seatCount: expectedSeats, planTier })
-          .where(eq(subscriptions.id, sub.id));
+          .where(
+            and(
+              eq(subscriptions.id, sub.id),
+              eq(
+                subscriptions.aluntaSubscriptionId,
+                sub.aluntaSubscriptionId as string,
+              ),
+              eq(subscriptions.maxSeats, saved.maxSeats),
+              eq(subscriptions.planTier, saved.planTier),
+            ),
+          )
+          .returning({ id: subscriptions.id });
+        // En webhook har ændret rækken imens. Den ved bedst.
+        if (written.length === 0) continue;
         // Tier rettet til Virksomhed → enterprise-modulet (best-effort).
-        if (sub.planTier !== planTier) {
+        if (saved.planTier !== planTier) {
           await grantEnterpriseForTierSafe(
             db,
             sub.organizationId,
@@ -157,7 +230,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
         }
         corrected++;
         await notifyAdmin("seat_drift", {
-          reason: `Auto-korrigeret for org ${sub.organizationId}: maxSeats ${sub.maxSeats} → ${expectedSeats}, tier ${sub.planTier} → ${planTier} (Alunta ${sub.aluntaSubscriptionId}). Sandsynligvis en mistet webhook. Tjek admin/webhooks.`,
+          reason: `Auto-korrigeret for org ${sub.organizationId}: maxSeats ${saved.maxSeats} → ${expectedSeats}, tier ${saved.planTier} → ${planTier} (Alunta ${sub.aluntaSubscriptionId}). Sandsynligvis en mistet webhook. Tjek admin/webhooks.`,
         });
       }
 
@@ -165,9 +238,12 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       //    handling (medlemsfjernelse er en menneskebeslutning)
       if (memberCount > expectedSeats) {
         overSeat++;
-        await notifyAdmin("seat_drift", {
-          reason: `Over-seat for org ${sub.organizationId}: ${memberCount} medlemmer > ${expectedSeats} pladser (${planTier}). Nye accepts blokeres allerede; eksisterende medlemmer er over grænsen.`,
-        });
+        // Mangler kunden selv at købe pladserne, står det på siden hos kunden.
+        if (!short) {
+          await notifyAdmin("seat_drift", {
+            reason: `Over-seat for org ${sub.organizationId}: ${memberCount} medlemmer > ${expectedSeats} pladser (${planTier}). Nye accepts blokeres allerede; eksisterende medlemmer er over grænsen.`,
+          });
+        }
       }
 
       // 3) Statusdivergens: Alunta siger cancelled/expired, lokalt aktiv
@@ -222,8 +298,10 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
     metadata: {
       corrected,
       overSeat,
+      emptySeatsHeld,
       skippedInactive: subs.length - active.length - planOver.length,
       paidSeatsAfterPlan: paidSeats,
+      pendingStops,
       ...(errors.length > 0 && { errors }),
     },
   };

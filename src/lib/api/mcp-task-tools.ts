@@ -65,6 +65,8 @@ function compactProject(p: {
   hourlyRate: string | null;
   fixedPrice: string | null;
   budgetHours: string | null;
+  paymentTermsDays: number | null;
+  invoiceNote: string | null;
 }) {
   return {
     id: p.id,
@@ -74,6 +76,8 @@ function compactProject(p: {
     hourlyRate: p.hourlyRate,
     fixedPrice: p.fixedPrice,
     budgetHours: p.budgetHours,
+    paymentTermsDays: p.paymentTermsDays,
+    invoiceNote: p.invoiceNote,
   };
 }
 
@@ -238,6 +242,24 @@ export function registerTaskTools(server: McpServer, callerFrom: CallerFrom) {
     budgetHours: z.string().optional().describe("Total hours, as string"),
     startDate: isoDate.optional(),
     endDate: isoDate.optional(),
+    paymentTermsDays: z
+      .number()
+      .int()
+      .min(0)
+      .max(365)
+      .nullable()
+      .optional()
+      .describe(
+        "Days until due when every entry on an invoice is from this project. null = the terms of the client",
+      ),
+    invoiceNote: z
+      .string()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe(
+        "Invoice notes used when every entry is from this project and no notes are given. null clears it",
+      ),
   };
 
   server.registerTool(
@@ -275,7 +297,7 @@ export function registerTaskTools(server: McpServer, callerFrom: CallerFrom) {
     {
       title: "Update project",
       description:
-        "Change a project's name, rate, budget, dates or status (archived hides it). Only the fields you send change. A new rate applies to new time entries, not to existing ones.",
+        "Change a project's name, rate, budget, dates, invoice terms and text or status (archived hides it). Only the fields you send change. A new rate applies to new time entries, not to existing ones.",
       inputSchema: z.object({
         id: z.string().describe("Project id (UUID)"),
         name: z.string().min(2).max(255).optional(),

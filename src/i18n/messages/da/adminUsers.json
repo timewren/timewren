@@ -135,7 +135,13 @@
     "syncFailedSuffix": "(Alunta sync fejlede — kun lokal)",
     "foundingRemoved": "Founding member status er fjernet",
     "manualUntil": "Manuelt abonnement aktiveret til {date}",
-    "manualForever": "Uendeligt manuelt abonnement aktiveret"
+    "manualForever": "Uendeligt manuelt abonnement aktiveret",
+    "notCreated": {
+      "none": "Intet er oprettet. Brugeren er ikke med i en organisation, som abonnementet kan høre til.",
+      "several": "Intet er oprettet. Brugeren er med i flere organisationer, så det er uvist, hvilken abonnementet hører til. Brugeren kan selv vælge en plan i den rigtige.",
+      "notAdmin": "Intet er oprettet. Brugeren er hverken ejer eller administrator i sin organisation. Giv adgangen til ejeren.",
+      "taken": "Intet er oprettet. Organisationen har allerede et abonnement hos en anden bruger. Ret det dér."
+    }
   },
   "data": {
     "noteAdded": "Note tilfojet",

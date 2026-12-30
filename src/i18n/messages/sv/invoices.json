@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Fakturadatum *",
     "dueDate": "Förfallodatum",
-    "dueDateHint": "Tomt = sätts automatiskt utifrån kundens betalningsvillkor (annars mall/14 dagar)",
+    "dueDateHint": "Tomt = sätts automatiskt utifrån projektets eller kundens betalningsvillkor (annars mall/14 dagar)",
     "template": "Fakturamall",
     "defaultTemplate": "Standardmall",
     "defaultSuffix": " (standard)",
@@ -412,7 +412,7 @@
     "defaultTemplate": "Standardmall",
     "templateOption": "{name} ({rate}% moms)",
     "paymentDays": "Betalningsfrist (dagar)",
-    "paymentDaysHint": "Tomt = kundens betalningsvillkor",
+    "paymentDaysHint": "Tomt = projektets eller kundens betalningsvillkor",
     "noteLabel": "Anteckning på fakturan (valfritt)",
     "notePlaceholder": "T.ex. Avtal om teknisk partnerskap, '{måned}'"
   },

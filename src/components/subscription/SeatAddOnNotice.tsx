@@ -8,8 +8,11 @@ interface SeatAddOnNoticeProps {
   planEnds: boolean;
   status: {
     renewing: number;
+    stopping: "underway" | "delayed" | null;
+    stoppedLate: boolean;
     ending: { quantity: number; endsAt: Date | null; paid: number | null }[];
     resumable: number;
+    stoppedEmpty: boolean;
   };
   isPending: boolean;
   onStop: () => void;
@@ -31,13 +34,22 @@ export function SeatAddOnNotice({
   formatDate,
 }: SeatAddOnNoticeProps) {
   const t = useTranslations("settingsSubscription.seatAddOns");
-  const stillRenewing = planEnds && status.renewing > 0;
-  if (!stillRenewing && status.ending.length === 0) return null;
+  const { stopping } = status;
+  // Et stop, der er i gang, gør vi selv færdigt. Der er intet at trykke på.
+  const stillRenewing =
+    planEnds && status.renewing > 0 && stopping !== "underway";
+  if (!stopping && !stillRenewing && status.ending.length === 0) return null;
 
   // Bag en opsagt plan står pladsernes skæbne ved planens egen knap.
-  const canKeep = !planEnds && status.resumable > 0;
+  const canKeep = !planEnds && !stopping && status.resumable > 0;
+  // Tomme pladser, vi selv stoppede: et nyt køb ville koste dobbelt.
+  const stoppedEmpty = !planEnds && !stopping && status.stoppedEmpty;
   const mustBuyAgain =
-    !planEnds && status.resumable === 0 && status.renewing === 0;
+    !planEnds &&
+    !stopping &&
+    !stoppedEmpty &&
+    status.resumable === 0 &&
+    status.renewing === 0;
 
   return (
     <div className="rounded-lg border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20 p-4">
@@ -49,12 +61,19 @@ export function SeatAddOnNotice({
           />
           <div className="space-y-1 text-sm text-yellow-800 dark:text-yellow-300">
             <p className="font-medium text-yellow-900 dark:text-yellow-200">
-              {stillRenewing
-                ? t("renewingTitle", { count: status.renewing })
-                : t("endingTitle")}
+              {stopping
+                ? t(stopping === "delayed" ? "delayedTitle" : "stoppingTitle")
+                : stillRenewing
+                  ? t("renewingTitle", { count: status.renewing })
+                  : t(stoppedEmpty ? "emptyTitle" : "endingTitle")}
             </p>
-            {stillRenewing && <p>{t("renewingBody")}</p>}
-            {status.ending.map((s, i) => (
+            {stopping && (
+              <p>
+                {t(stopping === "delayed" ? "delayedBody" : "stoppingBody")}
+              </p>
+            )}
+            {!stopping && stillRenewing && <p>{t("renewingBody")}</p>}
+            {(stopping ? [] : status.ending).map((s, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: listen er uden id'er og skifter ikke rækkefølge
               <p key={i}>
                 {s.endsAt
@@ -70,8 +89,10 @@ export function SeatAddOnNotice({
                 )}
               </p>
             ))}
+            {status.stoppedLate && <p>{t("stoppedLate")}</p>}
             {canKeep && <p>{t("keepHint")}</p>}
             {mustBuyAgain && <p>{t("buyAgainHint")}</p>}
+            {stoppedEmpty && <p>{t("emptyHint")}</p>}
           </div>
         </div>
         {(stillRenewing || canKeep) && (

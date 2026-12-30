@@ -153,6 +153,9 @@
       "invoiceNotFound": "Rechnung {id} existiert nicht",
       "creditNoteAmount": "Eine Rechnungskorrektur muss einen Betrag von 0 oder weniger haben",
       "invoiceIsDraft": "Rechnung {id} ist ein Entwurf und kann nicht gutgeschrieben werden",
+      "invoiceAlreadySaved": "Es wurde keine neue Rechnung erstellt. {number} in TimeTrack hat denselben Kunden, Betrag, dasselbe Datum und dieselbe Notiz und stammt wahrscheinlich aus einem abgebrochenen Import. Öffne {number} und prüfe, ob die Positionen und die Zeit vorhanden sind. Ist sie richtig, musst du nichts weiter tun, aber der Import nennt sie jedes Mal. Wird sie nicht gebraucht, lösche den Entwurf oder schreibe sie gut, wenn sie gesendet wurde. Danach kann die Rechnung importiert werden.",
+      "invoiceDiffers": "Die Rechnung wurde bereits importiert, aber {number} hat in TimeTrack einen anderen Status oder Betrag als in der App oder keine Positionen. Der Import ändert keine Rechnung, die schon importiert ist, und ein gelöschter Entwurf wird nicht noch einmal importiert. Öffne {number} und korrigiere sie dort, wenn die App recht hat.",
+      "invoiceSavedTwice": "Die Rechnung wurde als {number} importiert, aber {other} in TimeTrack hat denselben Kunden, Betrag, dasselbe Datum und dieselbe Notiz und stammt wahrscheinlich aus einem abgebrochenen Import. Der Import hat keine der beiden geändert. Öffne beide und vergleiche die Positionen und die Zeit. Ist eine zu viel, lösche sie, wenn sie ein Entwurf ist, oder schreibe sie gut, wenn sie gesendet wurde. Brauchst du beide, musst du nichts weiter tun, aber der Import nennt sie jedes Mal.",
       "refMissing": {
         "client": "Kunde {id} wurde nicht importiert",
         "project": "Projekt {id} wurde nicht importiert",
@@ -280,7 +283,14 @@
       "invalidManagerEmail": "Ungültige E-Mail der Führungskraft: „{value}“",
       "headerEntries": "Die Kopfzeile muss die Spalten „email“ (oder „medarbejder“), „dato“ und „timer“ enthalten",
       "invalidDate": "Ungültiges Datum: „{value}“ (verwende JJJJ-MM-TT)",
-      "invalidHours": "Ungültige Stundenzahl: „{value}“ (0-24)"
+      "invalidHours": "Ungültige Stundenzahl: „{value}“ (0-24)",
+      "hoursUnclear": "Ungültige Stunden: „{value}“",
+      "descriptionMissing": "Beschreibung fehlt",
+      "atLine": "Zeile {line}: {message}",
+      "wrongFieldCount": "{found} Felder, aber es gibt {expected} Spalten. Die Zeile wird ausgelassen.",
+      "openQuote": "Ein Anführungszeichen wird nicht geschlossen. Die Zeile wird ausgelassen.",
+      "openQuoteRest": "Ein Anführungszeichen wird nicht geschlossen. Die Zeile und der Rest der Datei werden ausgelassen.",
+      "textTooLong": "„{column}“ hat {length} Zeichen. Es ist Platz für {max}."
     },
     "period": {
       "pickBoth": "Wähle sowohl ein Von- als auch ein Bis-Datum",

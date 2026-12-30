@@ -153,6 +153,9 @@
       "invoiceNotFound": "{id} faturası mevcut değil",
       "creditNoteAmount": "İade faturasının tutarı 0 veya daha az olmalı",
       "invoiceIsDraft": "{id} faturası taslak ve iade edilemez",
+      "invoiceAlreadySaved": "Yeni fatura oluşturulmadı. TimeTrack içindeki {number} aynı müşteri, tutar, tarih ve nota sahip ve büyük olasılıkla yarıda kesilen bir içe aktarmadan geliyor. {number} faturasını açıp kalemlerin ve sürenin yer aldığını kontrol edin. Doğruysa başka bir şey yapmanız gerekmez, ancak içe aktarma her seferinde ondan söz eder. Gerekmiyorsa taslağı silin, gönderildiyse iade faturası oluşturun. Ardından fatura içe aktarılabilir.",
+      "invoiceDiffers": "Fatura daha önce içe aktarıldı, ancak TimeTrack içindeki {number} uygulamadakinden farklı bir durumda veya tutarda ya da kalemleri yok. İçe aktarma, zaten aktarılmış bir faturayı değiştirmez ve silinen bir taslak yeniden içe aktarılmaz. {number} faturasını açın ve uygulamadaki bilgi doğruysa orada düzeltin.",
+      "invoiceSavedTwice": "Fatura {number} olarak içe aktarıldı, ancak TimeTrack içindeki {other} aynı müşteri, tutar, tarih ve nota sahip ve büyük olasılıkla yarıda kesilen bir içe aktarmadan geliyor. İçe aktarma ikisini de değiştirmedi. İkisini de açıp kalemleri ve süreyi karşılaştırın. Biri fazlaysa taslak olması durumunda silin, gönderildiyse iade faturası oluşturun. İkisi de gerekliyse başka bir şey yapmanız gerekmez, ancak içe aktarma her seferinde onlardan söz eder.",
       "refMissing": {
         "client": "{id} müşterisi içe aktarılmadı",
         "project": "{id} projesi içe aktarılmadı",

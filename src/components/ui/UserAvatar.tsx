@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { avatarSrc } from "@/lib/avatar/avatar-src";
 
 const SIZE_CLASSES = {
   xs: "h-6 w-6 text-[10px]",
@@ -24,11 +25,12 @@ function getInitials(name: string | null | undefined): string {
 
 /**
  * Avatar med robust fallback: viser initialer når billedet mangler ELLER
- * fejler ved indlæsning (fx udløbne/blokerede OAuth-URL'er). Bruger en rå
- * <img> fordi OAuth-avatarer ligger på vilkårlige eksterne domæner som
- * next/image kræver whitelisting af.
+ * fejler ved indlæsning (fx udløbne OAuth-URL'er). Billedet hentes altid fra
+ * vores egen server (avatarSrc), aldrig direkte fra login-udbyderen. Rå <img>,
+ * fordi /api/users/<id>/avatar kræver login, og next/image henter uden cookies.
  */
 export function UserAvatar({
+  userId,
   name,
   image,
   size = "md",
@@ -36,7 +38,10 @@ export function UserAvatar({
   fallbackClassName = "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
   alt,
 }: {
+  /** Brugeren, billedet tilhører. Uden id vises et eksternt billede ikke. */
+  userId: string | null | undefined;
   name: string | null | undefined;
+  /** users.image, som den er gemt */
   image?: string | null;
   size?: keyof typeof SIZE_CLASSES;
   className?: string;
@@ -49,19 +54,18 @@ export function UserAvatar({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   const px = SIZE_CLASSES[size];
+  const src = avatarSrc(userId, image);
 
-  if (image && failedSrc !== image) {
+  if (src && failedSrc !== src) {
     return (
-      // biome-ignore lint/performance/noImgElement: external avatar URLs from OAuth providers
+      // biome-ignore lint/performance/noImgElement: the avatar route needs the session cookie
       <img
-        src={image}
+        src={src}
         alt={alt ?? name ?? ""}
-        // Google/GitHub kan 403'e ved hotlinking med Referer — send ingen
-        referrerPolicy="no-referrer"
         loading="lazy"
         decoding="async"
         className={`${px} shrink-0 rounded-full bg-gray-200 object-cover dark:bg-gray-700 ${className}`}
-        onError={() => setFailedSrc(image)}
+        onError={() => setFailedSrc(src)}
       />
     );
   }

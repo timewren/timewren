@@ -171,7 +171,7 @@ export function registerInvoiceTools(
     {
       title: "Add invoice line",
       description:
-        "Add a line to a draft invoice, for example an expense or a discount (negative unitPrice). The total follows the lines. Prices exclude VAT.",
+        "Add a line to a draft invoice, for example an expense or a discount (negative unitPrice). The total follows the lines, but the due date (dueDate in the answer) does not change. Prices exclude VAT.",
       inputSchema: lineInput.extend({
         invoiceId: z.string().describe("Invoice id (UUID)"),
         idempotencyKey: optionalIdempotencyKey,
@@ -212,7 +212,7 @@ export function registerInvoiceTools(
     {
       title: "Remove invoice line",
       description:
-        "Remove a line from a draft invoice. A time entry behind the line can be invoiced again. Get the line id from get_invoice, and confirm with the user first.",
+        "Remove a line from a draft invoice. A time entry behind the line can be invoiced again. The due date (dueDate in the answer) does not change. Get the line id from get_invoice, and confirm with the user first.",
       inputSchema: z.object({
         invoiceId: z.string().describe("Invoice id (UUID)"),
         lineId: z.string().describe("Line id (UUID)"),

@@ -105,6 +105,32 @@ export async function getEarnedOvertimeByUser(
 }
 
 /**
+ * Én ad gangen pr. medarbejder og dag, til transaktionen er slut. Ellers
+ * regner to samtidige ændringer hver sin flex uden den andens timer, og den
+ * sidste overskriver den første. Tages før låse på poster og feriesaldo.
+ */
+export async function lockEmployeeDay(
+  tx: PostgresJsDatabase<typeof schema>,
+  params: { userId: string; orgId: string; date: string },
+): Promise<void> {
+  const { userId, orgId, date } = params;
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext(${`timesheet-day:${orgId}:${userId}:${date}`}))`,
+  );
+}
+
+/** Genberegn en dag i sin egen transaktion, når ændringen allerede er gemt. */
+export function recalculateFlexDayAlone(
+  db: PostgresJsDatabase<typeof schema>,
+  params: Parameters<typeof recalculateFlexDay>[1],
+): Promise<typeof schema.flexEntries.$inferSelect | null> {
+  return db.transaction(async (tx) => {
+    await lockEmployeeDay(tx, params);
+    return recalculateFlexDay(tx, params);
+  });
+}
+
+/**
  * Recalculate and upsert the flex entry for a single user-day.
  *
  * Expected hours = daily norm (`calculateDailyNorm`: profil-override, org-
@@ -115,6 +141,9 @@ export async function getEarnedOvertimeByUser(
  *
  * `orgSettings` kan gives med når mange dage genberegnes (script/batch), så
  * org-rækken kun hentes én gang.
+ *
+ * Dagen læses og skrives uden lås: tag `lockEmployeeDay` først i en
+ * transaktion, eller brug `recalculateFlexDayAlone` uden for en.
  */
 export async function recalculateFlexDay(
   db: PostgresJsDatabase<typeof schema>,

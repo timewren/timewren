@@ -66,12 +66,15 @@
     "paymentMethodAdded": "Betalingsmetode tilføjet",
     "seatsUpdated": "Pladser opdateret! Det kan tage et øjeblik før ændringen vises.",
     "paymentCanceled": "Betaling annulleret",
-    "canceledNeedsReview": "Abonnementet er opsagt. Vi fandt også et løbende abonnement, som vi ikke sikkert kan knytte til din plan. Det er ikke opsagt. Vi har fået besked, og du er velkommen til at skrive til os.",
+    "canceledNeedsReview": "Abonnementet er opsagt. Vi fandt også et løbende abonnement, som vi ikke sikkert kan knytte til din plan. Det er ikke opsagt. Skriv til os, så hjælper vi dig.",
     "reactivatedWithoutSeats": "Planen er genaktiveret. De ekstra pladser er ikke genoptaget. Siden viser, hvornår de slutter, og hvad du kan gøre.",
-    "reactivatedSeatsUnknown": "Planen er genaktiveret. Vi kunne ikke se status for eventuelle ekstra pladser, så dem har vi ikke rørt. Vi har fået besked.",
+    "reactivatedSeatsUnknown": "Planen er genaktiveret. Vi kunne ikke se status for eventuelle ekstra pladser, så dem har vi ikke rørt. Skriv til os, hvis noget ser forkert ud.",
     "seatsStopped": "Fornyelsen af de ekstra pladser er stoppet.",
-    "seatsStoppedNeedsReview": "Fornyelsen af de ekstra pladser er stoppet. Vi fandt også et løbende abonnement, som vi ikke sikkert kan knytte til din plan. Det er ikke opsagt. Vi har fået besked, og du er velkommen til at skrive til os.",
-    "seatsKept": "De ekstra pladser fortsætter."
+    "seatsStoppedNeedsReview": "Fornyelsen af de ekstra pladser er stoppet. Vi fandt også et løbende abonnement, som vi ikke sikkert kan knytte til din plan. Det er ikke opsagt. Skriv til os, så hjælper vi dig.",
+    "seatsKept": "De ekstra pladser fortsætter.",
+    "seatsStopping": "Vi er ved at stoppe pladserne. Du behøver ikke gøre mere.",
+    "canceledSeatsStopping": "Abonnementet er opsagt. Vi er ved at stoppe de ekstra pladser. Du behøver ikke gøre mere.",
+    "canceledUnpaid": "Abonnementet er annulleret. Den seneste faktura er ikke betalt, så kontoen går til Gratis, når opsigelsen er behandlet."
   },
   "trial": {
     "daysLeft": "{count, plural, one {Du har # dag tilbage af din prøveperiode} other {Du har # dage tilbage af din prøveperiode}}",
@@ -86,7 +89,10 @@
     "expiresUnknown": "Dit abonnement udløber den ukendt",
     "reactivateHint": "Du kan genaktivere dit abonnement inden da",
     "reactivating": "Genaktiverer...",
-    "reactivate": "Genaktiver"
+    "reactivate": "Genaktiver",
+    "unpaid": "Dit abonnement er opsagt, men den seneste faktura er ikke betalt",
+    "unpaidBody": "Kontoen går til Gratis, når opsigelsen er behandlet, medmindre fakturaen er betalt inden. Du finder fakturaen her på siden under Betalingshistorik eller Administrer betaling.",
+    "unpaidReactivateHint": "Du kan genaktivere abonnementet, indtil opsigelsen er behandlet."
   },
   "plan": {
     "current": "Nuværende plan",
@@ -121,6 +127,7 @@
     "usage": "{used} af {total} pladser i brug",
     "pendingInvites": "{count, plural, one {# plads er optaget af afventende invitationer} other {# pladser er optaget af afventende invitationer}}",
     "reseatsReminder": "Husk at gentegne dine {count} ekstra pladser på {plan}-satsen. Gennemfør pladskøbet herunder, så faktureringen passer til jeres kapacitet.",
+    "moreInUse": "I bruger {used, plural, one {# ekstra plads} other {# ekstra pladser}} og betaler for {paid}. Ventende invitationer tæller med, og de kan først accepteres, når der er en ledig plads. Alle beholder adgangen, og antallet stiger ikke af sig selv. Vælg antallet herunder for at se prisen og købe pladserne. Først derefter kan I invitere flere.",
     "extraLabel": "Ekstra pladser (ud over de {included} inkluderede)",
     "fewer": "Færre pladser",
     "more": "Flere pladser",
@@ -130,7 +137,7 @@
     "priceSuffixMonthly": "kr./md. ekskl. moms",
     "adjust": "Justér pladser",
     "buy": "Køb pladser",
-    "note": "Dit nuværende pladstilkøb erstattes af det nye antal. Du gennemfører et nyt køb, og det gamle tilkøb annulleres automatisk. Din plan tillader op til {max} pladser i alt."
+    "note": "Du betaler for hele det nye antal, ikke kun for dem, du lægger til. Det nye antal gælder med det samme og erstatter dine nuværende ekstra pladser. De bliver ikke fornyet, og det, du har betalt for dem, trækkes ikke fra. Din plan tillader op til {max} pladser i alt."
   },
   "tiers": {
     "privat": {
@@ -163,7 +170,7 @@
     "title": "Opgradér din plan",
     "blocked": "I har {count, plural, one {# ekstra plads} other {# ekstra pladser}} som endnu ikke kan flyttes automatisk til {plan}. Kontakt os på support@timetrack.dk, så opgraderer vi jer uden at I mister pladser.",
     "to": "Opgradér til {plan}",
-    "note": "Ved opgradering gennemfører du et nyt køb. Dit nuværende abonnement annulleres automatisk når det nye er aktiveret."
+    "note": "Den nye plan gælder med det samme, og du betaler for hele planen. Dit nuværende abonnement bliver ikke fornyet, og det, du har betalt for det, trækkes ikke fra. Ekstra pladser ud over dem, den nye plan inkluderer, skal købes igen. Er du i en gratis prøve, betaler du først, når prøven slutter."
   },
   "choose": {
     "title": "Vælg din plan",
@@ -223,7 +230,10 @@
       "switched_service": "Jeg skifter til et andet værktøj",
       "too_complex": "Det er for besværligt at bruge",
       "other": "Andet"
-    }
+    },
+    "unpaidBody": "Din seneste faktura er ikke betalt. Siger du op nu, går kontoen til Gratis, når opsigelsen er behandlet, medmindre fakturaen er betalt inden. Gratis har en grænse for antal brugere og aktive kunder. Skiftet til Gratis sletter ingen data.",
+    "unpaidKeep": "Vil du beholde adgangen, til den betalte periode slutter, så betal fakturaen først, og sig op, når abonnementet står som Aktiv her på siden.",
+    "unpaidInvoice": "Du finder fakturaen her på siden under Betalingshistorik eller Administrer betaling, hvor du også kan opdatere dit kort."
   },
   "timewren": {
     "plans": {
@@ -305,6 +315,8 @@
     "membersKept": "Når pladserne slutter, beholder medlemmerne adgang, så længe planen løber, og ingen data slettes. Du kan ikke invitere flere, før der er plads.",
     "undo": "Du kan genaktivere planen, indtil den slutter. Fortryder du senere, kan pladserne skulle købes igen.",
     "endingTitle": "Dine ekstra pladser er opsagt",
+    "emptyTitle": "Ingen bruger dine ekstra pladser",
+    "emptyHint": "Derfor har vi stoppet fornyelsen, så du ikke betaler for tomme pladser. Får I igen brug for flere end de inkluderede pladser inden da, fortsætter betalingen af sig selv, og du skal ikke købe igen.",
     "keepHint": "Planen fortsætter. Du kan beholde pladserne, indtil de slutter.",
     "keep": "Behold pladserne",
     "buyAgainHint": "Køb dem igen under Pladser, hvis du vil beholde dem.",
@@ -319,6 +331,12 @@
     "reactivateUnknown": "Vi kan ikke se status for eventuelle ekstra pladser lige nu. Genaktiverer du nu, fortsætter kun planen.",
     "reactivateContinues": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads også og fornyes igen efter {date}.} other {fortsætter # ekstra pladser også og fornyes igen efter {date}.}}",
     "reactivateLeftOut": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den er betalt til {date} og kan skulle købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De er betalt til {date} og kan skulle købes igen, hvis du vil beholde dem.}}",
-    "reactivateLeftOutNoDate": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den kan skulle købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De kan skulle købes igen, hvis du vil beholde dem.}}"
+    "reactivateLeftOutNoDate": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den kan skulle købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De kan skulle købes igen, hvis du vil beholde dem.}}",
+    "stoppingTitle": "Vi er ved at stoppe pladserne",
+    "stoppingBody": "Stoppet er gemt, og du behøver ikke gøre mere. Resultatet vises her på siden.",
+    "delayedTitle": "Pladserne er ikke stoppet endnu",
+    "delayedBody": "Stoppet er gemt, men det er ikke lykkedes at stoppe fornyelsen endnu. Vi prøver selv igen hver dag. Indtil da kan pladserne blive fornyet.",
+    "stoppedLate": "Pladserne nåede at blive fornyet, før vi fik dem stoppet. Skriv til os, så ser vi på betalingen.",
+    "seatsOnFree": "De ekstra pladser kan bruges til og med {date}, også på Gratis."
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { copenhagenWallTime } from "@/lib/time/copenhagen";
 import {
   type ComplianceRuleSettings,
   calculate48hWeeklyAverage,
@@ -16,7 +17,13 @@ const WEEK = [1, 2, 3, 4, 5, 6, 7].map(day);
 /** `at(1, 15, 23)`: dag 1 kl. 15-23; timer over 24 er næste døgn. */
 function at(n: number, from: number, to: number): DatedTimeEntry {
   const time = (h: number) =>
-    new Date(2026, 11, 6 + n, Math.floor(h), Math.round((h % 1) * 60));
+    copenhagenWallTime(
+      2026,
+      12,
+      6 + n,
+      Math.floor(h),
+      Math.round((h % 1) * 60),
+    );
   return {
     date: day(n),
     hours: to - from,

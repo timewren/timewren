@@ -217,12 +217,9 @@ impl PendingMeeting {
 
     pub fn entry(&self, customer_id: Id, project_id: Option<Id>) -> EntryInput {
         let s = self.meeting.start.with_timezone(&Local);
+        // Slutter mødet efter midnat, er slutningen før starten: datalaget
+        // lægger den på næste dag.
         let e = self.meeting.end.with_timezone(&Local);
-        let end = if e.date_naive() == s.date_naive() {
-            e.time()
-        } else {
-            NaiveTime::from_hms_opt(23, 59, 0).expect("23:59")
-        };
         EntryInput {
             customer_id,
             project_id,
@@ -230,7 +227,7 @@ impl PendingMeeting {
             description: self.description(),
             date: s.date_naive(),
             start: Some(s.time()),
-            end: Some(end),
+            end: Some(e.time()),
             minutes: self.minutes(),
             billable: true,
         }
@@ -266,7 +263,7 @@ pub struct Kalender {
     detector: Mutex<MeetingDetector>,
     pending: Mutex<Vec<PendingMeeting>>,
     /// Dagens egne registreringer (`set_logged_spans`): de vinder over kalenderen.
-    logged: Mutex<(NaiveDate, Vec<(NaiveTime, NaiveTime)>)>,
+    logged: Mutex<(NaiveDate, Vec<(i64, i64)>)>,
     /// Hvad er i forgrunden nu (trackeren). Uden: intet møde findes.
     foreground: Mutex<Option<ForegroundFn>>,
     /// Kun én hentning ad gangen.
@@ -539,7 +536,7 @@ impl Kalender {
             let logged: Vec<(i64, i64)> = {
                 let l = lock(&self.logged);
                 if l.0 == date {
-                    l.1.iter().filter_map(|(a, b)| span_of(date, *a, *b)).collect()
+                    l.1.clone()
                 } else {
                     Vec::new()
                 }
@@ -586,6 +583,13 @@ impl Kalender {
         let (s, e) = local_span(&ev);
         let start = c.and_then(|c| c.start).unwrap_or(s);
         let end = c.and_then(|c| c.end).unwrap_or(e);
+        // Forslaget vises til 23.59, men aftalen registreres helt, når
+        // brugeren ikke har rettet tiden.
+        let (end, minutes) = if (start, end) == (s, e) && ev.end - ev.start < Duration::days(1) {
+            (ev.end.with_timezone(&Local).time(), (ev.end - ev.start).num_minutes())
+        } else {
+            (end, (end - start).num_minutes())
+        };
         Ok(EntryInput {
             customer_id,
             project_id,
@@ -596,7 +600,7 @@ impl Kalender {
             date: ev.start.with_timezone(&Local).date_naive(),
             start: Some(start),
             end: Some(end),
-            minutes: (end - start).num_minutes().max(0) as u32,
+            minutes: minutes.max(0) as u32,
             billable: true,
         })
     }
@@ -796,9 +800,8 @@ fn covered_fraction(spans: &[(i64, i64)], a: i64, b: i64) -> f64 {
 }
 
 fn span_of(date: NaiveDate, start: NaiveTime, end: NaiveTime) -> Option<(i64, i64)> {
-    use chrono::TimeZone;
-    let a = Local.from_local_datetime(&date.and_time(start)).earliest()?.timestamp();
-    let b = Local.from_local_datetime(&date.and_time(end)).earliest()?.timestamp();
+    let a = crate::backend::aktivitet::local_ts(date, start)?;
+    let b = crate::backend::aktivitet::local_ts(date, end)?;
     Some((a, b))
 }
 
@@ -841,6 +844,14 @@ impl Detection for CalendarDetection {
             self.kalender.entry_for(id, correction)
         } else {
             self.inner.entry_for(id, correction)
+        }
+    }
+
+    fn entry_times(&self, id: &str) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
+        if Self::ours(id) {
+            self.kalender.event(id).map(|e| (e.start, e.end))
+        } else {
+            self.inner.entry_times(id)
         }
     }
 
@@ -922,7 +933,7 @@ impl Detection for CalendarDetection {
     // ---- observatøren (v1/observer). Nye metoder på `Detection` skal
     // sendes videre her, ellers slår indpakningen dem tavst fra.
 
-    fn set_logged_spans(&self, date: NaiveDate, spans: Vec<(NaiveTime, NaiveTime)>) {
+    fn set_logged_spans(&self, date: NaiveDate, spans: Vec<(i64, i64)>) {
         // Egne registreringer vinder også over kalenderforslag.
         *lock(&self.kalender.logged) = (date, spans.clone());
         self.inner.set_logged_spans(date, spans)

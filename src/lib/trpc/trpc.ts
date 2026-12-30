@@ -79,6 +79,8 @@ const t = initTRPC
      * (autopiloten): webhooks og mails udskydes, til den er committet.
      */
     afterCommit?: (effect: AfterCommitEffect) => void;
+    /** Importen udsteder en faktura, der alt er sendt: datoerne står fast. */
+    keepInvoiceDates?: boolean;
     /** Oprindelse for nye tidsposter. Kun server-kaldere, aldrig input. */
     entrySource?: "autopilot";
   }>()

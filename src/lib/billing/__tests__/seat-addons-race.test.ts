@@ -58,6 +58,8 @@ const db = {
       onConflictDoUpdate: async () => void stops.set(row.id, row),
     }),
   }),
+  // Kun automatiske stop ændres (leaveEmptySeatsStopped); her er ingen.
+  update: () => ({ set: () => ({ where: async () => {} }) }),
   delete: () => ({
     where: async (where: SQL) => void stops.delete(param(where) as string),
   }),

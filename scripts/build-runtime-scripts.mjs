@@ -25,6 +25,7 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const entries = {
   "migrate-safe": "scripts/migrate-safe.ts",
   migrate: "scripts/migrate.ts",
+  "close-double-check-ins": "scripts/close-double-check-ins.ts",
 };
 
 const builtins = new Set(builtinModules);

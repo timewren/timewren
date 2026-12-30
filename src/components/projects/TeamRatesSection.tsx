@@ -214,6 +214,7 @@ export function TeamRatesSection({ projectId }: TeamRatesSectionProps) {
                   <td className="py-3 pr-3">
                     <div className="flex items-center gap-2">
                       <UserAvatar
+                        userId={member.userId}
                         name={member.userName}
                         image={member.userImage}
                         size="s"

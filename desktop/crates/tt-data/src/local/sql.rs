@@ -195,7 +195,7 @@ pub const INVOICES: Table = Table {
     name: "invoices",
     columns: &[
         "id", "invoice_number", "client_id", "amount", "status", "kind", "issue_date",
-        "due_date", "paid_date", "notes", "created_at", "updated_at", "title",
+        "due_date", "paid_date", "notes", "created_at", "updated_at", "title", "vat_rate", "vat_amount",
     ],
     bools: &[],
     jsons: &[],

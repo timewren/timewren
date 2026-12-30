@@ -175,7 +175,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "発行日 *",
     "dueDate": "支払期限",
-    "dueDateHint": "空欄の場合：クライアントの支払条件から自動設定されます (なければテンプレート / 14日)",
+    "dueDateHint": "空欄の場合：プロジェクトまたはクライアントの支払条件から自動設定されます (なければテンプレート / 14日)",
     "template": "請求書テンプレート",
     "defaultTemplate": "デフォルトのテンプレート",
     "defaultSuffix": " (デフォルト)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "デフォルトのテンプレート",
     "templateOption": "{name} (VAT {rate}%)",
     "paymentDays": "支払期限 (日数)",
-    "paymentDaysHint": "空欄の場合：クライアントの支払条件",
+    "paymentDaysHint": "空欄の場合：プロジェクトまたはクライアントの支払条件",
     "noteLabel": "請求書のメモ (任意)",
     "notePlaceholder": "例：テクニカルパートナーシップの契約、'{måned}'"
   },

@@ -310,9 +310,12 @@ describe.skipIf(!enabled)("a missing price stops the invoice", () => {
       params,
     );
     expect(answered.status).toBe(200);
+    const { dueDate } = await invoiceById(id);
+    expect(dueDate).not.toBeNull();
     expect((await answered.json()).data).toEqual({
       lines: [],
       amount: "2400.00",
+      invoiceDueDate: dueDate?.toISOString(),
     });
     expect((await mcpTool(key, "send_invoice", { id })).isError).toBe(false);
     expect(out.mail).toHaveBeenCalledTimes(1);
@@ -694,9 +697,11 @@ describe.skipIf(!enabled)("a draft with a missing price", () => {
   it("keeps a confirmed 0 when it is saved again, and sends it", async () => {
     const world = await setup();
     const { id, forgotten } = await mixedDraft(world);
+    const { dueDate: invoiceDueDate } = await invoiceById(id);
     expect(await confirmZero(world, id, forgotten)).toEqual({
       lines: [],
       amount: "1000.00",
+      invoiceDueDate,
     });
     await world.api.invoices.saveLines({
       invoiceId: id,
@@ -751,13 +756,14 @@ describe.skipIf(!enabled)("a draft with a missing price", () => {
       }),
     ).rejects.toThrow();
     // Sent twice is the same answer
+    const { dueDate: invoiceDueDate } = await invoiceById(id);
     for (let i = 0; i < 2; i++) {
       expect(
         await world.api.invoices.setMissingPrices({
           id,
           lines: [{ timeEntryId: forgotten, unitPrice: "700" }],
         }),
-      ).toEqual({ lines: [], amount: "2400.00" });
+      ).toEqual({ lines: [], amount: "2400.00", invoiceDueDate });
     }
   });
 
@@ -788,12 +794,13 @@ describe.skipIf(!enabled)("a draft with a missing price", () => {
     expect(
       (await world.api.invoices.missingPrices({ id })).lines,
     ).toMatchObject([{ lineId: null, timeEntryId: forgotten }]);
+    const { dueDate: invoiceDueDate } = await invoiceById(id);
     expect(
       await world.api.invoices.setMissingPrices({
         id,
         lines: [{ timeEntryId: forgotten, unitPrice: "700" }],
       }),
-    ).toEqual({ lines: [], amount: "2400.00" });
+    ).toEqual({ lines: [], amount: "2400.00", invoiceDueDate });
     expect(await linesOf(id)).toHaveLength(3);
   });
 

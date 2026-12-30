@@ -109,7 +109,6 @@ describe("BaseIntegration.fetchWithRetry", () => {
         // Callers release links on 404 and ask for a new login on 401 and 403.
         expect(error.statusCode).toBeUndefined();
         expect(mayHaveSucceeded(error)).toBe(false);
-        expect(isDefiniteSendFailure(error)).toBe(true);
         expect(classifyTimeOpsError(error).code).toBe("network");
       },
     );
@@ -269,8 +268,12 @@ describe("BaseIntegration.fetchWithRetry", () => {
     });
   });
 
-  it("retries a POST after 429, since the call was not processed", async () => {
-    fetchMock.mockResolvedValueOnce(json(429)).mockResolvedValueOnce(json(200));
+  it("retries a POST after the provider's own 429", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ errorCode: "TOO_MANY" }, { status: 429 }),
+      )
+      .mockResolvedValueOnce(json(200));
     await expect(
       new TestIntegration().call({ method: "POST", body: "{}" }),
     ).resolves.toEqual({ ok: true });

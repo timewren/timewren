@@ -77,9 +77,6 @@ export function buildContentSecurityPolicy({
     "'self'",
     "https://api.resend.com",
     "https://distribution.virk.dk",
-    // useLatestDesktopRelease (dashboard Desktop-kort/indstillinger) henter
-    // seneste release direkte fra den offentlige GitHub API i browseren.
-    "https://api.github.com",
     ...(umamiOrigin ? [umamiOrigin] : []),
     ...(umamiCollectOrigin ? [umamiCollectOrigin] : []),
     ...(umamiOrigin === "https://cloud.umami.is"
@@ -149,8 +146,9 @@ export const EMPTY_INLINE_SCRIPT_HASH =
   "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
 
 /**
- * OAuth avatars rendered straight from the provider URL (user.image). Same
- * hosts as images.remotePatterns in next.config.ts.
+ * Hosts the sign-in providers serve avatars from (user.image). Our server
+ * fetches them (lib/avatar/load-avatar.ts). Same hosts as
+ * images.remotePatterns in next.config.ts.
  */
 export const OAUTH_AVATAR_IMG_SOURCES = [
   "https://lh3.googleusercontent.com",

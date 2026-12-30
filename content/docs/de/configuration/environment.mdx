@@ -92,6 +92,7 @@ Der Transport wird in dieser Reihenfolge gewählt: `MAIL_TRANSPORT`, wenn auf ei
 | `SMTP_HOST` | keiner | bedingt | nein | SMTP-Server. Wird er gesetzt, wird SMTP gewählt, außer `RESEND_API_KEY` ist gesetzt oder `MAIL_TRANSPORT` legt etwas anderes fest. |
 | `SMTP_PORT` | `587` | nein | nein | SMTP-Port. Port `465` verwendet implizites TLS. |
 | `SMTP_SECURE` | `true` auf Port 465, sonst `false` | nein | nein | `true` für implizites TLS, `false` für STARTTLS. Leer gilt die Port-Regel. |
+| `SMTP_ALLOW_INSECURE_LOGIN` | `false` | nein | nein | Ist `SMTP_USER` oder `SMTP_PASSWORD` gesetzt, werden E-Mails nur über TLS gesendet. `true` sendet die Anmeldedaten unverschlüsselt, wenn der Server kein TLS anbietet. Nicht empfohlen. |
 | `SMTP_USER` | keiner | nein | nein | SMTP-Benutzername. Die Authentifizierung wird nur verwendet, wenn er gesetzt ist. |
 | `SMTP_PASSWORD` | keiner | nein | nein | SMTP-Passwort. |
 | `SMTP_FROM` | der von der App gewählte Absender | nein | nein | Absenderadresse für alle SMTP-Mails, zum Beispiel `TimeWren <mail@timewren.example.com>`. Bei SMTP empfohlen. |
@@ -325,6 +326,7 @@ Compose setzt einige davon selbst; sie sind aufgelistet, damit du weißt, woher 
 | `ALUNTA_PLAN_LEGACY_BUSINESS` | leer | nein | nein | Alunta-Plan-IDs des alten Business-Plans. |
 | `ALUNTA_PLAN_LEGACY_TEAM_SEATS` | leer | nein | nein | Alunta-Plan-ID für zusätzliche Plätze im alten Team-Plan. |
 | `ALUNTA_PLAN_LEGACY_BUSINESS_SEATS` | leer | nein | nein | Alunta-Plan-ID für zusätzliche Plätze im alten Business-Plan. |
+| `AUTOMATIC_SEAT_STOPS` | keiner | nein | nein | Nur Alunta. Mit `true` beendet die App die Verlängerung des letzten zusätzlichen Platzes, wenn ihn niemand nutzt, und von Plätzen, die ein bezahlter Kauf ersetzt hat. Alles andere: aus, und nichts wird gekündigt. Werden keine zusätzlichen Plätze genutzt, wird die Anzahl weiterhin auf einen gesenkt. Er verlängert sich weiter, und die tägliche Prüfung zählt ihn. |
 | `STRIPE_SECRET_KEY` | keiner | nein | nein | Schaltet die Abrechnung ein und aktiviert Stripe. |
 | `STRIPE_WEBHOOK_SECRET` | keiner | nein | nein | Überprüft Stripe-Webhooks. |
 | `STRIPE_TAX_ENABLED` | `false` | nein | nein | `true` aktiviert Stripe Tax. |

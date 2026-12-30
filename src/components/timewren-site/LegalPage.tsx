@@ -7,6 +7,7 @@ import {
 import {
   LEGAL_LAST_UPDATED,
   LOCALE_TAGS,
+  MAIL_CORRECTED_ON,
   siteTranslator,
 } from "@/lib/brands/timewren-site-copy";
 import { SiteShell } from "./SiteShell";
@@ -83,10 +84,12 @@ export function LegalPage({
 }) {
   const t = siteTranslator(locale);
   const sections = t.raw(`legal.${kind}.sections`) as LegalSection[];
-  const date = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(new Date(`${LEGAL_LAST_UPDATED[kind]}T00:00:00Z`));
+  const longDate = (day: string) =>
+    new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
+      dateStyle: "long",
+      timeZone: "UTC",
+    }).format(new Date(`${day}T00:00:00Z`));
+  const date = longDate(LEGAL_LAST_UPDATED[kind]);
   return (
     <SiteShell locale={locale} page={`/${kind}`}>
       <article className="wrap page-head legal prose">
@@ -96,6 +99,11 @@ export function LegalPage({
             {t("legal.lastUpdated", { date })}
           </time>
         </p>
+        {kind === "privacy" && MAIL_CORRECTED_ON ? (
+          <p>
+            {t("legal.mailCorrection", { date: longDate(MAIL_CORRECTED_ON) })}
+          </p>
+        ) : null}
         {locale === "de" || locale === "es" ? (
           <p>
             {t("legal.englishPrevails")}{" "}

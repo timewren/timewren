@@ -48,6 +48,7 @@
     "invalidWeek": "Invalid week",
     "importInvalidDate": "Invalid date: \"{date}\"",
     "importNoProjectOrClient": "Could not find project \"{project}\" or client \"{client}\"",
+    "importClientSeveral": "Several clients are called \"{client}\". Write a project in the file, or give the clients different names.",
     "activityTypeArchived": "This activity is archived and can't be selected",
     "activityTypeNotAllowed": "This activity can't be used on this project",
     "hoursExceedSpan": "The time range is too short for {hours} hours. Change the hours as well, or choose a longer range."
@@ -163,6 +164,7 @@
     "timeEntryNotFound": "Time entry not found",
     "eventNotFound": "Event not found",
     "eventMissingTimes": "The event has no times",
+    "eventNoDuration": "The event has no duration, so there is no time to register.",
     "noConnection": "No calendar connection",
     "noProject": "No project",
     "noConnectionFound": "No calendar connection found",
@@ -188,7 +190,12 @@
     "importClientNotFound": "{name}: Client \"{client}\" not found",
     "importClientRequired": "{name}: Client is required",
     "importInvoiceClientNotFound": "Invoice {number}: Client \"{client}\" not found",
-    "importInvoiceError": "Invoice {number}: {message}"
+    "importInvoiceError": "Invoice {number}: {message}",
+    "importDateUnclear": "The date \"{value}\" does not exist or could not be read with certainty. Write it as 2026-11-05.",
+    "importNumberUnclear": "The number \"{value}\" could not be read with certainty. Write it as 1000.00.",
+    "importStatusUnknown": "The status \"{value}\" cannot be imported. Use draft, sent, paid or overdue.",
+    "importProjectSeveral": "Several projects are called \"{project}\". Write the client of the project in the file, or give the projects different names.",
+    "importProjectOtherClient": "The project \"{project}\" does not belong to the client \"{client}\"."
   },
   "dayOff": {
     "blockedDepartment": "Your department has chosen days off, and they apply to you. You cannot choose your own days off.",
@@ -269,6 +276,8 @@
       "unread": "{invoice} is booked in {provider}, but TimeTrack could not read every amount to check them. It is therefore still a draft. Press Sync now, or mark it as sent yourself.",
       "priceMissing": "{invoice} is booked in {provider}, but one or more lines have no price in TimeTrack. It is therefore still a draft. Open the invoice and enter the price, or confirm that it is 0."
     },
+    "draftUncertain": "We got no certain answer from {provider}, so the invoice may already be there. Look in {provider}, among both drafts and booked invoices. If it is booked, do not export it again. If it is there as a draft, delete the draft. If it is no longer there, or never was, tick the box in the export window in TimeTrack on the web and export again.",
+    "draftUnfinished": "An earlier attempt to export the invoice to {provider} has not finished yet. Wait five minutes and try again.",
     "earlierDraftDiffers": "An earlier attempt may have created a draft in {provider} that does not match the invoice. Delete the draft in {provider} and export again.",
     "dinero": {
       "expired": "The Dinero connection has expired. Please reconnect in Settings.",
@@ -375,8 +384,8 @@
       "optionGone": "The choice no longer exists in {provider} or has another VAT rate now. Choose again."
     },
     "booking": {
-      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
-      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
+      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again.{mail, select, unsent { The email to the client was not sent.} other {}} Reason: {message}",
+      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again.{mail, select, unsent { The email to the client was not sent.} other {}} Reason: {message}",
       "waits": "It is already a draft in {provider}. Book it there.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}}"
     },
     "paymentPriceMissing": "{provider} reports that {invoice} is paid, but one or more lines have no price in TimeTrack. It is therefore still a draft. Open the invoice and enter the price, or confirm that it is 0. Then mark it as sent and paid yourself."
@@ -396,7 +405,7 @@
     "creditNoteNotes": "Credit note for invoice {number} dated {date}",
     "draftOnlyAddLines": "Lines can only be added to draft invoices",
     "timeEntryNotFound": "Time entry not found",
-    "timeEntryChanged": "A time entry changed while the invoice was being created. Try again.",
+    "timeEntryChanged": "The time or its project changed while the invoice was being made. No invoice was created and nothing was saved. Check the hours and the amount before you create it.",
     "lineNotFound": "Invoice line not found",
     "lineAmountCalculated": "An invoice line's amount is quantity × unit price. Change the quantity or unit price instead.",
     "lineNumberInvalid": "Quantity and unit price on an invoice line must be numbers.",
@@ -560,15 +569,17 @@
     "noOrganization": "Your account has no workspace. Reload the page and try again.",
     "organizationChanged": "The active organization has changed since you opened this page. Reload the page and try again.",
     "planInOtherOrganization": "Your account is already linked to a plan in another organization. Another owner or admin of this organization can choose the plan, or contact us.",
+    "extraSeatsAlreadyBought": "You already have that number of extra seats, so no new purchase was started. Choose another number if you want to change it.",
     "extraSeatsPlanCancelled": "The plan is cancelled, so you cannot buy extra seats. Reactivate the plan first.",
     "seatsLookupFailed": "We could not get your extra seats right now.",
-    "cancelNothingDone": "The cancellation did not go through. Neither the plan nor any extra seats are cancelled. We have been notified. You can cancel again in a moment or write to us.",
-    "cancelSeatsFailed": "The cancellation is not complete: we did not get confirmation that all of your extra seats are cancelled, and they may still renew. We have been notified. Cancel again and we will finish the rest, or write to us.",
-    "cancelPlanFailedSeatsStopped": "The cancellation is not complete: the extra seats are cancelled, but we did not get confirmation that the plan is. We have been notified. Cancel again and we will finish the rest, or write to us.",
-    "reactivateFailed": "We did not get confirmation that the plan is reactivated. The page shows the latest status. The extra seats have not been touched. We have been notified. You can try again in a moment or write to us.",
-    "reactivateSeatsFailed": "The plan continues, but we did not get confirmation that the extra seats do. The page shows the latest status. We have been notified. You can try again with Keep the seats, or write to us.",
-    "cancelPlanFailed": "We did not get confirmation that the plan is cancelled. Assume it is still running until the page shows an end date. We have been notified. Cancel again, or write to us.",
-    "stopSeatsFailed": "We did not get confirmation that all of your extra seats are stopped, and they may still renew. We have been notified. Try again in a moment, or write to us.",
+    "cancelNothingDone": "The cancellation did not go through. Neither the plan nor any extra seats are cancelled. You can cancel again in a moment or write to us.",
+    "cancelSeatsFailed": "The cancellation is not complete: we did not get confirmation that all of your extra seats are cancelled, and they may still renew. Cancel again and we will finish the rest, or write to us.",
+    "cancelPlanFailedSeatsStopped": "The cancellation is not complete: the extra seats are cancelled, but we did not get confirmation that the plan is. Cancel again and we will finish the rest, or write to us.",
+    "reactivateFailed": "We did not get confirmation that the plan is reactivated. The page shows the latest status. The extra seats have not been touched. You can try again in a moment or write to us.",
+    "reactivateNotSaved": "We could not save the reactivation, so the plan is still cancelled and nothing has changed. You can reactivate again in a moment, or write to us.",
+    "reactivateSeatsFailed": "The plan continues, but we did not get confirmation that the extra seats do. The page shows the latest status. You can try again with Keep the seats, or write to us.",
+    "cancelPlanFailed": "We did not get confirmation that the plan is cancelled. Assume it is still running until the page shows an end date. Cancel again, or write to us.",
+    "stopSeatsFailed": "We did not get confirmation that all of your extra seats are stopped, and they may still renew. Try again in a moment, or write to us.",
     "seatsNotResumable": "The seats cannot be resumed. They end on their date and have to be bought again if you want to keep them."
   },
   "tags": {
@@ -643,7 +654,8 @@
     "activityTypesUnknown": "One or more activity types are unknown or archived",
     "checkin": {
       "already": "You are already checked in",
-      "noneOpen": "No open check-in found"
+      "noneOpen": "No open check-in found",
+      "entriesChanged": "The day's time entries were changed at the same time, so you are still checked in. Check out again."
     },
     "closure": {
       "maxDays": "A closure period can be at most {days} days. Create several periods instead.",

@@ -315,6 +315,39 @@ describe("normalizeTimeEntryTiming (desktop-push, CEO-1 W1)", () => {
     expect(clean.hours).toBe("2.50");
   });
 
+  it("nogle få sekunder bliver 0,01 time, aldrig 0", () => {
+    const span = {
+      startTime: "2026-09-30T08:00:00Z",
+      endTime: "2026-09-30T08:00:10Z",
+    };
+    expect(normalizeTimeEntryTiming(span).hours).toBe("0.01");
+    expect(deriveHoursForTimeEntryUpdate(span).hours).toBe("0.01");
+  });
+
+  it.each([0.0028, "0.0028"])("et sendt timetal på %j bliver 0,01", (hours) => {
+    const span = {
+      hours,
+      startTime: "2026-09-30T08:00:00Z",
+      endTime: "2026-09-30T08:00:10Z",
+    };
+    expect(normalizeTimeEntryTiming(span).hours).toBe("0.01");
+    expect(normalizeTimeEntryTiming(span).startTime).toBe(span.startTime);
+    expect(deriveHoursForTimeEntryUpdate(span).hours).toBe("0.01");
+    expect(deriveHoursForTimeEntryUpdate({ hours }).hours).toBe("0.01");
+  });
+
+  it.each([0, -1])("et sendt timetal på %j løftes ikke", (hours) => {
+    expect(() => normalizeTimeEntryTiming({ hours })).toThrow();
+    expect(deriveHoursForTimeEntryUpdate({ hours }).hours).toBe(hours);
+    const span = {
+      hours,
+      startTime: "2026-09-30T08:00:00Z",
+      endTime: "2026-09-30T10:30:00Z",
+    };
+    expect(normalizeTimeEntryTiming(span).hours).toBe("2.50");
+    expect(deriveHoursForTimeEntryUpdate(span).hours).toBe("2.50");
+  });
+
   it("hours_mismatch: flere timer end tidsrummet flytter starten til slut − timer", () => {
     // Appens timer har sporet 2 t, men starten er seneste genoptagelse
     // (10:00), så tidsrummet er kun 30 min. Som time.create (entry-span.ts).

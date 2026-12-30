@@ -153,6 +153,9 @@
       "invoiceNotFound": "La fattura {id} non esiste",
       "creditNoteAmount": "Una nota di credito deve avere un importo pari o inferiore a 0",
       "invoiceIsDraft": "La fattura {id} è una bozza e non può essere stornata",
+      "invoiceAlreadySaved": "Non è stata creata una nuova fattura. {number} in TimeTrack ha lo stesso cliente, importo, data e nota e proviene probabilmente da un'importazione interrotta. Apri {number} e controlla che ci siano le righe e il tempo. Se è corretta, non devi fare altro, ma l'importazione la segnalerà ogni volta. Se non serve, elimina la bozza, oppure stornala se è stata inviata. Poi la fattura potrà essere importata.",
+      "invoiceDiffers": "La fattura è già stata importata, ma {number} in TimeTrack ha uno stato o un importo diverso da quello nell'app o non ha righe. L'importazione non modifica una fattura già importata e una bozza eliminata non viene importata di nuovo. Apri {number} e correggila lì se l'app ha ragione.",
+      "invoiceSavedTwice": "La fattura è stata importata come {number}, ma {other} in TimeTrack ha lo stesso cliente, importo, data e nota e proviene probabilmente da un'importazione interrotta. L'importazione non ha modificato nessuna delle due. Apri entrambe e confronta le righe e il tempo. Se una è di troppo, eliminala se è una bozza, oppure stornala se è stata inviata. Se ti servono entrambe, non devi fare altro, ma l'importazione le segnalerà ogni volta.",
       "refMissing": {
         "client": "Il cliente {id} non è stato importato",
         "project": "Il progetto {id} non è stato importato",

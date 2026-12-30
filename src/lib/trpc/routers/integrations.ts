@@ -121,6 +121,7 @@ import {
 } from "@/lib/integrations/economic";
 import { disconnectEconomic } from "@/lib/integrations/economic-grant";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
+import { createDraftOnce } from "@/lib/invoices/create-draft";
 import {
   deletedDraftKept,
   releaseDeletedDineroDraft,
@@ -205,7 +206,7 @@ import {
 } from "@/lib/invoices/send-review";
 import { exportTermsDays } from "@/lib/invoices/terms-days";
 import {
-  hadUncertainExport,
+  DraftUncertainError,
   mayHaveSucceeded,
   sameNetAmount,
 } from "@/lib/invoices/uncertain-export";
@@ -271,6 +272,12 @@ async function logSync(
     metadata: metadata || null,
   });
 }
+
+/** A database that is gone must not hide why the export failed. */
+const logFailedExport = (...args: Parameters<typeof logSync>) =>
+  logSync(...args).catch((error) => {
+    console.error("[Invoice export] logging the failure failed:", error);
+  });
 
 // Helper to get decrypted API key
 export function getApiKey(encryptedKey: string | null): string | null {
@@ -639,13 +646,14 @@ async function withInvoiceExportLock<T>(
   invoiceId: string,
   userId: string,
   orgId: string | null,
-  fn: (db: InvoiceExportDb) => Promise<T>,
+  /** `lockPid` is the connection that holds the lock (createDraftOnce). */
+  fn: (db: InvoiceExportDb, lockPid: number) => Promise<T>,
 ): Promise<T> {
   return withExportSlot(() =>
     withReservedConnection(async (db) => {
       const key = `invoice-export:${invoiceId.toLowerCase()}`;
-      const [lock] = await db.execute<{ acquired: boolean }>(
-        sql`SELECT pg_try_advisory_lock(hashtextextended(${key}, 0)) AS acquired`,
+      const [lock] = await db.execute<{ acquired: boolean; pid: number }>(
+        sql`SELECT pg_try_advisory_lock(hashtextextended(${key}, 0)) AS acquired, pg_backend_pid() AS pid`,
       );
       if (!lock?.acquired) {
         throw conflict(await tr("serverErrors", "invoices.exportInProgress"));
@@ -665,7 +673,7 @@ async function withInvoiceExportLock<T>(
           throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
         }
         await assertClientAccess(db, userId, orgId, invoice.clientId);
-        return await fn(db);
+        return await fn(db, lock.pid);
       } finally {
         // An unlock that fails on a broken connection is harmless: postgres.js
         // closes the connection, and Postgres drops the lock with it.
@@ -837,6 +845,8 @@ const exportAnswersInput = {
   supplyType: z.enum(SUPPLY_TYPES).optional(),
   /** Export a credit note although its invoice is not in the system. */
   allowUnlinkedCreditNote: z.boolean().optional(),
+  /** The earlier attempt that the user has found made no draft. */
+  checkedAttemptId: z.string().uuid().optional(),
 };
 
 /** The product and VAT zone for a special VAT situation in e-conomic. */
@@ -2236,7 +2246,8 @@ export const integrationsRouter = router({
         input.invoiceId,
         ctx.session.user.id,
         ctx.orgId,
-        (db) => next({ ctx: { invoiceExportDb: db, booking } }),
+        (db, lockPid) =>
+          next({ ctx: { invoiceExportDb: db, lockPid, booking } }),
       );
       await followExport(ctx.db, input.invoiceId, booking);
       return result;
@@ -2522,58 +2533,71 @@ export const integrationsRouter = router({
           "PaymentDays:",
           termsDays,
         );
-        // An earlier attempt may have made the draft without answering us.
-        // Billy stores no reference of ours, so look for a draft for the same
-        // contact and date that no other invoice is linked to.
-        const earlierDraft = (await hadUncertainExport(db, "billy", invoice))
-          ? await findEarlierBillyDraft(db, billy, {
-              contactId: billyContactId,
+        const contactId = billyContactId;
+        const { draft, createdNow } = await createDraftOnce<BillyInvoice>({
+          db,
+          provider: "billy",
+          invoice,
+          lockPid: ctx.lockPid,
+          checkedAttemptId: input.checkedAttemptId,
+          // Billy stores no reference of ours, so look for a draft for the same
+          // contact and date that no other invoice is linked to.
+          find: () =>
+            findEarlierBillyDraft(db, billy, {
+              contactId,
               entryDate: toLocalDateStr(entryDate),
               lines,
               creditNote: plan.isCreditNote,
-            })
-          : null;
-        let billyInvoice =
-          earlierDraft ??
-          (await billy.createInvoice({
-            contactId: billyContactId,
-            type: plan.isCreditNote ? "creditNote" : "invoice",
-            state: "draft",
-            currencyId: totals.currency,
-            entryDate: toLocalDateStr(entryDate),
-            dueDate: plan.isCreditNote ? undefined : toLocalDateStr(dueDate),
-            lines,
-            contactMessage: input.contactMessage || undefined,
-            // Left out on an ordinary invoice, which is sent as before.
-            ...((plan.isCreditNote || plan.vatCase) && { taxMode: "excl" }),
-            ...(plan.isCreditNote && {
-              creditedInvoiceId: credited?.id,
-              // The invoice's own rate, so the two cancel out in kroner too.
-              exchangeRate:
-                totals.currency === "DKK" ? undefined : credited?.exchangeRate,
             }),
-          }));
-        console.warn(`[Billy Export] Invoice created: id=${billyInvoice?.id}`);
-
-        if (!billyInvoice?.id) {
-          throw new Error(
-            await tr("serverErrors", "integrations.billy.invoiceWithoutId", {
-              json: responseFields(billyInvoice),
+          ensureLogin: () => billy.ensureLogin(),
+          create: () =>
+            billy.createInvoice({
+              contactId,
+              type: plan.isCreditNote ? "creditNote" : "invoice",
+              state: "draft",
+              currencyId: totals.currency,
+              entryDate: toLocalDateStr(entryDate),
+              dueDate: plan.isCreditNote ? undefined : toLocalDateStr(dueDate),
+              lines,
+              contactMessage: input.contactMessage || undefined,
+              // Left out on an ordinary invoice, which is sent as before.
+              ...((plan.isCreditNote || plan.vatCase) && { taxMode: "excl" }),
+              ...(plan.isCreditNote && {
+                creditedInvoiceId: credited?.id,
+                // The invoice's own rate, so the two cancel out in kroner too.
+                exchangeRate:
+                  totals.currency === "DKK"
+                    ? undefined
+                    : credited?.exchangeRate,
+              }),
             }),
-          );
-        }
+          // Save external ID immediately — before approve/send, so we keep the
+          // reference even if those fail or the process dies (the export
+          // connection runs in autocommit).
+          link: async (created) => {
+            if (!created.id) {
+              throw new Error(
+                await tr(
+                  "serverErrors",
+                  "integrations.billy.invoiceWithoutId",
+                  { json: responseFields(created) },
+                ),
+              );
+            }
+            await db
+              .update(invoices)
+              .set({
+                billyInvoiceId: created.id,
+                vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
+                updatedAt: new Date(),
+              })
+              .where(eq(invoices.id, input.invoiceId));
+          },
+        });
+        let billyInvoice = draft;
+        const draftId = draft.id as string;
+        console.warn(`[Billy Export] Invoice created: id=${draftId}`);
 
-        // Save external ID immediately — before approve/send, so we keep the
-        // reference even if those fail or the process dies (the export
-        // connection runs in autocommit).
-        await db
-          .update(invoices)
-          .set({
-            billyInvoiceId: billyInvoice.id,
-            vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
-            updatedAt: new Date(),
-          })
-          .where(eq(invoices.id, input.invoiceId));
         // The account the draft lives in: the invoice sync only releases the
         // link on a 404 from this same account.
         await logSync(
@@ -2587,7 +2611,7 @@ export const integrationsRouter = router({
           undefined,
           {
             invoiceId: invoice.id,
-            externalId: billyInvoice.id,
+            externalId: draftId,
             accountId: await billy
               .getOrganization()
               .then((organization) => organization.id)
@@ -2597,7 +2621,6 @@ export const integrationsRouter = router({
           invoice.organizationId,
         );
 
-        const draftId = billyInvoice.id;
         const { note, read: checked } = await checkDraft({
           db,
           provider: "billy",
@@ -2606,7 +2629,7 @@ export const integrationsRouter = router({
           externalId: draftId,
           plan,
           reversed: creditedExport?.reversed,
-          createdNow: !earlierDraft,
+          createdNow,
           read: async () => {
             const read = await billy.getInvoiceWithLines(draftId);
             return {
@@ -2632,8 +2655,11 @@ export const integrationsRouter = router({
 
         if (shouldApprove && billyInvoice.id) {
           console.warn("[Billy Export] Approving invoice...");
-          billyInvoice = await bookDraft("billy", invoice, () =>
-            billy.approveInvoice(draftId),
+          billyInvoice = await bookDraft(
+            "billy",
+            invoice,
+            () => billy.approveInvoice(draftId),
+            sendsEmail,
           );
           ctx.booking.booked = checked && {
             link: { provider: "billy", externalId: draftId },
@@ -2730,7 +2756,7 @@ export const integrationsRouter = router({
             JSON.stringify(error, null, 2),
           );
         }
-        await logSync(
+        await logFailedExport(
           db,
           userId,
           "billy",
@@ -2742,6 +2768,9 @@ export const integrationsRouter = router({
           { invoiceId: input.invoiceId, uncertain: mayHaveSucceeded(error) },
           invoice.organizationId,
         );
+        if (error instanceof DraftUncertainError) {
+          throw conflict(error.message);
+        }
         if (error instanceof ProviderEmailUncertainError) {
           throw conflict(
             await tr("serverErrors", "invoices.providerEmailUncertain"),
@@ -2991,7 +3020,8 @@ export const integrationsRouter = router({
         input.invoiceId,
         ctx.session.user.id,
         ctx.orgId,
-        (db) => next({ ctx: { invoiceExportDb: db, booking } }),
+        (db, lockPid) =>
+          next({ ctx: { invoiceExportDb: db, lockPid, booking } }),
       );
       await followExport(ctx.db, input.invoiceId, booking);
       return result;
@@ -3254,64 +3284,77 @@ export const integrationsRouter = router({
             ? await placeLikeDineroInvoice(dinero, plan, credited, currentLines)
             : { lines: currentLines, note: null };
 
-        // An earlier attempt may have made the draft without answering us.
-        const earlierDraft = (await hadUncertainExport(db, "dinero", invoice))
-          ? await dinero.findDraftByReference(
-              invoice.invoiceNumber,
-              dineroContactGuid,
-              kind,
-            )
-          : null;
-        if (
-          earlierDraft &&
-          !sameNetAmount(
-            productLines.map((l) => ({
-              quantity: l.quantity,
-              price: l.baseAmountValue,
-            })),
-            earlierDraft.totalExclVat,
-          )
-        ) {
-          throw conflict(
-            await tr("serverErrors", "integrations.earlierDraftDiffers", {
-              provider: "Dinero",
-            }),
-          );
-        }
-
         // Create invoice in Dinero
+        const contactGuid = dineroContactGuid;
         const termsDays = exportTermsDays(invoice, input.paymentTermsDays);
-        let dineroInvoice: DineroInvoice =
-          earlierDraft ??
-          (await dinero.createInvoice(
-            {
-              contactGuid: dineroContactGuid,
-              currency: totals.currency,
-              language: "da-DK",
-              date: toLocalDateStr(invoice.issueDate),
-              ...(plan.isCreditNote
-                ? { creditNoteFor: credited?.guid }
-                : dineroPaymentTerms(termsDays)),
-              productLines,
-              externalReference: invoice.invoiceNumber || undefined,
-              comment: input.contactMessage || undefined,
-            },
-            kind,
-          ));
+        const { draft, createdNow } = await createDraftOnce<DineroInvoice>({
+          db,
+          provider: "dinero",
+          invoice,
+          lockPid: ctx.lockPid,
+          checkedAttemptId: input.checkedAttemptId,
+          find: async () => {
+            const earlier = await dinero.findDraftByReference(
+              invoice.invoiceNumber,
+              contactGuid,
+              kind,
+            );
+            if (
+              earlier &&
+              !sameNetAmount(
+                productLines.map((l) => ({
+                  quantity: l.quantity,
+                  price: l.baseAmountValue,
+                })),
+                earlier.totalExclVat,
+              )
+            ) {
+              throw conflict(
+                await tr("serverErrors", "integrations.earlierDraftDiffers", {
+                  provider: "Dinero",
+                }),
+              );
+            }
+            return earlier;
+          },
+          ensureLogin: () => dinero.ensureLogin(),
+          create: () =>
+            dinero.createInvoice(
+              {
+                contactGuid,
+                currency: totals.currency,
+                language: "da-DK",
+                date: toLocalDateStr(invoice.issueDate),
+                ...(plan.isCreditNote
+                  ? { creditNoteFor: credited?.guid }
+                  : dineroPaymentTerms(termsDays)),
+                productLines,
+                externalReference: invoice.invoiceNumber || undefined,
+                comment: input.contactMessage || undefined,
+              },
+              kind,
+            ),
+          // Save external ID immediately — before book/send, so we keep the
+          // reference even if those fail or the process dies (the export
+          // connection runs in autocommit).
+          link: async (created) => {
+            if (!created.guid) {
+              throw new Error(`Dinero: no guid in ${responseFields(created)}`);
+            }
+            await db
+              .update(invoices)
+              .set({
+                dineroInvoiceGuid: created.guid,
+                vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
+                updatedAt: new Date(),
+              })
+              .where(eq(invoices.id, input.invoiceId));
+          },
+        });
+        let dineroInvoice = draft;
 
-        // Save external ID immediately — before book/send, so we keep the
-        // reference even if those fail or the process dies (the export
-        // connection runs in autocommit).
         let checked: Awaited<ReturnType<typeof checkDraft>> | undefined;
         if (dineroInvoice.guid) {
-          await db
-            .update(invoices)
-            .set({
-              dineroInvoiceGuid: dineroInvoice.guid,
-              vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
-              updatedAt: new Date(),
-            })
-            .where(eq(invoices.id, input.invoiceId));
           // The account the draft lives in: the link to a deleted draft is
           // only released when this same account is connected.
           await logSync(
@@ -3342,7 +3385,7 @@ export const integrationsRouter = router({
             externalId: draftGuid,
             plan,
             reversed: creditedExport?.reversed,
-            createdNow: !earlierDraft,
+            createdNow,
             read: async () => {
               const read = await dinero.getVoucher(draftGuid, kind);
               return {
@@ -3368,8 +3411,11 @@ export const integrationsRouter = router({
 
         const { guid, timestamp } = dineroInvoice;
         if (shouldBook && guid && timestamp) {
-          dineroInvoice = await bookDraft("dinero", invoice, () =>
-            dinero.bookInvoice(guid, timestamp, kind),
+          dineroInvoice = await bookDraft(
+            "dinero",
+            invoice,
+            () => dinero.bookInvoice(guid, timestamp, kind),
+            sendsEmail,
           );
           ctx.booking.booked = checked && {
             link: { provider: "dinero", externalId: guid },
@@ -3436,7 +3482,7 @@ export const integrationsRouter = router({
           note: joinNotes(placement, checked?.note),
         };
       } catch (error) {
-        await logSync(
+        await logFailedExport(
           db,
           userId,
           "dinero",
@@ -3450,6 +3496,9 @@ export const integrationsRouter = router({
           { invoiceId: input.invoiceId, uncertain: mayHaveSucceeded(error) },
           invoice.organizationId,
         );
+        if (error instanceof DraftUncertainError) {
+          throw conflict(error.message);
+        }
         if (error instanceof ProviderEmailUncertainError) {
           throw conflict(
             await tr("serverErrors", "invoices.providerEmailUncertain"),
@@ -4084,7 +4133,8 @@ export const integrationsRouter = router({
         input.invoiceId,
         ctx.session.user.id,
         ctx.orgId,
-        (db) => next({ ctx: { invoiceExportDb: db, booking } }),
+        (db, lockPid) =>
+          next({ ctx: { invoiceExportDb: db, lockPid, booking } }),
       );
       await followExport(ctx.db, input.invoiceId, booking);
       return result;
@@ -4436,35 +4486,48 @@ export const integrationsRouter = router({
           }),
         };
 
-        // An earlier attempt may have made the draft without answering us.
-        const earlierDraft =
-          draft.references?.other &&
-          (await hadUncertainExport(db, "economic", invoice))
-            ? await findEarlierEconomicDraft(
-                economic,
-                draft.references.other,
-                economicCustomerNumber,
-              )
-            : null;
-        const economicInvoice =
-          earlierDraft ??
-          (await economic.createDraftInvoice(
-            invoice.id,
-            draft,
-            await countRemovedDrafts(db, "economic", invoice),
-          ));
+        const customerNumber = economicCustomerNumber;
+        const { draft: economicInvoice, createdNow } =
+          await createDraftOnce<EconomicInvoice>({
+            db,
+            provider: "economic",
+            invoice,
+            lockPid: ctx.lockPid,
+            checkedAttemptId: input.checkedAttemptId,
+            find: async () =>
+              draft.references?.other
+                ? findEarlierEconomicDraft(
+                    economic,
+                    draft.references.other,
+                    customerNumber,
+                  )
+                : null,
+            create: async () =>
+              economic.createDraftInvoice(
+                invoice.id,
+                draft,
+                await countRemovedDrafts(db, "economic", invoice),
+              ),
+            // Save external ID immediately — before booking, so we keep the reference even if booking fails
+            link: async (created) => {
+              if (!created.draftInvoiceNumber) {
+                throw new Error(
+                  `e-conomic: no draft number in ${responseFields(created)}`,
+                );
+              }
+              await db
+                .update(invoices)
+                .set({
+                  economicDraftInvoiceNumber: created.draftInvoiceNumber,
+                  vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
+                  updatedAt: new Date(),
+                })
+                .where(eq(invoices.id, input.invoiceId));
+            },
+          });
 
-        // Save external ID immediately — before booking, so we keep the reference even if booking fails
         let checked: Awaited<ReturnType<typeof checkDraft>> | undefined;
         if (economicInvoice.draftInvoiceNumber) {
-          await db
-            .update(invoices)
-            .set({
-              economicDraftInvoiceNumber: economicInvoice.draftInvoiceNumber,
-              vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
-              updatedAt: new Date(),
-            })
-            .where(eq(invoices.id, input.invoiceId));
           const draftNumber = economicInvoice.draftInvoiceNumber;
           await logSync(
             db,
@@ -4490,7 +4553,7 @@ export const integrationsRouter = router({
             externalId: draftNumber,
             plan,
             reversed: creditedExport?.reversed,
-            createdNow: !earlierDraft,
+            createdNow,
             read: async () => {
               const read = await economic.getDraftInvoice(draftNumber);
               return {
@@ -4571,7 +4634,7 @@ export const integrationsRouter = router({
           note: joinNotes(placement, checked?.note),
         };
       } catch (error) {
-        await logSync(
+        await logFailedExport(
           db,
           userId,
           "economic",
@@ -4585,6 +4648,9 @@ export const integrationsRouter = router({
           { invoiceId: input.invoiceId, uncertain: mayHaveSucceeded(error) },
           invoice.organizationId,
         );
+        if (error instanceof DraftUncertainError) {
+          throw conflict(error.message);
+        }
         throw error;
       }
     }),

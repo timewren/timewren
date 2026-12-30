@@ -106,7 +106,7 @@ it('frigiver en fastholdt splash ved auth-fejl før layout og genstarter auth ve
 
   expect(mockNativeSplash().hide).toHaveBeenCalled();
   expect(mockNativeSplash().held).toBe(false);
-  expect(captureError).toHaveBeenCalledWith(error);
+  expect(captureError).toHaveBeenCalledWith(error, 'error-screen');
   expect(screen.queryByText(error.message)).toBeNull();
 
   fireEvent.press(screen.getByRole('button'));
@@ -132,7 +132,7 @@ it('viser fejlskærmen ved tema-init-fejl og læser temaet igen ved genforsøg',
 
   await renderAsync(<Try catch={ErrorBoundary}><RootLayout /></Try>);
 
-  expect(captureError).toHaveBeenCalledWith(error);
+  expect(captureError).toHaveBeenCalledWith(error, 'error-screen');
   expect(screen.queryByText(error.message)).toBeNull();
   fireEvent.press(screen.getByRole('button'));
   expect(await screen.findByText('TimeTrack klar')).toBeOnTheScreen();
@@ -190,5 +190,5 @@ it('rapporterer en ny renderfejl efter genforsøg og undgår dubletter for samme
   fireEvent.press(screen.getByRole('button'));
   expect(screen.getByRole('button')).toBeOnTheScreen();
   expect(captureError).toHaveBeenCalledTimes(2);
-  expect(captureError).toHaveBeenLastCalledWith(second);
+  expect(captureError).toHaveBeenLastCalledWith(second, 'error-screen');
 });

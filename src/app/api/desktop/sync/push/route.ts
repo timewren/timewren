@@ -68,6 +68,7 @@ import {
   lockClientCapacity,
 } from "@/lib/imports/client-capacity";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { withInvoiceDates } from "@/lib/invoices/invoice-date";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { lockInvoiceStatus } from "@/lib/invoices/lock-status";
 import { markMissingPrices } from "@/lib/invoices/missing-prices";
@@ -828,6 +829,7 @@ async function handleCreate(
   // `normalizeTimeEntryTiming` udleder `date` som "yyyy-MM-dd" bagefter — uden
   // endnu en konvertering kaster insertet på `value.toISOString`.
   insertData = withDates(insertData, type);
+  if (type === "invoice_draft") insertData = withInvoiceDates(insertData);
 
   // Idempotensnøgle fra appen (samme mønster som extension.createTimeEntry):
   // en gentagelse efter tabt svar rammer unique-indekset og returnerer den
@@ -1242,6 +1244,12 @@ async function handleUpdateOnConnection(
   if (type !== "time_entry") {
     updateData = pickDesktopWritableFields(type, "update", updateData);
     await assertDesktopReferencesOwned(type, updateData, userId, orgId);
+  }
+  if (type === "invoice_draft") {
+    updateData = withInvoiceDates(
+      updateData,
+      existing as Record<string, unknown>,
+    );
   }
 
   // Server-autoritative klippekort-saldi (#205)

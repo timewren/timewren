@@ -5,7 +5,7 @@ import { st, tr } from "@/i18n/server-text";
 import { employeeProfiles, flexEntries } from "@/lib/db/schema";
 import {
   getEarnedOvertimeByUser,
-  recalculateFlexDay,
+  recalculateFlexDayAlone,
 } from "@/lib/enterprise/flex";
 import { isValidDateString } from "@/lib/enterprise/period";
 import {
@@ -128,7 +128,7 @@ export const enterpriseFlexRouter = router({
       }
 
       // Shared calculation — also used by the timesheet grid after cell edits
-      return recalculateFlexDay(ctx.db, {
+      return recalculateFlexDayAlone(ctx.db, {
         userId: input.userId,
         orgId: ctx.orgId,
         date: input.date,

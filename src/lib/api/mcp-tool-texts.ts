@@ -28,7 +28,8 @@ export const DANISH_TOOL_TEXTS: Record<
   },
   update_project: {
     title: "Ret projekt",
-    description: "Ret navn, sats, budget, datoer eller status på et projekt.",
+    description:
+      "Ret navn, sats, budget, datoer, betalingsfrist, fakturatekst eller status på et projekt.",
   },
   find: {
     title: "Find kunde eller projekt",
@@ -144,11 +145,13 @@ export const DANISH_TOOL_TEXTS: Record<
   },
   add_invoice_line: {
     title: "Tilføj fakturalinje",
-    description: "Tilføj en linje til en fakturakladde.",
+    description:
+      "Tilføj en linje til en fakturakladde. Forfaldsdatoen ændres ikke.",
   },
   remove_invoice_line: {
     title: "Fjern fakturalinje",
-    description: "Fjern en linje fra en fakturakladde. Spørg brugeren først.",
+    description:
+      "Fjern en linje fra en fakturakladde. Forfaldsdatoen ændres ikke. Spørg brugeren først.",
   },
   set_missing_prices: {
     title: "Angiv manglende priser",

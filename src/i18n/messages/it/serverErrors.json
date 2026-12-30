@@ -281,7 +281,11 @@
     "staysDraft": {
       "priceMissing": "{invoice} è registrata in {provider}, ma una o più righe non hanno un prezzo in TimeTrack. Per questo è ancora una bozza. Apri la fattura e inserisci il prezzo, oppure conferma che è 0."
     },
-    "paymentPriceMissing": "{provider} segnala che {invoice} è pagata, ma una o più righe non hanno un prezzo in TimeTrack. Per questo è ancora una bozza. Apri la fattura e inserisci il prezzo, oppure conferma che è 0. Poi segnala tu come inviata e pagata."
+    "paymentPriceMissing": "{provider} segnala che {invoice} è pagata, ma una o più righe non hanno un prezzo in TimeTrack. Per questo è ancora una bozza. Apri la fattura e inserisci il prezzo, oppure conferma che è 0. Poi segnala tu come inviata e pagata.",
+    "booking": {
+      "failed": "L'esportazione è in bozza in {provider}, ma non è stata registrata. Registrala in {provider}.{next, select, sync { Poi premi Sincronizza ora in Impostazioni → Integrazioni in TimeTrack.} mark { Poi segna tu la fattura come inviata in TimeTrack.} other {}} Non esportarla di nuovo.{mail, select, unsent { L'e-mail al cliente non è stata inviata.} other {}} Motivo: {message}",
+      "uncertain": "L'esportazione è stata creata in {provider}, ma TimeTrack non sa se è stata anche registrata. Controllala in {provider} e registrala lì se è ancora una bozza.{next, select, sync { Poi premi Sincronizza ora in Impostazioni → Integrazioni in TimeTrack.} mark { Poi segna tu la fattura come inviata in TimeTrack.} other {}} Non esportarla di nuovo.{mail, select, unsent { L'e-mail al cliente non è stata inviata.} other {}} Motivo: {message}"
+    }
   },
   "invoices": {
     "companyProfileMissing": "Mancano i dati dell'azienda. Devono comparire in fattura, quindi compilali in Impostazioni → Profilo aziendale (o chiedi a un amministratore) prima di creare la prima fattura.",

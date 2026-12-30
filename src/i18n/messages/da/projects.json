@@ -280,7 +280,7 @@
     "paymentTermsHint": "Bruges når alle poster på en faktura er fra dette projekt. Tom = kundens betalingsbetingelser.",
     "invoiceNote": "Fakturatekst",
     "invoiceNotePlaceholder": "Fx indkøbsordre- eller arbejdsordrenummer",
-    "invoiceNoteHint": "Kommer i fakturaens bemærkninger, når alle poster er fra dette projekt, og du ikke selv skriver en.",
+    "invoiceNoteHint": "Kommer i fakturaens bemærkninger, når alle poster er fra dette projekt, og du ikke selv skriver en. Sendes ikke med til dit regnskabsprogram.",
     "monthlyBudget": "Timebudget pr. måned",
     "monthlyBudgetHintNew": "Nulstilles automatisk hver måned",
     "monthlyBudgetHintEdit": "Nulstilles automatisk hver måned. Følg forbruget på projektsiden",

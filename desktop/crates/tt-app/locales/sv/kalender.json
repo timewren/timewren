@@ -4,6 +4,7 @@
   "kalender.fejl.start": "Ogiltig tid, t.ex. 9:30",
   "kalender.fejl.slut": "Ogiltig tid, t.ex. 11:00",
   "kalender.fejl.slut_foer_start": "Sluttiden måste vara efter starttiden",
+  "kalender.fejl.aendret_imens": "Postens tider har ändrats sedan du öppnade den. Stäng den och öppna den igen för att ändra de nya tiderna",
   "kalender.periode.uge": "Vecka {uge} · {fra} - {til} {aar}",
   "kalender.ukendt_kunde": "Okänd kund",
   "kalender.valg.intet_projekt": "Inget projekt",

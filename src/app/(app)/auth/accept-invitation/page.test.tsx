@@ -15,6 +15,8 @@ const h = vi.hoisted(() => ({
   accept: vi.fn(),
   setActive: vi.fn(),
   lookup: vi.fn(),
+  signOut: vi.fn(),
+  toastError: vi.fn(),
 }));
 /** Som better-auth: et nyt session-objekt efter hvert kald, der ændrer den. */
 function refreshSession() {
@@ -24,10 +26,11 @@ function refreshSession() {
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("token=inv-1"),
 }));
+vi.mock("sonner", () => ({ toast: { error: h.toastError } }));
 vi.mock("@/lib/auth-client", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
-    signOut: vi.fn(),
+    signOut: h.signOut,
     useSession: () => ({
       data: useSyncExternalStore(
         (listener) => {
@@ -59,6 +62,8 @@ beforeEach(() => {
   });
   h.accept.mockReset();
   h.lookup.mockReset();
+  h.signOut.mockReset();
+  h.toastError.mockReset();
   vi.stubGlobal("fetch", async (url: string | URL) => {
     if (!String(url).includes("organization.getAcceptedInvitation")) {
       return Response.json(null);
@@ -156,5 +161,25 @@ describe("invitationssiden", () => {
     expect(el.querySelector(".animate-spin")).toBeNull();
     expect(h.accept).toHaveBeenCalledTimes(1);
     expect(h.setActive).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["lykkes", null, "/login?redirect=", 0],
+    ["fejler", { status: 503 }, "/invitation", 1],
+  ])("skift konto, når log ud %s", async (_name, error, href, toasts) => {
+    h.accept.mockResolvedValue(notFound);
+    h.lookup.mockResolvedValue(null);
+    h.signOut.mockResolvedValue({ data: null, error });
+    const el = await render();
+    const location = { href: "/invitation" };
+    vi.stubGlobal("location", location);
+    const button = [...el.querySelectorAll("button")].find(
+      (b) => b.textContent === "Log ud og skift konto",
+    );
+    expect(button).toBeDefined();
+    await act(async () => button?.click());
+    expect(h.signOut).toHaveBeenCalledOnce();
+    expect(location.href.startsWith(href)).toBe(true);
+    expect(h.toastError).toHaveBeenCalledTimes(toasts);
   });
 });

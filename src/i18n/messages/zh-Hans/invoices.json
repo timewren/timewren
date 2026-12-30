@@ -175,7 +175,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "开票日期 *",
     "dueDate": "到期日",
-    "dueDateHint": "留空 = 根据客户的付款条件自动设置（否则按模板/14 天）",
+    "dueDateHint": "留空 = 根据项目或客户的付款条件自动设置（否则按模板/14 天）",
     "template": "发票模板",
     "defaultTemplate": "默认模板",
     "defaultSuffix": "（默认）",
@@ -411,7 +411,7 @@
     "defaultTemplate": "默认模板",
     "templateOption": "{name}（增值税 {rate}%）",
     "paymentDays": "付款期限（天）",
-    "paymentDaysHint": "留空 = 使用客户的付款条件",
+    "paymentDaysHint": "留空 = 使用项目或客户的付款条件",
     "noteLabel": "发票备注（可选）",
     "notePlaceholder": "例如：技术合作协议，“{måned}”"
   },

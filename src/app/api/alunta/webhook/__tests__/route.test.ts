@@ -25,9 +25,17 @@ const state = vi.hoisted(() => ({
   aluntaListAll: undefined as
     | ((externalId: string) => Promise<Record<string, unknown>[]>)
     | undefined,
+  // Kundens faktura hos Alunta for base-1
+  invoice: undefined as Record<string, unknown> | undefined,
   cancelled: [] as string[],
   // En låst UPDATE, der ikke rammer: rækken er ændret siden læsningen
   updateMisses: false,
+  // Kravet er taget af en anden levering
+  claimTaken: false,
+  // Så mange skrivninger af udfaldet fejler
+  failedRecords: 0,
+  // Databasens svar, når medlemmerne hentes
+  membersError: undefined as Error | undefined,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -48,13 +56,20 @@ vi.mock("@/lib/db", () => ({
       },
       members: {
         findFirst: vi.fn(async () => null),
-        findMany: vi.fn(async () => []),
+        findMany: vi.fn(async () => {
+          if (state.membersError) throw state.membersError;
+          return [];
+        }),
       },
     },
-    update: () => ({
+    update: (table: object) => ({
       set: (values: Record<string, unknown>) => ({
         where: () => {
-          state.updates.push(values);
+          // Sporet af stoppede pladser og købets egen række prøves mod
+          // databasen (empty-seats og redelivery)
+          if (!("identifier" in table || "eventId" in table)) {
+            state.updates.push(values);
+          }
           return Object.assign(Promise.resolve(), {
             returning: async () =>
               state.updateMisses ? [] : [{ id: "row-1" }],
@@ -66,16 +81,32 @@ vi.mock("@/lib/db", () => ({
       values: (v: Record<string, unknown>) => ({
         // .returning(): kravet før behandling (claimWebhookEvent)
         onConflictDoUpdate: () => ({
-          returning: async () => [{ id: "claim" }],
+          returning: async () => (state.claimTaken ? [] : [{ id: "claim" }]),
+          // biome-ignore lint/suspicious/noThenProperty: drizzle-builder er thenable
+          then: (
+            resolve: (value: unknown) => unknown,
+            reject: (error: unknown) => unknown,
+          ) => {
+            if (state.failedRecords > 0) {
+              state.failedRecords--;
+              return Promise.reject(new Error("database")).then(
+                resolve,
+                reject,
+              );
+            }
+            state.recordedEvents.push(v);
+            return Promise.resolve().then(resolve);
+          },
+        }),
+        onConflictDoNothing: () => ({
+          // Købets egen række (finishPurchase)
+          returning: async () => [{ id: "purchase" }],
           // biome-ignore lint/suspicious/noThenProperty: drizzle-builder er thenable
           then: (resolve: (value: unknown) => unknown) => {
             state.recordedEvents.push(v);
             return Promise.resolve().then(resolve);
           },
         }),
-        onConflictDoNothing: async () => {
-          state.recordedEvents.push(v);
-        },
       }),
     }),
   },
@@ -104,6 +135,19 @@ vi.mock("@/lib/alunta", async (importActual) => {
           state.aluntaListAll ? state.aluntaListAll(externalIds[0]) : [],
         ),
         addDiscount: vi.fn(async () => ({ data: {} })),
+        listDiscounts: vi.fn(async () => ({ data: [] })),
+      },
+      invoices: {
+        list: vi.fn(async () => ({
+          data: [
+            {
+              status: "overdue",
+              outstanding: 9900,
+              invoice_lines: [{ subscription_uuid: "base-1" }],
+              ...state.invoice,
+            },
+          ],
+        })),
       },
     },
   };
@@ -122,6 +166,7 @@ const captureRouteError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError }));
 
 import { AluntaApiError } from "@/lib/alunta";
+import { db } from "@/lib/db";
 import {
   sendPaymentFailedEmail,
   sendTrialEndingEmail,
@@ -186,7 +231,11 @@ beforeEach(() => {
   state.aluntaGet = undefined;
   state.aluntaListAll = undefined;
   state.cancelled = [];
+  state.invoice = undefined;
   state.updateMisses = false;
+  state.claimTaken = false;
+  state.failedRecords = 0;
+  state.membersError = undefined;
   captureRouteError.mockClear();
   vi.mocked(sendTrialEndingEmail).mockClear();
   vi.mocked(sendPaymentFailedEmail).mockClear();
@@ -318,40 +367,50 @@ describe("dedup + replay (fund 5)", () => {
     expect(state.updates).toEqual([]);
   });
 
-  it.each(["error", "success", undefined])(
-    "behandler kun gamle signerede leveringer med en registreret fejl (%s)",
-    async (status) => {
-      state.aluntaGet = async () => ({ data: { status: "past_due" } });
+  it.each([
+    ["error", 49, "success"],
+    ["success", 24, null],
+    [undefined, 24, "success"],
+    [undefined, 49, "needs_review"],
+  ])(
+    "gammel signeret levering med status %s efter %i timer",
+    async (status, hours, outcome) => {
       state.webhookEventRow = status ? { id: "evt-old", status } : undefined;
       state.subscriptionRow = makeSubRow();
       const res = await POST(
         makeRequest({
-          timestamp: new Date(Date.now() - 86_400_000).toISOString(),
+          timestamp: new Date(Date.now() - hours * 3_600_000).toISOString(),
           event: "subscription.payment_failed",
           data: { subscription: { uuid: "base-1", status: "past_due" } },
         }),
       );
       expect(res.status).toBe(200);
       expect(state.updates.some((u) => u.status === "past_due")).toBe(
-        status === "error",
+        outcome === "success",
       );
-      // En forsinket første levering gemmes til et menneske.
+      // Er den ældre end Aluntas egne forsøg, gemmes den til et menneske.
       expect(state.recordedEvents).toEqual(
-        status === "success"
-          ? []
-          : [
-              expect.objectContaining({
-                status: status === "error" ? "success" : "needs_review",
-              }),
-            ],
+        outcome ? [expect.objectContaining({ status: outcome })] : [],
       );
     },
   );
 
-  it("ignores an old payment failure if Alunta now reports an active subscription", async () => {
+  it("ignores an old payment failure if the period has been paid since", async () => {
     state.webhookEventRow = { id: "evt-old", status: "error" };
     state.subscriptionRow = makeSubRow();
-    state.aluntaGet = async () => ({ data: { status: "active" } });
+    const today = new Date().toISOString();
+    state.invoice = {
+      status: "paid",
+      outstanding: 0,
+      paid_at: today,
+      invoice_lines: [
+        {
+          subscription_uuid: "base-1",
+          period_start: "2020-01-01T00:00:00Z",
+          period_end: "2100-01-01T00:00:00Z",
+        },
+      ],
+    };
     const res = await POST(
       makeRequest({
         timestamp: new Date(Date.now() - 86_400_000).toISOString(),
@@ -377,6 +436,58 @@ describe("dedup + replay (fund 5)", () => {
     expect(state.updates.some((u) => u.status === "past_due")).toBe(true);
     expect(state.recordedEvents).toHaveLength(1);
     expect(state.recordedEvents[0].status).toBe("success");
+  });
+});
+
+describe("svaret afgør, om Alunta leverer igen (#1737)", () => {
+  const deliver = () => {
+    state.subscriptionRow = makeSubRow();
+    return POST(
+      makeRequest({
+        event: "subscription.payment_failed",
+        data: { subscription: { uuid: "base-1", status: "past_due" } },
+      }),
+    );
+  };
+
+  it.each([
+    ["i gang", "processing", 503],
+    ["fejlet", "error", 503],
+    ["færdig", "success", 200],
+  ])(
+    "en anden levering tog beskeden, og den er %s",
+    async (_n, status, expected) => {
+      state.claimTaken = true;
+      vi.mocked(db.query.webhookEvents.findFirst)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce({ status } as never);
+      expect((await deliver()).status).toBe(expected);
+      expect(state.updates).toEqual([]);
+      expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["midlertidig", "CONNECTION_CLOSED", 503],
+    ["varig", "42703", 200],
+  ])("%s databasefejl", async (_n, code, expected) => {
+    state.membersError = new Error("query", {
+      cause: Object.assign(new Error(), { code }),
+    });
+    expect((await deliver()).status).toBe(expected);
+    expect(state.recordedEvents).toEqual([
+      expect.objectContaining({ status: "error" }),
+    ]);
+    expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["to gange", 2, 200, 1],
+    ["hver gang", 3, 503, 0],
+  ])("udfaldet kan ikke gemmes, %s", async (_n, failures, expected, mails) => {
+    state.failedRecords = failures;
+    expect((await deliver()).status).toBe(expected);
+    expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(mails);
   });
 });
 

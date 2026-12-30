@@ -5,6 +5,7 @@ import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import { deleteSessionsWithAudit } from "@/lib/admin/impersonation-audit";
 import { accountBrand } from "@/lib/auth/account-brand";
+import { isPhoneAuthAvailable } from "@/lib/auth/host-auth";
 import { oidcSettings } from "@/lib/auth/oidc";
 import { linkableProviders } from "@/lib/auth/social-providers";
 import {
@@ -316,7 +317,7 @@ export const securityRouter = router({
       hasPhone: !!user?.phoneNumber,
       phoneNumber: user?.phoneNumber ? maskPhoneNumber(user.phoneNumber) : null,
       phoneVerified: user?.phoneNumberVerified ?? false,
-      providerAvailable: Boolean(process.env.MESSAGEBIRD_API_KEY),
+      providerAvailable: isPhoneAuthAvailable(ctx.headers?.get("host")),
     };
   }),
 

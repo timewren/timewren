@@ -46,7 +46,7 @@ Med en API-nøgle følger endpointet også REST-API'ets regler for kontoen: har 
 | `unbilled_summary` | `reports:read` | Ikke-fakturerede fakturerbare timer og beløb pr. kunde |
 | `list_invoices` | `invoices:read` | Viser fakturaer, eventuelt for én kunde eller status |
 | `invoice_from_time_entries` | `invoices:write` | Viser en forhåndsvisning (`dryRun`) af eller opretter en fakturakladde ud fra en kundes tidsregistreringer. Oprettelse markerer registreringerne som faktureret |
-| `send_invoice` | `invoices:write` | Sender en faktura på mail til kunden, hvilket ikke kan fortrydes |
+| `send_invoice` | `invoices:write` | Sender en faktura på mail til kunden, hvilket ikke kan fortrydes. Svaret viser forfaldsdatoen |
 | `preview_invoice` | `invoices:read` | Linjer og total, som en faktura til en kunde ville få, uden at oprette noget |
 | `week_timesheet` | `time:read` | Dine egne tidsregistreringer for én uge (mandag til søndag) pr. dag med totaler; en interaktiv ugeseddel i klienter med MCP Apps |
 | `klippekort_status` | `prepaid:read` | Klippekort med resterende timer, lav eller kritisk saldo og udløb, de mest akutte først; målere i klienter med MCP Apps |
@@ -59,7 +59,7 @@ Med en API-nøgle følger endpointet også REST-API'ets regler for kontoen: har 
 | `resume_timer` | `time:write` | Fortsætter en timer på pause |
 | `switch_timer` | `time:write` | Gemmer den nuværende tid og starter timeren på noget andet |
 | `create_project` | `projects:write` | Opretter et projekt på en kunde |
-| `update_project` | `projects:write` | Ændrer et projekts navn, sats, budget, datoer eller status |
+| `update_project` | `projects:write` | Ændrer et projekts navn, sats, budget, datoer, betalingsfrist, fakturatekst eller status |
 | `list_tasks` | `tasks:read` | Viser opgaver med status, prioritet, frist og registreret tid |
 | `create_task` | `tasks:write` | Opretter en opgave |
 | `update_task` | `tasks:write` | Ændrer felter på en opgave |
@@ -70,8 +70,8 @@ Med en API-nøgle følger endpointet også REST-API'ets regler for kontoen: har 
 | `top_up_prepaid_package` | `prepaid:write` | Lægger timer på et klippekort. `idempotencyKey` er påkrævet, så et genforsøg aldrig lægger dem på to gange |
 | `get_invoice` | `invoices:read` | Én faktura med linjer |
 | `create_invoice` | `invoices:write` | Opretter en fakturakladde med egne linjer |
-| `add_invoice_line` | `invoices:write` | Tilføjer en linje til en fakturakladde |
-| `remove_invoice_line` | `invoices:write` | Fjerner en linje fra en fakturakladde |
+| `add_invoice_line` | `invoices:write` | Tilføjer en linje til en fakturakladde; forfaldsdatoen ændres ikke |
+| `remove_invoice_line` | `invoices:write` | Fjerner en linje fra en fakturakladde; forfaldsdatoen ændres ikke |
 | `set_missing_prices` | `invoices:write` | Angiver prisen på fakturalinjer uden pris, eller bekræfter, at tiden er gratis |
 | `mark_invoice_paid` | `invoices:write` | Registrerer, at en sendt faktura er betalt, hvilket ikke kan fortrydes |
 | `period_report` | `reports:read` | Timer og omsætning for en periode pr. kunde eller projekt |

@@ -483,10 +483,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // Identify user in Sentry for error context
   useEffect(() => {
     if (session?.user) {
-      Sentry.setUser({
-        id: session.user.id,
-        email: session.user.email || undefined,
-      });
+      Sentry.setUser({ id: session.user.id });
     } else {
       Sentry.setUser(null);
     }
@@ -1392,6 +1389,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     label-content-name-mismatch). */}
                 <span className="sr-only">{t("openUserMenu")}</span>
                 <UserAvatar
+                  userId={session?.user.id}
                   name={session?.user.name}
                   image={session?.user.image}
                   size="sm"
@@ -1562,6 +1560,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 className="flex items-center justify-center rounded-lg p-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               >
                 <UserAvatar
+                  userId={session?.user.id}
                   name={session?.user.name}
                   image={session?.user.image}
                   size="sm"

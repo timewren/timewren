@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { copenhagenWallTime } from "@/lib/time/copenhagen";
 import {
   type ComplianceRuleSettings,
   calculate48hWeeklyAverage,
@@ -10,12 +11,12 @@ import {
   sumHoursByDay,
 } from "../compliance";
 
-// Mandag 2/3-2026 (lokal tid)
+// Mandag 2/3-2026 (dansk tid)
 const MON = "2026-03-02";
 
 function at(date: string, hour: number, minute = 0): Date {
   const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d, hour, minute, 0, 0);
+  return copenhagenWallTime(y, m, d, hour, minute);
 }
 
 function addDays(date: string, n: number): string {

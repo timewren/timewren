@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { publicPath } from "@/lib/marketing/public-path";
 import {
   STATISTICS_UPDATED,
   shareLegacyStatisticsRefusal,
@@ -224,7 +225,7 @@ export function UmamiToolAnalytics({
       return;
     }
     const event: ToolEvent = {
-      url: window.location.pathname,
+      url: publicPath(),
       title: document.title,
       name: "tool_used",
       data: { tool },

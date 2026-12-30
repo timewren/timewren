@@ -11,6 +11,13 @@
   },
   "sync": {
     "done": "Synkroniseret fra Alunta: {synced} opdateret, {created} oprettet, {skipped} sprunget over",
+    "withoutOrganization": "Ikke oprettet, find dem hos Alunta: {list}",
+    "reason": {
+      "none": "ingen organisation",
+      "several": "flere organisationer",
+      "notAdmin": "ikke ejer eller administrator",
+      "taken": "organisationen har et abonnement"
+    },
     "errors": "{count} fejl under synkronisering",
     "failed": "Synkronisering fejlede: {message}",
     "syncing": "Synkroniserer...",

@@ -53,8 +53,8 @@ export function seatsAfterExpand(tier: string, newQuantity: number): number {
 
 /**
  * Plan for at lade Alunta følge forbruget: quantity = brugte pladser ud over
- * de inkluderede (aldrig negativ); maxSeats = inkluderede + quantity (clampet
- * til tierens loft). Kunden betaler dermed kun for pladser der er i brug.
+ * de inkluderede, mindst 1, når der er et tilkøb; maxSeats = inkluderede +
+ * quantity (clampet til tierens loft). Kunden betaler dermed kun for pladser der er i brug.
  */
 export function seatsSyncPlan(opts: {
   tier: string;
@@ -68,7 +68,11 @@ export function seatsSyncPlan(opts: {
   changeMaxSeats: boolean;
 } {
   const included = includedSeatsForTier(opts.tier);
-  const targetQuantity = Math.max(0, opts.seatsUsed - included);
+  // Alunta kræver mindst 1. Den sidste tomme plads stoppes i empty-seats.ts.
+  const targetQuantity = Math.max(
+    Math.min(1, opts.currentQuantity),
+    opts.seatsUsed - included,
+  );
   const targetMaxSeats = seatsAfterExpand(opts.tier, targetQuantity);
   return {
     targetQuantity,

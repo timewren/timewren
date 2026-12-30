@@ -175,7 +175,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "Date d'émission *",
     "dueDate": "Échéance",
-    "dueDateHint": "Vide = définie automatiquement selon les conditions de paiement du client (sinon modèle/14 jours)",
+    "dueDateHint": "Vide = définie automatiquement selon les conditions de paiement du projet ou du client (sinon modèle/14 jours)",
     "template": "Modèle de facture",
     "defaultTemplate": "Modèle par défaut",
     "defaultSuffix": " (par défaut)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Modèle par défaut",
     "templateOption": "{name} (TVA {rate} %)",
     "paymentDays": "Délai de paiement (jours)",
-    "paymentDaysHint": "Vide = conditions de paiement du client",
+    "paymentDaysHint": "Vide = conditions de paiement du projet ou du client",
     "noteLabel": "Remarque sur la facture (facultatif)",
     "notePlaceholder": "Ex. : Accord de partenariat technique, '{måned}'"
   },

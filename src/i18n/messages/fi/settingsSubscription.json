@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr/kk ilman ALV:tä",
     "adjust": "Muuta paikkoja",
     "buy": "Osta paikkoja",
-    "note": "Nykyinen paikkalisäsi korvataan uudella määrällä. Teet uuden oston, ja vanha lisä perutaan automaattisesti. Pakettisi sallii yhteensä enintään {max} paikkaa."
+    "note": "Maksat koko uudesta määrästä, et vain lisäämistäsi paikoista. Uusi määrä on voimassa heti ja korvaa nykyiset lisäpaikkasi. Niitä ei uusita, ja niistä maksamaasi summaa ei vähennetä uudesta hinnasta. Pakettisi sallii yhteensä enintään {max} paikkaa."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Päivitä pakettisi",
     "blocked": "Sinulla on {count, plural, one {# lisäpaikka, jota} other {# lisäpaikkaa, joita}} ei voi vielä siirtää automaattisesti pakettiin {plan}. Ota yhteyttä osoitteeseen support@timetrack.dk, niin päivitämme sinut menettämättä yhtään paikkaa.",
     "to": "Päivitä pakettiin {plan}",
-    "note": "Päivittäessäsi teet uuden oston. Nykyinen tilauksesi perutaan automaattisesti, kun uusi on aktiivinen."
+    "note": "Uusi paketti on voimassa heti, ja maksat koko paketista. Nykyistä tilaustasi ei uusita, ja siitä maksamaasi summaa ei vähennetä uudesta hinnasta. Lisäpaikat, jotka eivät sisälly uuteen pakettiin, on ostettava uudelleen. Jos sinulla on ilmainen kokeilujakso, maksat vasta sen päätyttyä."
   },
   "choose": {
     "title": "Valitse pakettisi",

@@ -56,10 +56,13 @@ export function GenerateFromTimeEntriesModal({
   const [profileRejected, setProfileRejected] = useState(false);
 
   // Modalen er altid monteret på fakturasiden; hent først, når den åbnes.
-  const { data: uninvoicedSummary, isLoading } =
-    trpc.invoices.getUninvoicedSummary.useQuery(undefined, {
-      enabled: isOpen,
-    });
+  const {
+    data: uninvoicedSummary,
+    isLoading,
+    refetch,
+  } = trpc.invoices.getUninvoicedSummary.useQuery(undefined, {
+    enabled: isOpen,
+  });
 
   const generateMutation = trpc.invoices.generateFromTimeEntries.useMutation({
     onSuccess: (result) => {
@@ -75,7 +78,7 @@ export function GenerateFromTimeEntriesModal({
       onClose();
       router.push(`/dashboard/invoices/${result.invoice.id}`);
     },
-    onError: (error) => {
+    onError: async (error) => {
       // Sidens profilopslag kan stadig være undervejs (fx ?fraTid=1 på et
       // langsomt net); så vises vejen til oplysningerne, ikke en fejl-toast.
       if (isCompanyProfileRequiredError(error)) {
@@ -83,6 +86,8 @@ export function GenerateFromTimeEntriesModal({
         return;
       }
       toast.error(error.message || t("generate.createFailed"));
+      // Timerne kan være ændret imens; vis de nye tal, før der prøves igen.
+      await refetch();
     },
   });
 

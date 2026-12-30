@@ -56,6 +56,11 @@ import { roundMoney } from "@/lib/format";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { markMissingPrices } from "@/lib/invoices/missing-prices";
+import {
+  invoiceNotesWithProjectDefault,
+  projectOrClientTerms,
+  singleProjectDefaults,
+} from "@/lib/invoices/project-defaults";
 import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
 import { sumHoursWithoutRate } from "@/lib/invoicing/missing-rate";
 import { unbilledTimeEntryFilter } from "@/lib/invoicing/unbilled";
@@ -1713,8 +1718,13 @@ const invoicingRouter = router({
                 : "",
             }),
           );
+          const projectDefaults = singleProjectDefaults(
+            [{ projectId: project.id, project }],
+            project.clientId,
+          );
           const notes = [
-            input.notes?.trim() || null,
+            invoiceNotesWithProjectDefault(input.notes, projectDefaults) ||
+              null,
             project.siteAddress
               ? st("jobs.invoice.siteAddress", {
                   address: project.siteAddress,
@@ -1725,7 +1735,10 @@ const invoicingRouter = router({
             .filter(Boolean)
             .join("\n");
 
-          let terms = client?.paymentTermsDays ?? null;
+          let terms = projectOrClientTerms(
+            projectDefaults,
+            client?.paymentTermsDays,
+          );
           if (terms == null) {
             const tpl = await tx.query.invoiceTemplates.findFirst({
               where: and(
@@ -1736,9 +1749,8 @@ const invoicingRouter = router({
             });
             terms = tpl?.paymentTermsDays ?? null;
           }
-          const due = entryDateFromStr(
-            addDaysToDateStr(copenhagenToday(), terms ?? 14),
-          );
+          const today = copenhagenToday();
+          const due = entryDateFromStr(addDaysToDateStr(today, terms ?? 14));
           const [created] = await tx
             .insert(invoices)
             .values({
@@ -1748,7 +1760,7 @@ const invoicingRouter = router({
               organizationId: orgId,
               amount: source.total.toFixed(2),
               status: "draft",
-              issueDate: new Date(),
+              issueDate: entryDateFromStr(today),
               dueDate: due,
               notes: notes || null,
               vatTreatment: clientVatTreatmentSql(clientId),

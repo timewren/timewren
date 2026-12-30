@@ -63,11 +63,11 @@ describe("mergeProjectPatch", () => {
     const withTerms = {
       ...project,
       paymentTermsDays: 77,
-      invoiceNote: "Danfoss (Alsmart MBD)",
+      invoiceNote: "Order 1001 (Example)",
     };
     const data = mergeProjectPatch(withTerms, { status: "completed" });
     expect(data.paymentTermsDays).toBe(77);
-    expect(data.invoiceNote).toBe("Danfoss (Alsmart MBD)");
+    expect(data.invoiceNote).toBe("Order 1001 (Example)");
   });
 
   it("rydder betalingsbetingelser og fakturatekst ved eksplicit null", () => {

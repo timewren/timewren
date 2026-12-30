@@ -132,6 +132,7 @@
     "totalRows": "{count} rækker totalt",
     "mapping": "Kolonne-mapping",
     "choose": "-- Vælg --",
+    "unusedColumns": "Disse kolonner importeres ikke: {columns}",
     "skipDuplicates": "Spring duplikater over",
     "colStatus": "Status",
     "showing": "Viser 50 af {count} rækker",

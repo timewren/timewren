@@ -17,13 +17,14 @@ import {
   loadMissingPriceLines,
   markMissingPrices,
 } from "@/lib/invoices/missing-prices";
+import {
+  invoiceNotesWithProjectDefault,
+  projectOrClientTerms,
+  singleProjectDefaults,
+} from "@/lib/invoices/project-defaults";
 import { entryLineDescription } from "@/lib/invoicing/entry-lines";
 import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
-import {
-  notBilledFilter,
-  notPrepaidFilter,
-  unbilledTimeEntryFilter,
-} from "@/lib/invoicing/unbilled";
+import { unbilledTimeEntryFilter } from "@/lib/invoicing/unbilled";
 import { lineMoney } from "@/lib/money";
 import { getOrgLanguage } from "@/lib/org/region.server";
 import { addDaysToDateStr, entryDateFromStr } from "@/lib/time/copenhagen";
@@ -152,8 +153,9 @@ export async function generateRecurringInvoiceInTx(
   // Registreret tid i perioden: samme "ufaktureret"-definition som resten af
   // appen (#626), scopet til skabelonens ejer (org eller bruger) og kunde.
   let candidateIds: string[] = [];
+  const conditions: SQL[] = [];
   if (mode === "time") {
-    const conditions: SQL[] = [
+    conditions.push(
       unbilledTimeEntryFilter({
         userId: template.userId,
         orgId: template.organizationId,
@@ -161,7 +163,7 @@ export async function generateRecurringInvoiceInTx(
         toExclusive: endOfDayExclusive(period.end),
       }),
       resolvedClientIs(template.clientId),
-    ];
+    );
     if (template.projectId) {
       conditions.push(eq(timeEntries.projectId, template.projectId) as SQL);
     }
@@ -180,28 +182,6 @@ export async function generateRecurringInvoiceInTx(
     where: eq(clients.id, template.clientId),
     columns: { paymentTermsDays: true, roundInvoiceHours: true },
   });
-  let terms: number | null =
-    template.paymentTermsDays ?? client?.paymentTermsDays ?? null;
-  if (terms == null) {
-    const scope = template.organizationId
-      ? eq(invoiceTemplates.organizationId, template.organizationId)
-      : eq(invoiceTemplates.userId, template.userId);
-    const tpl = await tx.query.invoiceTemplates.findFirst({
-      where: template.invoiceTemplateId
-        ? and(eq(invoiceTemplates.id, template.invoiceTemplateId), scope)
-        : and(scope, eq(invoiceTemplates.isDefault, true)),
-      columns: { paymentTermsDays: true },
-    });
-    terms = tpl?.paymentTermsDays ?? null;
-  }
-
-  const issueDate = entryDateFromStr(runDate);
-  const dueDate = entryDateFromStr(addDaysToDateStr(runDate, terms ?? 14));
-  const periodLabel = `${formatDanishDate(period.start)}–${formatDanishDate(period.end)}`;
-  const notes = template.notes?.trim()
-    ? renderPeriodText(template.notes, period)
-    : (opts.fallbackNotes ??
-      `Gentagen faktura "${template.name}" — periode ${periodLabel}`);
 
   const [invoice] = await tx
     .insert(invoices)
@@ -214,30 +194,26 @@ export async function generateRecurringInvoiceInTx(
       organizationId: template.organizationId,
       amount: "0",
       status: "draft",
-      issueDate,
-      dueDate,
+      issueDate: entryDateFromStr(runDate),
       templateId: template.invoiceTemplateId,
-      notes,
       // Fastfrosset fra kunden (#1359), se invoices.vatTreatment.
       vatTreatment: clientVatTreatmentSql(template.clientId),
     })
     .returning({ id: invoices.id });
 
-  // Markér tiden faktureret mod kladden. Genprøver "ikke faktureret / ikke
-  // klippekort" i selve UPDATE'en, så en post der blev faktureret i mellemtiden
-  // ikke kommer med to gange (billed-invarianten: isBilled ⟺ aktiv linje).
+  // Markér tiden faktureret mod kladden. Genprøver betingelserne i selve
+  // UPDATE'en, så en post der blev faktureret i mellemtiden ikke kommer med to
+  // gange (billed-invarianten: isBilled ⟺ aktiv linje), og en post der blev
+  // flyttet til en anden kunde, periode eller et andet projekt ikke kommer med.
   const timeLines: DraftLine[] = [];
+  // Projektets betingelser og tekst, når al den tid, kladden fik, er fra ét
+  // projekt. En samtidig faktura kan have taget noget af den.
+  let projectDefaults: ReturnType<typeof singleProjectDefaults> = null;
   if (candidateIds.length > 0) {
     const marked = await tx
       .update(timeEntries)
       .set({ isBilled: true, invoiceId: invoice.id })
-      .where(
-        and(
-          inArray(timeEntries.id, candidateIds),
-          notBilledFilter(),
-          notPrepaidFilter(),
-        ),
-      )
+      .where(and(inArray(timeEntries.id, candidateIds), ...conditions))
       .returning({ id: timeEntries.id });
     if (marked.length > 0) {
       const rows = await tx.query.timeEntries.findMany({
@@ -251,10 +227,21 @@ export async function generateRecurringInvoiceInTx(
           hours: true,
           billableRate: true,
           description: true,
+          projectId: true,
         },
-        with: { project: { columns: { name: true } } },
+        with: {
+          project: {
+            columns: {
+              name: true,
+              clientId: true,
+              paymentTermsDays: true,
+              invoiceNote: true,
+            },
+          },
+        },
         orderBy: [asc(timeEntries.date), asc(timeEntries.createdAt)],
       });
+      projectDefaults = singleProjectDefaults(rows, template.clientId);
       const billed = await withInvoiceHours(
         tx,
         { roundInvoiceHours: client?.roundInvoiceHours ?? false },
@@ -281,6 +268,30 @@ export async function generateRecurringInvoiceInTx(
     return { status: "empty", period };
   }
 
+  let terms: number | null =
+    template.paymentTermsDays ??
+    projectOrClientTerms(projectDefaults, client?.paymentTermsDays);
+  if (terms == null) {
+    const scope = template.organizationId
+      ? eq(invoiceTemplates.organizationId, template.organizationId)
+      : eq(invoiceTemplates.userId, template.userId);
+    const tpl = await tx.query.invoiceTemplates.findFirst({
+      where: template.invoiceTemplateId
+        ? and(eq(invoiceTemplates.id, template.invoiceTemplateId), scope)
+        : and(scope, eq(invoiceTemplates.isDefault, true)),
+      columns: { paymentTermsDays: true },
+    });
+    terms = tpl?.paymentTermsDays ?? null;
+  }
+
+  const dueDate = entryDateFromStr(addDaysToDateStr(runDate, terms ?? 14));
+  const periodLabel = `${formatDanishDate(period.start)}–${formatDanishDate(period.end)}`;
+  const notes = template.notes?.trim()
+    ? renderPeriodText(template.notes, period)
+    : (invoiceNotesWithProjectDefault(null, projectDefaults) ??
+      opts.fallbackNotes ??
+      `Gentagen faktura "${template.name}" — periode ${periodLabel}`);
+
   await tx.insert(invoiceLines).values(
     allLines.map((l, i) => ({
       invoiceId: invoice.id,
@@ -297,7 +308,7 @@ export async function generateRecurringInvoiceInTx(
   const amount = sumMoney(allLines.map((l) => l.amount));
   await tx
     .update(invoices)
-    .set({ amount: amount.toFixed(2), updatedAt: now })
+    .set({ amount: amount.toFixed(2), dueDate, notes, updatedAt: now })
     .where(eq(invoices.id, invoice.id));
   await tx
     .update(recurringInvoiceRuns)

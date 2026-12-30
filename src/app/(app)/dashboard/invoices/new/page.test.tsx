@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   entries: [] as Record<string, string | null>[],
   create: vi.fn(),
+  refetch: vi.fn(),
+  toastError: vi.fn(),
   selectClient: (_id: string) => {},
 }));
 const entries = (...rows: [string, string, string | null][]) =>
@@ -25,6 +27,9 @@ vi.mock("next-intl", async (original) => ({
     values?.amount ? `${key} ${values.amount}` : key,
   useLocale: () => "da",
 }));
+vi.mock("sonner", () => ({
+  toast: { error: state.toastError, info: vi.fn(), success: vi.fn() },
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams("clientId=c1"),
@@ -39,7 +44,9 @@ vi.mock("@/providers/trpc-provider", () => {
   const query = (data?: unknown) => ({ useQuery: () => ({ data }) });
   return {
     trpc: {
-      useUtils: () => ({}),
+      useUtils: () => ({
+        invoices: { getUninvoicedTimeEntries: { invalidate: state.refetch } },
+      }),
       clients: { list: query() },
       invoiceTemplates: { list: query() },
       onboarding: {
@@ -51,7 +58,19 @@ vi.mock("@/providers/trpc-provider", () => {
         getUninvoicedTimeEntries: {
           useQuery: () => ({ data: state.entries }),
         },
-        create: { useMutation: () => ({ mutateAsync: state.create }) },
+        create: {
+          // As the real one: the error handler finishes before the call fails.
+          useMutation: (opts: { onError: (error: unknown) => unknown }) => ({
+            mutateAsync: async (input: unknown) => {
+              try {
+                return await state.create(input);
+              } catch (error) {
+                await opts.onError(error);
+                throw error;
+              }
+            },
+          }),
+        },
       },
     },
   };
@@ -66,6 +85,8 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   state.entries = defaultEntries();
   state.create.mockReset();
+  state.refetch.mockReset();
+  state.toastError.mockReset();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   await act(async () => root.render(<NewInvoicePage />));
@@ -178,6 +199,35 @@ it("submits a hand-typed amount without any entries", async () => {
   await vi.waitFor(() => expect(state.create).toHaveBeenCalled());
   expect(state.create).toHaveBeenCalledWith(
     expect.objectContaining({ amount: "5000", timeEntryIds: [] }),
+  );
+});
+
+it("fetches the time again when it changed, and sends the new amount", async () => {
+  const submit = () =>
+    act(async () => {
+      container
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+  await toggle(0);
+  state.create
+    .mockRejectedValueOnce(new Error("The time changed"))
+    .mockResolvedValueOnce({ id: "i1" });
+  state.refetch.mockImplementation(async () => {
+    state.entries = entries(["a", "2.00", "600"]);
+  });
+  await submit();
+  await vi.waitFor(() => expect(state.refetch).toHaveBeenCalledTimes(1));
+  expect(state.toastError).toHaveBeenCalledWith("The time changed");
+  expect(state.create).toHaveBeenCalledTimes(1);
+  await act(async () => root.render(<NewInvoicePage />));
+  expect(amount().value).toBe("1200.00");
+  await submit();
+  await vi.waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
+  expect(state.create).toHaveBeenLastCalledWith(
+    expect.objectContaining({ amount: "1200.00", timeEntryIds: ["a"] }),
   );
 });
 

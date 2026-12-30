@@ -68,6 +68,7 @@ vi.mock("@/lib/alunta", () => ({
 }));
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 vi.mock("@/lib/modules/plan-grants", () => ({
+  grantEnterpriseForTier: vi.fn(async () => false),
   grantEnterpriseForTierSafe: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/billing/auto-seats", () => ({

@@ -45,10 +45,7 @@ impl When {
                 .from_local_datetime(&self.at)
                 .earliest()
                 .map(|d| d.with_timezone(&Utc)),
-            Zone::Floating => Local
-                .from_local_datetime(&self.at)
-                .earliest()
-                .map(|d| d.with_timezone(&Utc)),
+            Zone::Floating => crate::backend::aktivitet::local_instants(self.at).map(|(first, _)| first),
         }
     }
 

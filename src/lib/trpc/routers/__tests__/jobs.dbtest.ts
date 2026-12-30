@@ -15,8 +15,10 @@ import {
   invoices,
   mileageEntries,
   projectExpenses,
+  projects,
   timeEntries,
 } from "@/lib/db/schema";
+import { addDaysToDateStr, copenhagenToday } from "@/lib/time/copenhagen";
 import {
   type Account,
   deviceCaller,
@@ -262,6 +264,45 @@ describe.skipIf(!enabled)("sager: materialer og kørsel", () => {
 });
 
 describe.skipIf(!enabled)("sager: fakturakladde og timeseddel", () => {
+  it("bruger sagens betalingsfrist og fakturatekst; en skrevet note går forud", async () => {
+    const owner = await seedAccount();
+    const { clientId, projectId } = await seedJob(owner);
+    const own = webCaller(owner);
+    await db
+      .update(projects)
+      .set({ paymentTermsDays: 45, invoiceNote: "Rekvisition 1234" })
+      .where(eq(projects.id, projectId));
+    const draft = async (notes?: string) => {
+      await seedEntry(owner, projectId, "2026-12-01", "1");
+      const { invoice } = await own.jobs.invoicing.createDraft({
+        projectId,
+        mode: "time_and_materials",
+        notes,
+      });
+      return invoice;
+    };
+
+    const first = await draft();
+    expect(first.dueDate?.toISOString().slice(0, 10)).toBe(
+      addDaysToDateStr(copenhagenToday(), 45),
+    );
+    expect(first.notes).toContain("Rekvisition 1234");
+
+    const second = await draft("Aftalt på mødet");
+    expect(second.notes).toContain("Aftalt på mødet");
+    expect(second.notes).not.toContain("Rekvisition 1234");
+
+    const entry = await seedEntry(owner, projectId, "2026-12-01", "1");
+    const created = await own.invoices.create({
+      clientId,
+      amount: "520.00",
+      issueDate: "2026-12-01",
+      timeEntryIds: [entry.id],
+    });
+    expect(created.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-15");
+    expect(created.notes).toBe("Rekvisition 1234");
+  });
+
   it("tid og materialer: én kladde med tid, materialer og kørsel; kladden låser og frigiver posterne", async () => {
     const owner = await seedAccount();
     const { projectId } = await seedJob(owner);

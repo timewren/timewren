@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Düzenleme tarihi *",
     "dueDate": "Vade tarihi",
-    "dueDateHint": "Boş = müşterinin ödeme koşullarına göre otomatik belirlenir (yoksa şablon/14 gün)",
+    "dueDateHint": "Boş = projenin veya müşterinin ödeme koşullarına göre otomatik belirlenir (yoksa şablon/14 gün)",
     "template": "Fatura şablonu",
     "defaultTemplate": "Varsayılan şablon",
     "defaultSuffix": " (varsayılan)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Varsayılan şablon",
     "templateOption": "{name} (%{rate} KDV)",
     "paymentDays": "Ödeme vadesi (gün)",
-    "paymentDaysHint": "Boş = müşterinin ödeme koşulları",
+    "paymentDaysHint": "Boş = projenin veya müşterinin ödeme koşulları",
     "noteLabel": "Faturada not (isteğe bağlı)",
     "notePlaceholder": "Örn. Teknik ortaklık anlaşması, '{måned}'"
   },

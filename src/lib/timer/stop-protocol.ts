@@ -16,6 +16,7 @@ import { expectedStartSql } from "./session-match";
 import {
   closeActiveSessions,
   currentSessionSavedSql,
+  type EntryStop,
   findOwnSession,
   NIL_SESSION_ID,
   newSessionId,
@@ -25,6 +26,7 @@ import {
   sessionMatchSql,
   sessionStartFromRow,
   setSessionStatus,
+  wasParkedSince,
 } from "./sessions";
 
 /**
@@ -55,29 +57,48 @@ interface Common {
   sessionId?: string;
 }
 
+/** An entry that ends longer than this before a stop is not from that stop. */
+const OWN_STOP_WINDOW_MS = 5 * 60_000;
+
 /**
  * Afvis et gem fra et stop, når et ANDET claim er ved at stoppe sessionen
  * (#1340): det claim ejer posten. Er claimet blot væk (cron'en parkerede det,
  * mens gem-dialogen stod åben), er der intet andet stop, og tiden må stadig
- * gemmes. Uden stopId (ældre klient) tjekkes intet.
+ * gemmes.
+ *
+ * Without a stop id (older clients) the entry is rejected only when it is known
+ * to come from an earlier stop: one the cleanup parked before the pending one,
+ * or one made without network and sent from a queue long after. The pending stop
+ * holds that time too. If both were saved, the second would be taken for a
+ * repeat of the first, and the time since would be lost.
  */
 export async function assertStopNotSuperseded(
   db: Pick<Db, "query">,
   userId: string,
   sessionId: string | null | undefined,
-  stopId: string | undefined,
+  stop: EntryStop,
 ): Promise<void> {
-  if (!sessionId || !stopId) return;
+  const { stopId, stoppedAt } = stop;
+  if (!sessionId || !(stopId || stoppedAt)) return;
   const other = await db.query.timerStates.findFirst({
     where: and(
       eq(timerStates.userId, userId),
       eq(timerStates.intent, "stopping"),
       eq(timerStates.currentSessionId, sessionId),
-      ne(timerStates.stopId, stopId),
+      stopId ? ne(timerStates.stopId, stopId) : undefined,
     ),
-    columns: { id: true },
+    columns: { intentAt: true },
   });
   if (!other) return;
+  if (!stopId) {
+    const end = new Date(stoppedAt ?? Number.NaN).getTime();
+    const sentLate =
+      stop.replayed === true &&
+      (other.intentAt?.getTime() ?? 0) - end > OWN_STOP_WINDOW_MS;
+    if (!sentLate && !(await wasParkedSince(db, userId, sessionId, stop))) {
+      return;
+    }
+  }
   throw new TRPCError({
     code: "CONFLICT",
     message: await tr("serverErrors", "time.stopSuperseded"),

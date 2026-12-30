@@ -318,6 +318,10 @@
         "4": {
           "question": "Hvad er virksomhedsprofilen?",
           "answer": "Under Indstillinger → Virksomhedsprofil kan du opsætte dit firmanavn, CVR-nummer, adresse, logo og bankoplysninger. Disse oplysninger bruges automatisk på dine fakturaer."
+        },
+        "5": {
+          "question": "Hvad sker der, når jeg opsiger mit abonnement?",
+          "answer": "Er alt betalt, beholder du adgangen, til den betalte periode slutter. Derefter fortsætter kontoen på Gratis. Er den seneste faktura ikke betalt, går kontoen til Gratis, når opsigelsen er behandlet, medmindre fakturaen er betalt inden. Vil du beholde adgangen, så betal fakturaen først, og sig op, når abonnementet står som Aktiv under Indstillinger, Abonnement. Du finder fakturaen samme sted under Betalingshistorik eller Administrer betaling. Skiftet til Gratis sletter ingen data. Har du købt i App Store eller Google Play, opsiger du i butikken."
         }
       }
     }

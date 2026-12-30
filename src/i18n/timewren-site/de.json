@@ -618,6 +618,7 @@
     "englishPrevails": "Bei Unstimmigkeiten ist die englische Version maßgeblich.",
     "englishVersion": "Englische Version",
     "lastUpdated": "Zuletzt aktualisiert: {date}",
+    "mailCorrection": "Berichtigt am {date}: Bisher nannten wir als Ort für unsere E-Mails nur Irland. Sie werden von dort versendet, aber Resend speichert sie samt Inhalt in den USA. Wir haben nur den Text berichtigt. Der Anbieter ist derselbe.",
     "privacy": {
       "title": "Datenschutzerklärung",
       "intro": "Diese Erklärung erläutert, welche personenbezogenen Daten Mahope erhebt, wenn Sie timewren.com und TimeWren Cloud nutzen, wie wir sie verwenden, mit wem wir sie teilen und welche Rechte Sie haben.",
@@ -653,14 +654,14 @@
         {
           "title": "4. Unterauftragsverarbeiter, die wir immer einsetzen",
           "paragraphs": [
-            "Wir teilen Daten nur mit Dritten, wenn dies für den Betrieb des Dienstes erforderlich ist. Diese Unterauftragsverarbeiter werden für jedes TimeWren-Cloud-Konto eingesetzt:"
+            "Wir teilen Daten nur mit Dritten, wenn dies für den Betrieb des Dienstes erforderlich ist. Hier sind Unterauftragsverarbeiter aufgeführt, die für jedes TimeWren-Cloud-Konto eingesetzt werden:"
           ],
           "items": [
-            "**Hetzner Online GmbH (Deutschland):** Server, Datenbank, Dateien, Backups und unser eigener Mailserver. Die Datenbank befindet sich in Nürnberg, Deutschland, Dateien und Backups in Helsinki, Finnland. Beide Standorte liegen in der EU.",
+            "**Hetzner Online GmbH (Deutschland):** Server, Datenbank, Dateien, Backups und unser eigener Mailserver. Die Datenbank befindet sich in Deutschland, Dateien und Backups in Helsinki, Finnland. Beide Standorte liegen in der EU.",
             "**Stripe Payments Europe, Ltd. (Irland):** Zahlungen für bezahlte Tarife: Kartendaten, Rechnungsname und -adresse, USt-IdNr., Rechnungen und Belege. Wird nur genutzt, wenn ein Konto einen bezahlten Tarif wählt. Daten können auf Grundlage des EU-U.S. Data Privacy Framework und der EU-Standardvertragsklauseln an Stripe, Inc. in den USA übermittelt werden.",
             "**RevenueCat, Inc. (USA):** verwaltet Abonnements, die in der TimeWren-App über den App Store oder Google Play gekauft wurden: Ihre TimeWren-Konto-ID, Ihre Kaufhistorie und technische Gerätedaten, jedoch nicht Name, E-Mail-Adresse oder Kartendaten. Wird nur genutzt, wenn Sie in der App kaufen. Wenn Sie Ihr Konto löschen, löschen wir auch Ihre Kaufdaten bei RevenueCat. Grundlage: EU-Standardvertragsklauseln.",
-            "**Resend, Inc. (USA):** versendet E-Mails aus TimeWren Cloud (Anmeldelinks, Benachrichtigungen, Erinnerungen) und empfängt E-Mails, die Sie dorthin weiterleiten. Resends EU-Region in Irland. Grundlage: EU-Standardvertragsklauseln und das EU-U.S. Data Privacy Framework.",
-            "**Fejlspor (betrieben von Mahope, Dänemark):** Fehlerberichterstattung über einen selbst gehosteten, Sentry-kompatiblen Dienst, den Mahope selbst auf eigenen Servern bei Hetzner in der EU betreibt (fejlspor.mahoje.dk). Kein Fehlerbericht geht an die Cloud von Sentry. Ein Bericht kann eine Benutzer-ID, die URL und technische Angaben enthalten; die standardmäßige Erhebung personenbezogener Daten ist deaktiviert.",
+            "**Resend (Plus Five Five, Inc., USA):** versendet E-Mails aus TimeWren Cloud (Anmeldelinks, Benachrichtigungen, Erinnerungen) und empfängt E-Mails, die Sie dorthin weiterleiten. Die E-Mails werden aus Irland versendet. Resend speichert die E-Mails einschließlich ihres Inhalts sowie Protokolle in den USA. Grundlage: EU-Standardvertragsklauseln und das EU-U.S. Data Privacy Framework.",
+            "**Fejlspor (betrieben von Mahope, Dänemark):** Fehlerberichterstattung über einen selbst gehosteten, Sentry-kompatiblen Dienst, den Mahope selbst auf eigenen Servern bei Hetzner in der EU betreibt (fejlspor.mahoje.dk). Fehlerberichte von der Website und dem Server gehen nicht an die Cloud von Sentry. Ein Bericht kann eine Benutzer-ID, die URL und technische Angaben enthalten; die standardmäßige Erhebung personenbezogener Daten ist deaktiviert. In seltenen Fällen kann eine Fehlermeldung einen Namen enthalten.",
             "**Discord Inc. (USA):** interne Betriebsnachrichten an uns über Ereignisse im Dienst, ohne Name, E-Mail-Adresse oder Feedbacktext. Grundlage: EU-U.S. Data Privacy Framework und EU-Standardvertragsklauseln."
           ]
         },

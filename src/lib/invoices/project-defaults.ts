@@ -5,7 +5,8 @@
  * fakturerer flere slutkunder med hver sin betalingsfrist og reference. Når
  * alle poster på en faktura er fra ét projekt, bruges projektets
  * `paymentTermsDays` og `invoiceNote`. Blandes projekter (eller er der poster
- * uden projekt), gælder kundens betingelser som før.
+ * uden projekt), gælder kundens betingelser som før. Det gør de også, når
+ * projektet er flyttet til en anden kunde end den, fakturaen er til.
  *
  * Forfaldsdato: eksplicit dueDate → projekt → kunde → skabelon → 14 dage.
  */
@@ -18,20 +19,26 @@ export interface ProjectInvoiceDefaults {
 interface EntryWithProject {
   projectId: string | null;
   project?: {
+    clientId?: string | null;
     paymentTermsDays?: number | null;
     invoiceNote?: string | null;
   } | null;
 }
 
 /**
- * Projektets standarder, når alle poster er fra samme projekt; ellers null.
+ * Projektets standarder, når alle poster er fra samme projekt, og projektet
+ * hører til fakturaens kunde (eller ingen kunde har); ellers null.
  */
 export function singleProjectDefaults(
   entries: readonly EntryWithProject[],
+  invoiceClientId: string | null | undefined,
 ): ProjectInvoiceDefaults | null {
   const first = entries[0];
   if (!first?.projectId || !first.project) return null;
   if (entries.some((e) => e.projectId !== first.projectId)) return null;
+  if (first.project.clientId && first.project.clientId !== invoiceClientId) {
+    return null;
+  }
   const note = first.project.invoiceNote?.trim();
   return {
     paymentTermsDays: first.project.paymentTermsDays ?? null,

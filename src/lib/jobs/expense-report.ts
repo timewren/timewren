@@ -5,6 +5,7 @@
  */
 
 import { roundMoney } from "@/lib/format";
+import { escapeCsv } from "@/lib/utils/spreadsheet";
 import { expenseTotals } from "./calc";
 
 export interface ExpenseReportRow {
@@ -117,17 +118,15 @@ export interface ExpenseCsvHeaders {
 }
 
 function cell(value: string | null | undefined): string {
-  let text = value ?? "";
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return escapeCsv(value);
 }
 
 const dk = (n: number, digits = 2) => n.toFixed(digits).replace(".", ",");
 
 /**
- * Semikolon og decimalkomma (dansk Excel); celler, der starter med = + - @,
- * får en apostrof foran (CSV-injektion). `statusText` giver kolonnen
- * "faktureret/ikke faktureret/ikke fakturerbar" på brugerens sprog.
+ * Semicolons and decimal commas (Danish Excel); text cells are written with
+ * escapeCsv (CSV injection). `statusText` gives the column
+ * "invoiced/not invoiced/not billable" in the user's language.
  */
 export function expenseReportCsv(
   report: ExpenseReport,

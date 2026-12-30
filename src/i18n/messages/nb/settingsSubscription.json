@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr/md. ekskl. mva.",
     "adjust": "Juster seter",
     "buy": "Kjøp seter",
-    "note": "Det nåværende tilleggskjøpet av seter erstattes av det nye antallet. Du gjør et nytt kjøp, og det gamle tillegget sies automatisk opp. Planen din tillater opptil {max} seter totalt."
+    "note": "Du betaler for hele det nye antallet, ikke bare for dem du legger til. Det nye antallet gjelder med en gang og erstatter de ekstra setene du har nå. De blir ikke fornyet, og det du har betalt for dem, trekkes ikke fra. Planen din tillater opptil {max} seter totalt."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Oppgrader planen din",
     "blocked": "Du har {count, plural, one {# ekstra sete} other {# ekstra seter}} som ennå ikke kan flyttes automatisk til {plan}. Kontakt oss på support@timetrack.dk, så oppgraderer vi deg uten at du mister noen seter.",
     "to": "Oppgrader til {plan}",
-    "note": "Når du oppgraderer, gjør du et nytt kjøp. Det nåværende abonnementet sies automatisk opp når det nye er aktivt."
+    "note": "Den nye planen gjelder med en gang, og du betaler for hele planen. Det nåværende abonnementet blir ikke fornyet, og det du har betalt for det, trekkes ikke fra. Ekstra seter ut over dem den nye planen inkluderer, må kjøpes på nytt. Har du en gratis prøveperiode, betaler du først når den er slutt."
   },
   "choose": {
     "title": "Velg plan",

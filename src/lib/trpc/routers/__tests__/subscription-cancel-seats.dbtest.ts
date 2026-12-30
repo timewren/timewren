@@ -188,11 +188,15 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
           usableAfterPlan: true,
         },
       ],
+      unpaid: false,
     });
     expect(await api.cancel(reason())).toEqual({
       success: true,
       needsReview: false,
+      seatsStopping: false,
+      unpaid: false,
     });
+    expect(mail.mock.lastCall?.[0].unpaid).toBeUndefined();
     const first = await row();
     expect(first).toMatchObject({
       status: "active",
@@ -214,6 +218,80 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     expect(fake.writes).toEqual([`cancel:${seats}`, `cancel:${base}`]);
     expect(adminCalls("subscription_mismatch")).toEqual([]);
     expect(await api.cancellationPreview()).toBeNull();
+  });
+
+  describe("med en ubetalt faktura (#1763)", () => {
+    const unpaidMail = (canKeepAccess: boolean) => ({
+      canKeepAccess,
+      subscriptionUrl: expect.stringContaining(
+        "/dashboard/settings/subscription",
+      ),
+    });
+    const setRow = (values: Partial<typeof subscriptions.$inferInsert>) =>
+      db
+        .update(subscriptions)
+        .set(values)
+        .where(eq(subscriptions.userId, acc.userId));
+    /** Ændr rækken, mens Alunta behandler opsigelsen af planen. */
+    const meanwhile = (values: Parameters<typeof setRow>[0]) => {
+      const cancel = fake.api.cancel;
+      fake.api.cancel = async (uuid: string) => {
+        const answer = await cancel(uuid);
+        if (uuid === base) await setRow(values);
+        return answer;
+      };
+    };
+    beforeEach(async () => {
+      await setRow({ status: "past_due", pastDueSince: new Date() });
+    });
+
+    it("får kunden ikke lovet slutdatoen, og kontoen går til Gratis som før", async () => {
+      expect(await api.cancellationPreview()).toMatchObject({ unpaid: true });
+      expect(await api.cancel(reason())).toMatchObject({
+        success: true,
+        unpaid: true,
+      });
+      expect(mail).toHaveBeenCalledTimes(1);
+      expect(mail.mock.lastCall?.[0].unpaid).toEqual(unpaidMail(true));
+      // Pladserne slutter før planen, men Gratis begynder nu
+      expect(mail.mock.lastCall?.[0].paidSeats).toMatchObject([
+        { quantity: 3, endsAt: new Date(fake.inDays(5)) },
+      ]);
+      expect(await row()).toMatchObject({
+        status: "past_due",
+        cancelAtPeriodEnd: true,
+      });
+      await webhook("cancelled", base);
+      expect(await row()).toMatchObject({
+        status: "canceled",
+        pastDueSince: null,
+      });
+      expect((await api.getDetails())?.isFree).toBe(true);
+    });
+
+    it("betales den før Aluntas besked, varer adgangen til slutdatoen", async () => {
+      await api.cancel(reason());
+      // Som invoice.paid gemmer rækken
+      await setRow({ status: "active", pastDueSince: null });
+      await webhook("cancelled", base);
+      expect(await row()).toMatchObject({
+        status: "active",
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: new Date(fake.inDays(20)),
+      });
+    });
+
+    it("er Aluntas besked kommet først, loves der intet ved at betale", async () => {
+      meanwhile({ status: "canceled", pastDueSince: null });
+      expect(await api.cancel(reason())).toMatchObject({ unpaid: true });
+      expect(mail.mock.lastCall?.[0].unpaid).toEqual(unpaidMail(false));
+    });
+
+    it("er den betalt, mens kunden siger op, gælder slutdatoen", async () => {
+      meanwhile({ status: "active", pastDueSince: null });
+      expect(await api.cancel(reason())).toMatchObject({ unpaid: false });
+      expect(mail.mock.lastCall?.[0].unpaid).toBeUndefined();
+    });
   });
 
   it("to samtidige klik giver én bekræftelse", async () => {
@@ -575,6 +653,409 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     expect(
       vi.mocked(alunta.checkoutSessions.create).mock.lastCall?.[0].metadata,
     ).toMatchObject({ replaces_subscription_uuids: [seats] });
+  });
+
+  describe("samme antal pladser betales ikke to gange (#1770)", () => {
+    const create = vi.mocked(alunta.checkoutSessions.create);
+    const buy = (totalExtraSeats: number) =>
+      api.purchaseExtraSeats({ totalExtraSeats });
+    /** Kunden betaler den side, der sidst blev åbnet. */
+    const pay = (uuid: string) => {
+      const page = create.mock.lastCall?.[0];
+      const sub = fake.add(uuid, {
+        plan: page?.plan_id,
+        quantity: page?.quantity,
+        paidDays: 30,
+        externalId: page?.external_customer_id,
+        customer: `cust-${acc.userId}`,
+      });
+      sub.metadata = page?.metadata ?? null;
+    };
+    const refused = async (quantity: number) => {
+      create.mockClear();
+      await expect(buy(quantity)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: await tr(
+          "serverErrors",
+          "subscription.extraSeatsAlreadyBought",
+        ),
+      });
+      expect(create).not.toHaveBeenCalled();
+    };
+    const sold = async (quantity: number) => {
+      create.mockClear();
+      expect(await buy(quantity)).toEqual({ url: "https://alunta.test/c" });
+      expect(create).toHaveBeenCalledTimes(1);
+    };
+
+    it.each([
+      ["det første køb, før Aluntas besked", false, false],
+      ["det første køb, efter Aluntas besked", false, true],
+      ["et køb, der erstatter 3, før Aluntas besked", true, false],
+      ["et køb, der erstatter 3, efter Aluntas besked", true, true],
+    ])("%s", async (_n, hadSeats, delivered) => {
+      if (!hadSeats) fake.subs.delete(seats);
+      await sold(2);
+      const bought = `nye-${acc.userId}`;
+      pay(bought);
+      if (delivered) {
+        await webhook("started", bought);
+        if (hadSeats) expect(fake.sub(seats).status).not.toBe("active");
+      }
+      expect(fake.sub(bought).status).toBe("active");
+      await refused(2);
+      // Både flere og færre kan stadig købes straks
+      await sold(4);
+      await sold(1);
+    });
+
+    const setRow = (values: Partial<typeof subscriptions.$inferInsert>) =>
+      db
+        .update(subscriptions)
+        .set(values)
+        .where(eq(subscriptions.userId, acc.userId));
+    /** En gammel række mere i samme organisation, på samme Alunta-kunde. */
+    const secondRow = async (linkedTo: string) => {
+      const member = await seedMember(acc);
+      await db.insert(subscriptions).values({
+        userId: member.userId,
+        organizationId: acc.orgId,
+        billingCycle: "monthly",
+        status: "canceled",
+        planTier: "team",
+        trialEndsAt: new Date(),
+        aluntaSubscriptionId: linkedTo,
+        aluntaCustomerId: `cust-${acc.userId}`,
+      });
+    };
+
+    describe.each<[string, () => unknown]>([
+      ["rækken har en organisation", () => {}],
+      [
+        "rækken er fra før organisationen",
+        () => setRow({ organizationId: null }),
+      ],
+      [
+        "to rækker i organisationen, pladserne på ejerens bruger-id",
+        async () => {
+          await secondRow(`gammel-${acc.userId}`);
+          fake.sub(seats).external_customer_id = acc.userId;
+        },
+      ],
+      [
+        "to rækker i organisationen, pladserne kun på Alunta-kunden",
+        async () => {
+          await secondRow(`gammel-${acc.userId}`);
+          fake.sub(seats).external_customer_id = null;
+        },
+      ],
+      [
+        "pladserne er koblet til en anden række i organisationen",
+        () => secondRow(seats),
+      ],
+      [
+        "rækken er koblet til pladserne",
+        () => setRow({ aluntaSubscriptionId: seats }),
+      ],
+    ])("%s", (_n, prepare) => {
+      beforeEach(async () => {
+        await prepare();
+      });
+
+      it("samme antal afvises, flere og færre kan købes", async () => {
+        await refused(3);
+        await sold(4);
+        await sold(1);
+      });
+
+      it("opsagte og udløbne pladser kan købes igen", async () => {
+        await fake.api.cancel(seats);
+        await sold(3);
+        fake.advance(60);
+        expect(fake.sub(seats).status).toBe("cancelled");
+        await sold(3);
+      });
+
+      it("har et køb erstattet dem, er det købets antal, der tæller", async () => {
+        await sold(2);
+        pay(`nye-${acc.userId}`);
+        await refused(2);
+        await sold(3);
+      });
+    });
+
+    it("åbnes to køb samtidig, spærrer det første betalte for et nyt", async () => {
+      fake.subs.delete(seats);
+      create.mockClear();
+      await Promise.all([buy(2), buy(2)]);
+      expect(create).toHaveBeenCalledTimes(2);
+      pay(`nye-${acc.userId}`);
+      await refused(2);
+      await sold(3);
+    });
+
+    it("løber to abonnementer med rette, er det summen, der tæller", async () => {
+      fake.add("ekstra", {
+        quantity: 2,
+        externalId: acc.orgId,
+        customer: `cust-${acc.userId}`,
+      });
+      await refused(5);
+      await sold(3);
+      await sold(2);
+    });
+
+    it("opsagte pladser kan købes igen", async () => {
+      await fake.api.cancel(seats);
+      expect(await api.seatAddOns()).toMatchObject({
+        renewing: 0,
+        stopping: null,
+      });
+      await sold(3);
+    });
+
+    it("pladser, hvis stop mangler at lande, kan købes igen", async () => {
+      await db.insert(verifications).values({
+        id: `seat-stop:${seats}`,
+        identifier: `seat-stop:${base}`,
+        value: `seats-only-resuming:${acc.orgId}`,
+        expiresAt: new Date(Date.now() + 36_505 * 86_400_000),
+      });
+      expect(await api.seatAddOns()).toMatchObject({ stopping: "underway" });
+      await sold(3);
+    });
+
+    it("en anden organisations pladser spærrer ikke", async () => {
+      fake.sub(seats).external_customer_id = "en-anden-organisation";
+      await sold(3);
+    });
+
+    it("samme antal på en anden pladsplan kan købes", async () => {
+      vi.stubEnv("ALUNTA_PLAN_BUSINESS_SEATS", "plan-business-seats");
+      Object.assign(fake.sub(seats), {
+        plan: { uuid: "plan-business-seats", name: "Plan" },
+      });
+      await sold(3);
+    });
+
+    it("kan det ikke slås op, om pladserne er ved at stoppe, sælges der stadig", async () => {
+      const stops = vi
+        .spyOn(db.query.verifications, "findMany")
+        .mockRejectedValue(new Error("databasen svarer ikke"));
+      await sold(3);
+      expect(stops).toHaveBeenCalledTimes(1);
+      stops.mockRestore();
+      await refused(3);
+    });
+  });
+
+  describe("et køb afløser kun kontoens egne abonnementer", () => {
+    const BUSINESS_PLAN = "plan-business-monthly";
+    const create = vi.mocked(alunta.checkoutSessions.create);
+    const upgrade = () => api.createCheckoutSession({ planTier: "business" });
+    const buySeats = () => api.purchaseExtraSeats({ totalExtraSeats: 4 });
+    const metadata = () => create.mock.lastCall?.[0].metadata;
+    /** Kunden betaler den side, der sidst blev åbnet, og Alunta fortæller det. */
+    const pay = async () => {
+      const page = create.mock.lastCall?.[0];
+      const bought = `købt-${acc.userId}`;
+      const sub = fake.add(bought, {
+        plan: page?.plan_id,
+        quantity: page?.quantity,
+        paidDays: 30,
+        externalId: page?.external_customer_id,
+        customer: `cust-${acc.userId}`,
+      });
+      sub.metadata = page?.metadata ?? null;
+      await webhook("started", bought);
+    };
+    const cancels = () =>
+      fake.writes.filter((w) => w.startsWith("cancel:")).sort();
+
+    beforeEach(() => {
+      vi.stubEnv("ALUNTA_PLAN_BUSINESS_MONTHLY", BUSINESS_PLAN);
+      create.mockClear();
+    });
+
+    describe("to organisationer har samme kunde hos Alunta", () => {
+      let other: Account;
+      let otherBase: string;
+      let otherSeats: string;
+
+      beforeEach(async () => {
+        other = await seedAccount();
+        otherBase = `base-${other.userId}`;
+        otherSeats = `seats-${other.userId}`;
+        const customer = `cust-${acc.userId}`;
+        await db
+          .update(subscriptions)
+          .set({
+            planTier: "team",
+            seatCount: 4,
+            maxSeats: 4,
+            aluntaSubscriptionId: otherBase,
+            aluntaCustomerId: customer,
+            aluntaPlanId: BASE_PLAN,
+          })
+          .where(eq(subscriptions.userId, other.userId));
+        fake.add(otherBase, {
+          plan: BASE_PLAN,
+          externalId: other.orgId,
+          customer,
+        });
+        fake.add(otherSeats, {
+          quantity: 2,
+          externalId: other.orgId,
+          customer,
+        });
+      });
+
+      const othersUntouched = async () => {
+        expect(fake.sub(otherBase).status).toBe("active");
+        expect(fake.sub(otherSeats)).toMatchObject({
+          status: "active",
+          quantity: 2,
+        });
+        expect(
+          await db.query.subscriptions.findFirst({
+            where: eq(subscriptions.userId, other.userId),
+          }),
+        ).toMatchObject({ status: "active", maxSeats: 4 });
+      };
+
+      it("en opgradering opsiger ikke den andens plan og pladser", async () => {
+        expect(await upgrade()).toEqual({ url: "https://alunta.test/c" });
+        expect(metadata()?.replaces_subscription_uuids).toEqual([base, seats]);
+        await pay();
+        expect(cancels()).toEqual([`cancel:${base}`, `cancel:${seats}`]);
+        await othersUntouched();
+        expect(adminCalls("subscription_mismatch")).toEqual([]);
+      });
+
+      it("et køb af pladser opsiger ikke den andens pladser", async () => {
+        expect(await buySeats()).toEqual({ url: "https://alunta.test/c" });
+        expect(metadata()?.replaces_subscription_uuids).toEqual([seats]);
+        await pay();
+        expect(cancels()).toEqual([`cancel:${seats}`]);
+        await othersUntouched();
+        expect(adminCalls("subscription_mismatch")).toEqual([]);
+      });
+
+      it("den andens opsagte pladser følger ikke med opgraderingen", async () => {
+        await fake.api.cancel(otherSeats);
+        await upgrade();
+        expect(metadata()).toMatchObject({
+          replaces_subscription_uuids: [base, seats],
+        });
+        expect(metadata()).not.toHaveProperty("ending_seat_uuids");
+      });
+
+      it.each([
+        ["en opgradering", () => upgrade(), () => [base, seats]],
+        ["et køb af pladser", () => buySeats(), () => [seats]],
+      ] as const)(
+        "%s går igennem, selv om det er uvist, hvis nogle pladser er, og vi får besked",
+        async (_n, buy, replaced) => {
+          fake.sub(otherSeats).external_customer_id = null;
+          expect(await buy()).toEqual({ url: "https://alunta.test/c" });
+          expect(metadata()?.replaces_subscription_uuids).toEqual(replaced());
+          const alarms = JSON.stringify(adminCalls("subscription_mismatch"));
+          expect(alarms).toContain(otherSeats);
+          expect(alarms).not.toContain(otherBase);
+          await pay();
+          await othersUntouched();
+        },
+      );
+
+      it("pladser på ejerens bruger-id er også uvisse, når kunden deles", async () => {
+        fake.sub(otherSeats).external_customer_id = acc.userId;
+        await buySeats();
+        expect(metadata()?.replaces_subscription_uuids).toEqual([seats]);
+        expect(JSON.stringify(adminCalls("subscription_mismatch"))).toContain(
+          otherSeats,
+        );
+      });
+
+      it.each([null, "en-anden-kunde"])(
+        "står kunden som %s på den andens række, er koblingen stadig bevis",
+        async (aluntaCustomerId) => {
+          await db
+            .update(subscriptions)
+            .set({ aluntaCustomerId })
+            .where(eq(subscriptions.userId, other.userId));
+          fake.sub(otherBase).external_customer_id = null;
+          fake.sub(otherSeats).external_customer_id = null;
+          await upgrade();
+          expect(metadata()?.replaces_subscription_uuids).toEqual([
+            base,
+            seats,
+          ]);
+          await buySeats();
+          expect(metadata()?.replaces_subscription_uuids).toEqual([seats]);
+        },
+      );
+
+      it("købet venter ikke på beskeden til os", async () => {
+        fake.sub(otherSeats).external_customer_id = null;
+        admin.mockImplementationOnce(() => new Promise(() => {}));
+        expect(await buySeats()).toEqual({ url: "https://alunta.test/c" });
+        admin.mockRejectedValueOnce(new Error("Discord svarer ikke"));
+        expect(await buySeats()).toEqual({ url: "https://alunta.test/c" });
+      });
+    });
+
+    describe("kontoens egne afløses stadig, så kunden ikke betaler for begge", () => {
+      const replacesBoth = async () => {
+        await upgrade();
+        expect(metadata()?.replaces_subscription_uuids).toEqual([base, seats]);
+        await buySeats();
+        expect(metadata()?.replaces_subscription_uuids).toEqual([seats]);
+        expect(adminCalls("subscription_mismatch")).toEqual([]);
+      };
+
+      it.each([
+        ["på organisationens id", () => acc.orgId],
+        ["på ejerens bruger-id", () => acc.userId],
+        ["kun på Alunta-kunden", () => null],
+      ])("pladserne står %s", async (_n, externalId) => {
+        fake.sub(seats).external_customer_id = externalId();
+        await replacesBoth();
+      });
+
+      it("rækken er ældre end organisationen", async () => {
+        await db
+          .update(subscriptions)
+          .set({ organizationId: null })
+          .where(eq(subscriptions.userId, acc.userId));
+        await replacesBoth();
+      });
+
+      it("en anden række i samme organisation er koblet til et gammelt abonnement", async () => {
+        const old = `gammel-${acc.userId}`;
+        const member = await seedMember(acc);
+        await db.insert(subscriptions).values({
+          userId: member.userId,
+          organizationId: acc.orgId,
+          billingCycle: "monthly",
+          status: "canceled",
+          planTier: "team",
+          trialEndsAt: new Date(),
+          aluntaSubscriptionId: old,
+          aluntaCustomerId: `cust-${acc.userId}`,
+        });
+        fake.add(old, {
+          plan: BASE_PLAN,
+          externalId: acc.orgId,
+          customer: `cust-${acc.userId}`,
+        });
+        await upgrade();
+        expect(metadata()?.replaces_subscription_uuids).toEqual([
+          base,
+          seats,
+          old,
+        ]);
+      });
+    });
   });
 
   describe("sporet af opsagte pladser slettes sammen med data", () => {

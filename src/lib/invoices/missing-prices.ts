@@ -407,5 +407,9 @@ export async function setMissingPrices(
         .where(eq(invoices.id, invoiceId));
     }
   }
-  return { lines: await loadMissingPriceLines(tx, invoiceId), amount };
+  return {
+    lines: await loadMissingPriceLines(tx, invoiceId),
+    amount,
+    invoiceDueDate: invoice.dueDate,
+  };
 }

@@ -389,6 +389,8 @@ export async function sendDripFirstWeekStatsEmail({
 
 interface DripUpgradeReminderParams extends DripEmailParams {
   endsAt: Date;
+  /** Sendes mailen igen med samme nøgle, får kunden den kun én gang. */
+  idempotencyKey?: string;
 }
 
 export async function sendDripUpgradeReminderEmail({
@@ -396,6 +398,7 @@ export async function sendDripUpgradeReminderEmail({
   userName,
   userId,
   endsAt,
+  idempotencyKey,
 }: DripUpgradeReminderParams) {
   const mb = await resolveMailBrand({ userId, email: to });
   const dashboardUrl = `${mb?.appUrl ?? appUrlEnv()}/dashboard`;
@@ -429,14 +432,17 @@ export async function sendDripUpgradeReminderEmail({
   return withEmailLogging(
     { emailType: "drip_upgrade_reminder", to, subject, userId },
     async () => {
-      const response = await resend.emails.send({
-        from: mb?.from ?? PERSONAL_FROM_EMAIL,
-        replyTo: mb?.brand.supportEmail ?? getPersonalReplyTo(),
-        to,
-        subject,
-        html: emailHtml,
-        headers: buildUnsubscribeHeaders(userId, mb?.appUrl),
-      });
+      const response = await resend.emails.send(
+        {
+          from: mb?.from ?? PERSONAL_FROM_EMAIL,
+          replyTo: mb?.brand.supportEmail ?? getPersonalReplyTo(),
+          to,
+          subject,
+          html: emailHtml,
+          headers: buildUnsubscribeHeaders(userId, mb?.appUrl),
+        },
+        ...(idempotencyKey ? [{ idempotencyKey }] : []),
+      );
 
       if (response.error) {
         throw deliveryError(

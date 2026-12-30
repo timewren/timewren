@@ -287,6 +287,43 @@ impl CloudRepo {
         .await
     }
 
+    /// Brugerens poster i web, der ikke er faktureret, uden om cachen.
+    pub(crate) async fn unbilled_entries(&self) -> Result<Vec<TimeEntry>> {
+        self.run(|i| {
+            let mut filter = json!({ "isBilled": false, "onlyOwn": true, "limit": 1000 });
+            let mut all = Vec::new();
+            loop {
+                let page: EntriesPage = i.query("extension.entries.list", json!({ "filter": filter }))?;
+                all.extend(page.entries);
+                match page.next_cursor.filter(|_| page.has_more) {
+                    Some(c) => filter["cursor"] = json!(c),
+                    None => return Ok(all),
+                }
+            }
+        })
+        .await
+    }
+
+    /// Gør en post i web ikke-fakturerbar og ændr intet andet. Går uden om
+    /// køen: kun web's eget svar tæller. `false`, hvis posten er ændret i web,
+    /// siden den blev flyttet, eller web ikke gjorde det.
+    pub(crate) async fn close_entry(&self, e: &TimeEntry, pause: Duration) -> Result<bool> {
+        let id = e.id.clone();
+        self.run(move |i| {
+            std::thread::sleep(pause);
+            let mut e: TimeEntry = i.query("extension.entries.get", json!({ "id": id }))?;
+            if !crate::import::untouched(&e) || e.is_billed == Some(true) || e.invoice_id.is_some() {
+                return Ok(false);
+            }
+            e.is_billable = Some(false);
+            let data = wire::entry_update_data(&e, true, false);
+            let done: TimeEntry = i.mutate("extension.entries.update", json!({ "id": id, "data": data }))?;
+            i.changed(&[Entity::Entries]);
+            Ok(done.is_billable == Some(false))
+        })
+        .await
+    }
+
     async fn run<T, F>(&self, f: F) -> Result<T>
     where
         T: Send + 'static,
@@ -1109,14 +1146,20 @@ impl CloudInner {
                     .flatten()
             })
             .or_else(|| self.cache.find_in_kind(Entity::Entries, &real).and_then(|v| serde_json::from_value(v).ok()))?;
-        for q in &pending {
+        self.apply_pending(&mut e, id);
+        Some(e)
+    }
+
+    /// Læg køens ventende rettelser af posten på.
+    fn apply_pending(&self, e: &mut TimeEntry, id: &str) {
+        let real = self.cache.resolve_id(id);
+        for q in &self.pending_ops() {
             if let Op::UpdateEntry { id: qid, patch, .. } = &q.op
                 && (qid == id || self.cache.resolve_id(qid) == real)
             {
-                queue::apply_patch(&mut e, patch);
+                queue::apply_patch(e, patch);
             }
         }
-        Some(e)
     }
 
     fn list_entries(&self, filter: &EntryFilter) -> Result<Vec<TimeEntry>> {
@@ -1642,6 +1685,11 @@ impl CloudRepo {
         self.run(move |i| i.query("extension.invoices.totals", json!({ "id": id }))).await
     }
 
+    /// Virksomhedsprofil og standardskabelon (`extension.company.get`).
+    pub(crate) async fn company(&self) -> Result<Value> {
+        self.run(move |i| i.query("extension.company.get", json!({}))).await
+    }
+
     /// Fakturaens PDF fra web (`extension.invoices.pdfLink`, hentet med
     /// Bearer-tokenet): præcis de bytes, web's egen PDF-motor laver.
     pub async fn invoice_pdf(&self, id: &str) -> Result<Vec<u8>> {
@@ -1995,10 +2043,19 @@ impl Repository for CloudRepo {
                 if let Op::CreateEntry { temp_id, input } = &q.op
                     && *temp_id == id
                 {
-                    return Ok(provisional_entry(temp_id, input, q.created_at));
+                    // Med de rettelser, der også venter.
+                    return Ok(i.known_entry(&id).unwrap_or_else(|| provisional_entry(temp_id, input, q.created_at)));
                 }
             }
-            i.query("extension.entries.get", json!({ "id": i.cache.resolve_id(&id) }))
+            match i.query("extension.entries.get", json!({ "id": i.cache.resolve_id(&id) })) {
+                Ok(mut e) => {
+                    i.apply_pending(&mut e, &id);
+                    Ok(e)
+                }
+                // Uden net: den kendte udgave med køens rettelser.
+                Err(e) if e.is_transient() => i.known_entry(&id).ok_or(e),
+                Err(e) => Err(e),
+            }
         })
         .await
     }

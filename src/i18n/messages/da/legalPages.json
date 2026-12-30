@@ -1,9 +1,9 @@
 {
   "privacy": {
     "hostingLabel": "Hosting:",
-    "hosting": "Hetzner. Databasen ligger i Nürnberg, Tyskland, og filer og backup i Helsinki, Finland (begge EU). Enkelte underleverandører, fx til mail, er amerikanske; de står med land og grundlag på <link>Tillid og data</link>.",
+    "hosting": "Hetzner. Databasen ligger i Tyskland, og filer og backup i Helsinki, Finland (begge EU). Enkelte underleverandører, fx til mail, er amerikanske; de står med land og grundlag på <link>Tillid og data</link>.",
     "errorMonitoringLabel": "Fejlovervågning:",
-    "errorMonitoring": "Fejlspor, Mahopes egen fejlsporing, som kører selvhostet hos Hetzner i EU (fejlspor.mahoje.dk): vi bruger den til at opdage og løse tekniske fejl. En fejlrapport indeholder fejlbesked, side og browser og højst et pseudonymt bruger-id, aldrig navne, e-mails, IP-adresser eller indhold fra dine registreringer. Søgetekst og links i adresser fjernes, før rapporten sendes.",
+    "errorMonitoring": "Fejlspor, Mahopes egen fejlsporing, som kører selvhostet hos Hetzner i EU (fejlspor.mahoje.dk): vi bruger den til at opdage og løse tekniske fejl. En fejlrapport fra web kan indeholde fejlbesked, side, browser og et pseudonymt bruger-id. Vi har slået indsamling af cookies, formularindhold og IP-adresse fra, og søgetekst, adgangslinks og e-mailadresser fjernes, før rapporten sendes. En fejlbesked kan i sjældne tilfælde stadig indeholde andre oplysninger, fx et navn. Mobilappen i version 1.0.2 og tidligere sender fejlrapporter til Sentry i USA.",
     "errorReportsRetentionLabel": "Fejlrapporter (Fejlspor):",
     "errorReportsRetention": "90 dage"
   },

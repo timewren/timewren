@@ -280,7 +280,7 @@
     "paymentTermsHint": "Used when every entry on an invoice belongs to this project. Empty = the client's payment terms.",
     "invoiceNote": "Invoice text",
     "invoiceNotePlaceholder": "E.g. purchase order or work order number",
-    "invoiceNoteHint": "Added to the invoice notes when every entry belongs to this project and you type no notes yourself.",
+    "invoiceNoteHint": "Added to the invoice notes when every entry belongs to this project and you type no notes yourself. Not sent to your accounting software.",
     "monthlyBudget": "Hours budget per month",
     "monthlyBudgetHintNew": "Resets automatically every month",
     "monthlyBudgetHintEdit": "Resets automatically every month. Follow usage on the project page",

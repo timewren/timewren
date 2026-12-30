@@ -20,7 +20,12 @@ import {
 import { isChunkLoadError, reloadOnChunkError } from "@/lib/pwa/chunk-reload";
 import { hardNavigateIfStale } from "@/lib/pwa/stale-build";
 import { SENTRY_DATA_COLLECTION } from "@/lib/sentry/data-collection";
-import { scrubBreadcrumb, scrubEventUrls } from "@/lib/sentry/scrub-urls";
+import { idOnlyIntegration } from "@/lib/sentry/id-only";
+import {
+  scrubBeforeSending,
+  scrubBreadcrumb,
+  scrubEventUrls,
+} from "@/lib/sentry/scrub-urls";
 import { resolveSentryEnvironment } from "@/lib/utils/sentry-environment";
 import {
   sentryBrand,
@@ -56,6 +61,7 @@ const client = new BrowserClient({
     dedupeIntegration(),
     linkedErrorsIntegration(),
     httpContextIntegration(),
+    idOnlyIntegration(),
   ],
   dsn,
   enabled: browserEnabled && Boolean(dsn),
@@ -108,6 +114,7 @@ const client = new BrowserClient({
   debug: false,
 });
 
+scrubBeforeSending(client);
 getCurrentScope().setClient(client);
 client.init();
 

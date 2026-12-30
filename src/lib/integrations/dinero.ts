@@ -391,6 +391,14 @@ export class DineroIntegration extends BaseIntegration {
     );
   }
 
+  /**
+   * Makes a harmless call unless one has succeeded, so that a refused login is
+   * found, and renewed, before a write whose result must be certain.
+   */
+  async ensureLogin(): Promise<void> {
+    if (!this.hasAnswered) await this.getContacts(0, 1);
+  }
+
   updateApiKey(newKey: string): void {
     this.apiKey = newKey;
   }
@@ -972,9 +980,13 @@ export class DineroIntegration extends BaseIntegration {
     );
   }
 
+  protected loginHeaders(): Record<string, string> {
+    return { Authorization: `Bearer ${this.apiKey}` };
+  }
+
   private getHeaders(): HeadersInit {
     return {
-      Authorization: `Bearer ${this.apiKey}`,
+      ...this.loginHeaders(),
       "Content-Type": "application/json",
       Accept: "application/json",
     };

@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import {
+  CorrectionNote,
+  LEGAL_PAGES_UPDATED,
+} from "@/components/marketing/CorrectionNote";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
 import { legalCopyT } from "@/i18n/legal-copy";
@@ -23,12 +27,13 @@ export default function PrivacyPage() {
 
       <MarketingHero
         title="Privatlivspolitik"
-        subtitle="Sidst opdateret: 26. december 2026"
+        subtitle={`Sidst opdateret: ${LEGAL_PAGES_UPDATED}`}
       />
 
       {/* Content Section */}
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <div className="typeset typeset-doc mx-auto max-w-4xl">
+          <CorrectionNote />
           <div className="rounded-2xl border border-brand-200 bg-brand-50 p-6">
             <p className="text-sm text-slate-700">
               TimeTrack tager din privatliv alvorligt. Denne privatlivspolitik
@@ -116,8 +121,8 @@ export default function PrivacyPage() {
           </h2>
           <p className="text-slate-600">
             Vi deler kun dine data med tredjeparter, når det er nødvendigt for
-            at levere vores service. Nedenfor finder du en komplet liste over
-            alle databehandlere.
+            at levere vores service. Nedenfor kan du se databehandlere, og hvad
+            de bruges til.
           </p>
 
           <h3 className="mb-3 mt-6 text-xl font-semibold text-slate-900">

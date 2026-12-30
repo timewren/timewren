@@ -132,6 +132,7 @@
     "totalRows": "{count} rows in total",
     "mapping": "Column mapping",
     "choose": "-- Choose --",
+    "unusedColumns": "These columns are not imported: {columns}",
     "skipDuplicates": "Skip duplicates",
     "colStatus": "Status",
     "showing": "Showing 50 of {count} rows",

@@ -175,7 +175,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "Data wystawienia *",
     "dueDate": "Termin płatności",
-    "dueDateHint": "Puste = ustawiane automatycznie według warunków płatności klienta (w przeciwnym razie szablon/14 dni)",
+    "dueDateHint": "Puste = ustawiane automatycznie według warunków płatności projektu lub klienta (w przeciwnym razie szablon/14 dni)",
     "template": "Szablon faktury",
     "defaultTemplate": "Szablon domyślny",
     "defaultSuffix": " (domyślny)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Szablon domyślny",
     "templateOption": "{name} ({rate}% VAT)",
     "paymentDays": "Termin płatności (dni)",
-    "paymentDaysHint": "Puste = warunki płatności klienta",
+    "paymentDaysHint": "Puste = warunki płatności projektu lub klienta",
     "noteLabel": "Uwaga na fakturze (opcjonalnie)",
     "notePlaceholder": "Np. Umowa o współpracy technicznej, '{måned}'"
   },

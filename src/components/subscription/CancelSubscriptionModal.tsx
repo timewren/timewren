@@ -20,6 +20,8 @@ interface CancelSubscriptionModalProps {
   onClose: () => void;
   /** Pause tilbydes kun et aktivt, betalt abonnement. */
   pauseAvailable: boolean;
+  /** Den seneste faktura er ikke betalt, som siden så det. */
+  invoiceUnpaid: boolean;
   isPending: boolean;
   formatDate: (date: Date) => string;
   onConfirm: (input: NonNullable<CancelInput>) => void;
@@ -38,6 +40,7 @@ function CancellationForm({
   organizationId,
   onClose,
   pauseAvailable,
+  invoiceUnpaid,
   isPending,
   formatDate,
   onConfirm,
@@ -51,6 +54,8 @@ function CancellationForm({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // Opslaget er nyere end siden, men kan fejle.
+  const unpaid = preview.data?.unpaid ?? invoiceUnpaid;
   const [step, setStep] = useState<"reason" | "offer">("reason");
   const [reason, setReason] = useState<CancellationReason | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -136,14 +141,27 @@ function CancellationForm({
               <p className="font-medium text-gray-900 dark:text-white">
                 {t("freeTitle")}
               </p>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">
-                {preview.data?.planEndsAt
-                  ? t("freeBody", { date: formatDate(preview.data.planEndsAt) })
-                  : t("freeBodyNoDate")}
-              </p>
+              <div className="mt-1 space-y-2 text-gray-600 dark:text-gray-400">
+                {unpaid ? (
+                  <>
+                    <p>{t("unpaidBody")}</p>
+                    <p>{t("unpaidKeep")}</p>
+                    <p>{t("unpaidInvoice")}</p>
+                  </>
+                ) : (
+                  <p>
+                    {preview.data?.planEndsAt
+                      ? t("freeBody", {
+                          date: formatDate(preview.data.planEndsAt),
+                        })
+                      : t("freeBodyNoDate")}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
           <CancellationEndDates
+            unpaid={unpaid}
             preview={preview.data}
             isPending={preview.isPending}
             isError={preview.isError}

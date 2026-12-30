@@ -123,10 +123,13 @@ export default function NewInvoicePage() {
       utils.invoices.invalidate();
       router.push(`/dashboard/invoices/${data.id}`);
     },
-    onError: (error) => {
+    onError: async (error) => {
       // Uden pris gemmes den som kladde i stedet, se onSubmit.
       if (isPriceMissingError(error)) return;
       toast.error(error.message || t("new.createFailed"));
+      // Timerne kan være ændret imens. Knappen er låst, til de er hentet, så
+      // det gamle beløb ikke kan sendes igen.
+      await utils.invoices.getUninvoicedTimeEntries.invalidate();
     },
   });
 

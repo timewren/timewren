@@ -47,15 +47,21 @@ import {
   planLimits,
 } from "@/lib/billing/plan-limits";
 import {
+  alarmSeatAddOns,
+  alreadyRenews,
   cancelPlanAndSeats,
   type KeepSeatsResult,
   keepSeats,
+  loadOwnSubscriptions,
   previewCancellation,
   reactivatePlanAndSeats,
+  type SeatAddOnOwner,
   seatAddOnStatus,
 } from "@/lib/billing/seat-addons";
 import { countSeatUsage } from "@/lib/billing/seat-usage";
 import {
+  ENDING_SEATS_KEY,
+  findEndingSeatsOnUpgrade,
   findObsoleteSubsOnUpgrade,
   isLiveAluntaStatus,
   tierRank,
@@ -92,6 +98,7 @@ import {
   storeProviderLabel,
 } from "@/lib/store-billing/products";
 import { isStoreManaged } from "@/lib/store-billing/state";
+import { captureRouteError } from "@/lib/utils/sentry";
 import { badRequest } from "../errors";
 import {
   moduleReadProcedure,
@@ -104,18 +111,33 @@ import {
 export { resolveActiveSubscription };
 
 /**
- * Alle Alunta-subscriptions for kunden, som UNION af flere mulige
- * external_customer_id'er (orgId for nye kunder, userId for legacy) og med
- * fuld pagination — bruges til at UDPEGE de subscriptions en erstatnings-
- * checkout skal annullere (#424). Dedupleret på uuid.
+ * Kontoens egne abonnementer, som en erstatnings-checkout må UDPEGE til
+ * annullering (#424). Flere organisationer kan dele kunde hos Alunta, og de
+ * andres må aldrig med. Er det uvist, hvis et abonnement er, bliver det stående,
+ * købet går igennem, og admin får besked. `replaces` er dem, købet ville afløse.
  */
-async function listAllAluntaSubsForCustomer(
-  externalIds: (string | null | undefined)[],
-  customerUuid?: string | null,
+async function subsToReplace(
+  db: Parameters<typeof loadOwnSubscriptions>[0],
+  subscription: SeatAddOnOwner,
+  orgId: string | null | undefined,
+  replaces: (subs: AluntaSubscription[]) => { uuid: string }[],
 ): Promise<AluntaSubscription[]> {
-  // Se alunta.subscriptions.listAllForCustomer: add-ons oprettet manuelt i
-  // Alunta bærer ikke external_customer_id — kun kunden gør.
-  return alunta.subscriptions.listAllForCustomer(externalIds, customerUuid);
+  // En række fra før organisationen: dens nyere køb står på organisationens id.
+  const organizationId = subscription.organizationId ?? orgId ?? null;
+  const { own, unsure } = await loadOwnSubscriptions(db, {
+    ...subscription,
+    organizationId,
+  });
+  const left = replaces(unsure);
+  if (left.length > 0) {
+    // Kunden skal ikke vente på beskeden. Den fanger selv sine fejl.
+    void alarmSeatAddOns(
+      subscription,
+      "Kunden er ved at købe, og et løbende abonnement hos samme Alunta-kunde kan ikke knyttes sikkert til kontoen. Købet afløser det ikke. Bliver købet betalt, så tjek, at kunden ikke betaler for begge dele.",
+      left.map((s) => s.uuid),
+    );
+  }
+  return own;
 }
 
 /**
@@ -472,12 +494,12 @@ export const subscriptionRouter = router({
         : clampSeats(planTier, input.seatCount ?? subscription.seatCount ?? 1);
 
       // Opgradering: udpeg de konkrete subs checkouten erstatter og bær dem i
-      // metadata (ankeret for webhookens annullering, #424). Union af org- og
-      // user-nøglede kunder — legacy-kunder er nøglet på userId i Alunta.
+      // metadata (ankeret for webhookens annullering, #424).
       // Har org'en plads-kapacitet ud over den nye tiers inkluderede, kræver
       // opgradering at seats-planen findes på den nye tier (ellers ville
       // pladserne gå tabt / aldrig blive faktureret).
       let upgradeReplacesUuids: string[] | null = null;
+      let upgradeEndingSeats: string[] = [];
       let upgradeExtraSeatsNeeded = 0;
       if (upgradeFromTier) {
         upgradeExtraSeatsNeeded = Math.max(
@@ -497,12 +519,16 @@ export const subscriptionRouter = router({
             }),
           );
         }
-        const existingSubs = await listAllAluntaSubsForCustomer([
+        const obsolete = (subs: AluntaSubscription[]) =>
+          findObsoleteSubsOnUpgrade("", planTier, subs);
+        const existingSubs = await subsToReplace(
+          ctx.db,
+          subscription,
           ctx.orgId,
-          userId,
-        ]);
-        upgradeReplacesUuids = findObsoleteSubsOnUpgrade(
-          "",
+          obsolete,
+        );
+        upgradeReplacesUuids = obsolete(existingSubs).map((s) => s.uuid);
+        upgradeEndingSeats = findEndingSeatsOnUpgrade(
           planTier,
           existingSubs,
         ).map((s) => s.uuid);
@@ -543,6 +569,9 @@ export const subscriptionRouter = router({
         ...(upgradeFromTier ? { upgrade_from: upgradeFromTier } : {}),
         ...(upgradeReplacesUuids !== null
           ? { replaces_subscription_uuids: upgradeReplacesUuids }
+          : {}),
+        ...(upgradeEndingSeats.length > 0
+          ? { [ENDING_SEATS_KEY]: upgradeEndingSeats }
           : {}),
       };
 
@@ -674,21 +703,42 @@ export const subscriptionRouter = router({
 
       // Udpeg de konkrete seats-subs dette køb ERSTATTER og bær dem i
       // checkout-metadata (#424): webhooken annullerer præcis disse UUID'er —
-      // aldrig ud fra klassificering alene. Union af org- og user-nøglede
-      // kunder, fuldt pagineret.
-      const existingSubs = await listAllAluntaSubsForCustomer(
-        [ctx.orgId, userId],
-        subscription.aluntaCustomerId,
-      );
+      // aldrig ud fra klassificering alene.
       // Opsagte pladser, der stadig løber, er også erstattet. Ellers tæller de
       // oven i det nye antal til deres slutdato.
-      const replacesUuids = existingSubs
-        .filter(
+      const runningSeats = (subs: AluntaSubscription[]) =>
+        subs.filter(
           (s) =>
             isAluntaSeatsPlan(s.plan?.uuid) &&
             (isLiveAluntaStatus(s.status) || runsUntil(s) !== null),
-        )
-        .map((s) => s.uuid);
+        );
+      const existingSubs = await subsToReplace(
+        ctx.db,
+        subscription,
+        ctx.orgId,
+        runningSeats,
+      );
+      const replacesUuids = runningSeats(existingSubs).map((s) => s.uuid);
+
+      // Siden kan være åbnet før det første køb: en anden fane, en anden
+      // administrator eller tilbage-knappen. Kan det ikke slås op, sælges der.
+      if (replacesUuids.length > 0) {
+        const paid = await alreadyRenews(ctx.db, existingSubs, {
+          planId: seatsPlanId,
+          quantity: input.totalExtraSeats,
+        }).catch((err) => {
+          captureRouteError(err, {
+            route: "subscription.purchaseExtraSeats",
+            extra: { subscriptionRowId: subscription.id },
+          });
+          return false;
+        });
+        if (paid) {
+          throw badRequest(
+            await tr("serverErrors", "subscription.extraSeatsAlreadyBought"),
+          );
+        }
+      }
 
       const user = await ctx.db.query.users.findFirst({
         where: eq(users.id, userId),
@@ -845,7 +895,12 @@ export const subscriptionRouter = router({
           message: await tr("serverErrors", `subscription.${key}`),
         });
       }
-      const done = { success: true, needsReview: result.needsReview };
+      const done = {
+        success: true,
+        needsReview: result.needsReview,
+        seatsStopping: result.seatsStopping,
+        unpaid: false,
+      };
       if (planOver) {
         await trySyncPaidSeatsOnFree(ctx.db, subscription);
         return done;
@@ -854,7 +909,7 @@ export const subscriptionRouter = router({
       const periodEnd =
         futureEndDate(result.plan, now) ?? subscription.currentPeriodEnd;
 
-      await ctx.db
+      const [saved] = await ctx.db
         .update(subscriptions)
         .set({
           cancelAtPeriodEnd: true,
@@ -864,7 +919,14 @@ export const subscriptionRouter = router({
           currentPeriodEnd: periodEnd,
           updatedAt: now,
         })
-        .where(eq(subscriptions.id, subscription.id));
+        .where(eq(subscriptions.id, subscription.id))
+        .returning({ status: subscriptions.status });
+      // Opsagt med en ubetalt faktura: Aluntas besked sætter kontoen på Gratis
+      // i stedet for at lade den løbe til slutdatoen (#1763). Beskeden kan være
+      // kommet før os, og fakturaen kan være betalt imens.
+      const unpaid =
+        saved?.status === "past_due" ||
+        (saved?.status === "canceled" && subscription.status === "past_due");
       // Pladser, der er betalt længere end planen, kan bruges på Gratis. Først
       // efter at rækken er gemt: opslaget hos Alunta tager tid, og en
       // genaktivering imens må ikke blive overskrevet som opsagt.
@@ -892,7 +954,7 @@ export const subscriptionRouter = router({
           ),
         )
         .returning({ id: subscriptions.id });
-      if (first.length === 0) return done;
+      if (first.length === 0) return { ...done, unpaid };
 
       // Send cancellation confirmation email
       try {
@@ -925,7 +987,26 @@ export const subscriptionRouter = router({
             to: user.email,
             userName: user.name || "bruger",
             endDate,
-            paidSeats: await paidSeatsAfterPlan(ctx.db, ctx.orgId, periodEnd),
+            unpaid: unpaid
+              ? {
+                  // Lukket allerede, eller ingen slutdato: så er der ingen
+                  // adgang at beholde ved at betale.
+                  canKeepAccess:
+                    saved?.status === "past_due" &&
+                    result.plan?.end_reason !== "payment_failure" &&
+                    futureEndDate(result.plan, now) !== null,
+                  subscriptionUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/settings/subscription`,
+                }
+              : undefined,
+            // Er pladserne ikke stoppet endnu, nævnes de ikke. Siden viser det.
+            paidSeats: result.seatsStopping
+              ? []
+              : await paidSeatsAfterPlan(
+                  ctx.db,
+                  ctx.orgId,
+                  // Ubetalt begynder Gratis nu, ikke på slutdatoen.
+                  unpaid ? now : periodEnd,
+                ),
             userId,
           });
         }
@@ -933,7 +1014,7 @@ export const subscriptionRouter = router({
         console.error("Failed to send cancellation email:", err);
       }
 
-      return done;
+      return { ...done, unpaid };
     }),
 
   // Slutdatoerne for planen og de ekstra pladser, før kunden bekræfter.
@@ -952,11 +1033,15 @@ export const subscriptionRouter = router({
       return null;
     }
     try {
-      return await previewCancellation(
-        ctx.db,
-        subscription,
-        subscription.aluntaSubscriptionId,
-      );
+      return {
+        ...(await previewCancellation(
+          ctx.db,
+          subscription,
+          subscription.aluntaSubscriptionId,
+        )),
+        // Går til Gratis, når opsigelsen er behandlet (#1763).
+        unpaid: subscription.status === "past_due",
+      };
     } catch {
       throw new TRPCError({
         code: "BAD_GATEWAY",
@@ -1012,7 +1097,11 @@ export const subscriptionRouter = router({
         });
       }
       await trySyncPaidSeatsOnFree(ctx.db, subscription);
-      return { success: true, needsReview: result.needsReview };
+      return {
+        success: true,
+        needsReview: result.needsReview,
+        seatsStopping: result.seatsStopping,
+      };
     }),
 
   // Behold pladser, kunden selv har stoppet, mens planen løber. Genoptager
@@ -1042,7 +1131,7 @@ export const subscriptionRouter = router({
           });
         }
       }
-      if (result === "not_allowed" || result === "plan_ended") {
+      if (result === "not_allowed" || result === "ended") {
         throw badRequest(
           await tr("serverErrors", "subscription.seatsNotResumable"),
         );
@@ -1204,7 +1293,9 @@ export const subscriptionRouter = router({
             "serverErrors",
             result.seatsMayRenew
               ? "subscription.stopSeatsFailed"
-              : "subscription.reactivateFailed",
+              : result.notSaved
+                ? "subscription.reactivateNotSaved"
+                : "subscription.reactivateFailed",
           ),
         });
       }

@@ -78,6 +78,34 @@ describe.skipIf(!enabled)("sending an invoice via the API", () => {
     expect(sendInvoiceEmail).toHaveBeenCalledTimes(3);
   });
 
+  it("answers with the due date the client got", async () => {
+    const { key, id } = await setup();
+    const day = 86_400_000;
+    const created = new Date(Date.now() - 2 * day);
+    const draftDueDate = new Date(created.getTime() + 14 * day);
+    await db
+      .update(invoices)
+      .set({
+        createdAt: created,
+        issueDate: created,
+        dueDate: draftDueDate,
+      })
+      .where(eq(invoices.id, id));
+
+    const { data } = await (await restSend(key, id)).json();
+
+    const [row] = await db.select().from(invoices).where(eq(invoices.id, id));
+    // The draft was dated the day it was made, so both dates moved.
+    expect(row.dueDate?.getTime()).toBeGreaterThan(draftDueDate.getTime());
+    const dueDate = row.dueDate?.toISOString();
+    expect(data).toEqual({ success: true, invoiceDueDate: dueDate });
+    expect(sendInvoiceEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ dueDate }),
+    );
+    const mcp = await mcpTool(key, "send_invoice", { id, resend: true });
+    expect(mcp.data).toEqual({ success: true, dueDate: dueDate?.slice(0, 10) });
+  });
+
   it("sends one mail for two simultaneous calls", async () => {
     const { key, id } = await setup();
     sendInvoiceEmail.mockImplementation(

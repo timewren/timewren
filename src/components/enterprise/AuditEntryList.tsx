@@ -415,6 +415,7 @@ export function AuditEntryList({
         return (
           <li key={log.id} className="flex gap-3 px-4 py-3">
             <UserAvatar
+              userId={log.actor?.id}
               name={log.actor?.name}
               image={log.actor?.image}
               size="xs"

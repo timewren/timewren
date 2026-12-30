@@ -185,25 +185,25 @@ pub fn already_tracked(
     timer: &crate::backend::TimerState,
     p: &crate::kalenderkilder::PendingMeeting,
 ) -> bool {
-    use chrono::TimeZone;
     let (start, end) = (p.meeting.start, p.meeting.end);
     if timer.status != TimerStatus::Idle
         && timer.started_at.is_some_and(|s| s.with_timezone(&Utc) <= start + Duration::minutes(1))
     {
         return true;
     }
-    let day = start.with_timezone(&Local).date_naive();
-    let Ok(entries) = b.entries(DateRange::day(day)) else {
-        return false;
-    };
+    let first = start.with_timezone(&Local).date_naive();
+    let last = end.with_timezone(&Local).date_naive();
+    let mut tracked = Vec::new();
+    for day in first.iter_days().take_while(|d| *d <= last) {
+        let Ok(spans) = b.tracked_spans(day) else {
+            return false;
+        };
+        tracked.extend(spans);
+    }
     let total = (end - start).num_seconds().max(1);
-    let mut spans: Vec<(i64, i64)> = entries
-        .iter()
-        .filter_map(|e| {
-            let s = Local.from_local_datetime(&day.and_time(e.start?)).earliest()?;
-            let t = Local.from_local_datetime(&day.and_time(e.end?)).earliest()?;
-            Some((s.timestamp().max(start.timestamp()), t.timestamp().min(end.timestamp())))
-        })
+    let mut spans: Vec<(i64, i64)> = tracked
+        .into_iter()
+        .map(|(x, y)| (x.max(start.timestamp()), y.min(end.timestamp())))
         .filter(|(x, y)| x < y)
         .collect();
     spans.sort();
@@ -655,5 +655,47 @@ mod tests {
         assert!(outs.iter().any(|o| o.meetings_changed));
         assert!(r.titles().is_empty(), "{:?}", r.titles());
         assert!(r.st.kalender.as_ref().unwrap().pending().is_empty());
+    }
+
+    /// #23: et møde omkring midnat, som en post allerede dækker, må ikke
+    /// foreslås igen.
+    #[test]
+    fn moede_omkring_midnat_er_allerede_registreret() {
+        use chrono::{NaiveTime, TimeZone};
+        let t = |h, m| NaiveTime::from_hms_opt(h, m, 0).unwrap();
+        let today = Local::now().date_naive();
+        let yesterday = today - Duration::days(1);
+        let at = |d: chrono::NaiveDate, h, m| {
+            Local.from_local_datetime(&d.and_time(t(h, m))).earliest().unwrap().with_timezone(&Utc)
+        };
+        let b = MockBackend::empty(today);
+        let customer = b
+            .create_customer(crate::backend::CustomerInput { name: "Natkunden".into(), ..Default::default() })
+            .unwrap();
+        b.create_entry(crate::backend::EntryInput {
+            customer_id: customer.id,
+            project_id: None,
+            task_id: None,
+            description: "Vagt".into(),
+            date: yesterday,
+            start: Some(t(23, 0)),
+            end: Some(t(1, 0)),
+            minutes: 120,
+            billable: true,
+        })
+        .unwrap();
+        let timer = b.timer().unwrap();
+        let mut p = crate::kalenderkilder::demo_meeting();
+        for (start, end, covered) in [
+            // begynder før og slutter efter midnat
+            (at(yesterday, 23, 30), at(today, 0, 30), true),
+            // ligger helt efter midnat: posten står på dagen før
+            (at(today, 0, 10), at(today, 0, 50), true),
+            (at(today, 1, 10), at(today, 1, 50), false),
+        ] {
+            p.meeting.start = start;
+            p.meeting.end = end;
+            assert_eq!(super::already_tracked(&b, &timer, &p), covered, "{start}");
+        }
     }
 }

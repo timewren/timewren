@@ -153,6 +153,9 @@
       "invoiceNotFound": "La facture {id} n'existe pas",
       "creditNoteAmount": "Un avoir doit avoir un montant inférieur ou égal à 0",
       "invoiceIsDraft": "La facture {id} est un brouillon et ne peut pas faire l'objet d'un avoir",
+      "invoiceAlreadySaved": "Aucune nouvelle facture n'a été créée. {number} dans TimeTrack a le même client, le même montant, la même date et la même note et provient probablement d'une importation interrompue. Ouvrez {number} et vérifiez que les lignes et le temps y figurent. Si elle est correcte, vous n'avez rien d'autre à faire, mais l'importation la mentionnera à chaque fois. Si vous n'en avez pas besoin, supprimez le brouillon, ou établissez un avoir si elle a été envoyée. La facture pourra ensuite être importée.",
+      "invoiceDiffers": "La facture a déjà été importée, mais {number} dans TimeTrack a un autre statut ou un autre montant que dans l'application ou n'a pas de lignes. L'importation ne modifie pas une facture déjà importée, et un brouillon supprimé n'est pas importé à nouveau. Ouvrez {number} et corrigez-la si l'application a raison.",
+      "invoiceSavedTwice": "La facture a été importée sous le numéro {number}, mais {other} dans TimeTrack a le même client, le même montant, la même date et la même note et provient probablement d'une importation interrompue. L'importation n'a modifié aucune des deux. Ouvrez les deux et comparez les lignes et le temps. Si l'une est en trop, supprimez-la si c'est un brouillon, ou établissez un avoir si elle a été envoyée. Si vous avez besoin des deux, vous n'avez rien d'autre à faire, mais l'importation les mentionnera à chaque fois.",
       "refMissing": {
         "client": "Le client {id} n'a pas été importé",
         "project": "Le projet {id} n'a pas été importé",

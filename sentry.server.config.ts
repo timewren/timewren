@@ -4,7 +4,12 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { SENTRY_DATA_COLLECTION } from "@/lib/sentry/data-collection";
-import { scrubBreadcrumb, scrubEventUrls } from "@/lib/sentry/scrub-urls";
+import { idOnlyIntegration } from "@/lib/sentry/id-only";
+import {
+  scrubBeforeSending,
+  scrubBreadcrumb,
+  scrubEventUrls,
+} from "@/lib/sentry/scrub-urls";
 import { resolveSentryEnvironment } from "@/lib/utils/sentry-environment";
 import {
   sentryBrand,
@@ -19,7 +24,7 @@ import {
 // build-tidens værdi ind: beta og prod skal kunne skilles ad ved runtime.
 const runtimeEnv = process.env;
 
-Sentry.init({
+const client = Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
   // Beta og prod kører begge med NODE_ENV=production (#764)
@@ -37,6 +42,8 @@ Sentry.init({
   // Ingen persondata, se lib/sentry/data-collection.ts.
   release: process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined,
   dataCollection: SENTRY_DATA_COLLECTION,
+  // Lægges til standardintegrationerne.
+  integrations: [idOnlyIntegration()],
   // Ingen client reports (optællinger af droppede spans m.m.): kun fejl.
   sendClientReports: false,
 
@@ -62,3 +69,5 @@ Sentry.init({
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
 });
+
+scrubBeforeSending(client);

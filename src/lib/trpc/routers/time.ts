@@ -52,6 +52,12 @@ import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import { inOrgOrOwnLegacy } from "@/lib/enterprise/time-entry-scope";
 import {
+  byName,
+  PROJECT_PROBLEMS,
+  projectOfRow,
+} from "@/lib/imports/project-match";
+import { savedRows } from "@/lib/imports/saved-rows";
+import {
   billableFlagFilter,
   loadUnbilledByClient,
   loadUnbilledSummary,
@@ -1245,12 +1251,11 @@ export const timeRouter = router({
         });
         if (legacy) return asDeduplicatedCreate(legacy);
       }
-      await assertStopNotSuperseded(
-        ctx.db,
-        userId,
-        timerSessionId,
-        resolved.stopId,
-      );
+      await assertStopNotSuperseded(ctx.db, userId, timerSessionId, {
+        stopId: input.stopId,
+        stoppedAt: input.endTime,
+        replayed: input.offlineReplay,
+      });
 
       // Verify project or client belongs to user/org
       let projectName: string | undefined;
@@ -1428,6 +1433,11 @@ export const timeRouter = router({
                 organizationId: ctx.orgId,
                 sessionId: timerSessionId,
                 entryId: mergedSession.entry.id,
+                stop: {
+                  stopId: input.stopId,
+                  stoppedAt: input.endTime,
+                  hours: input.hours,
+                },
                 // Legacy-stoppet er claimet FØR denne transaktion: en
                 // cancelStop der genoptager imellem må afvise gemningen
                 // (CodeRabbit, PR #858) — se markSessionSaved.
@@ -1490,6 +1500,11 @@ export const timeRouter = router({
             organizationId: ctx.orgId,
             sessionId: timerSessionId,
             entryId: entry.id,
+            stop: {
+              stopId: input.stopId,
+              stoppedAt: input.endTime,
+              hours: input.hours,
+            },
             // Se kommentaren ved den anden saveSessionEntry ovenfor.
             requireStatus: legacyStop ? "stopping" : undefined,
           }))
@@ -1784,12 +1799,10 @@ export const timeRouter = router({
           deduplicated: true,
         };
       }
-      await assertStopNotSuperseded(
-        ctx.db,
-        userId,
-        continuingSession?.id,
-        input.data.stopId,
-      );
+      await assertStopNotSuperseded(ctx.db, userId, continuingSession?.id, {
+        stopId: input.data.stopId,
+        stoppedAt: input.data.endTime,
+      });
       // "Fortsæt" fra en timer: den forlængede post skal stadig kunne rumme
       // sit timetal (lib/timer/entry-span.ts) — fx når der er lagt tid til
       // sessionen. En almindelig redigering røres ikke.
@@ -2152,6 +2165,7 @@ export const timeRouter = router({
             organizationId: ctx.orgId,
             sessionId: continuingSession.id,
             entryId: input.id,
+            stop: { stopId: input.data.stopId, stoppedAt: input.data.endTime },
           });
           if (!won) throw new SessionAlreadySavedError();
         }
@@ -4299,22 +4313,11 @@ export const timeRouter = router({
           : eq(clients.userId, userId),
       });
 
-      // Create lookup maps (case-insensitive)
-      const projectMap = new Map<
-        string,
-        { id: string; clientId: string | null }
-      >();
-      for (const p of userProjects) {
-        projectMap.set(p.name.toLowerCase(), {
-          id: p.id,
-          clientId: p.clientId,
-        });
-      }
-
-      const clientMap = new Map<string, string>();
-      for (const c of userClients) {
-        clientMap.set(c.name.toLowerCase(), c.id);
-      }
+      const projectsNamed = byName(userProjects);
+      const clientsNamed = byName(userClients);
+      const defaultProject = userProjects.find(
+        (p) => p.id === input.defaultProjectId,
+      );
 
       const results = {
         imported: 0,
@@ -4354,6 +4357,7 @@ export const timeRouter = router({
                 hours: true,
                 description: true,
                 projectId: true,
+                clientId: true,
               },
             })
           : [];
@@ -4362,11 +4366,19 @@ export const timeRouter = router({
       // DB-siden læser `numeric(5,2)` som "7.50", input-siden et zod-tal 7.5 —
       // uden fælles form matchede nøglen aldrig, og en genimport med "spring
       // dubletter" oprettede (og fakturerede) hver post igen.
+      const existing = existingEntries.map((e) => ({
+        key: `${toCopenhagenDateStr(e.date)}-${hoursKey(e.hours)}-${e.description}-${e.projectId || ""}`,
+        projectId: e.projectId,
+        clientId: e.clientId,
+      }));
       const existingKeys = new Set(
-        existingEntries.map(
-          (e) =>
-            `${toCopenhagenDateStr(e.date)}-${hoursKey(e.hours)}-${e.description}-${e.projectId || ""}`,
-        ),
+        existing.map((e) => `${e.key}-${e.clientId || ""}`),
+      );
+      const keysOfAnyClient = new Set(existing.map((e) => e.key));
+      // Tid på et projekt uden kunde blev før gemt uden filens kunde. Hver gemt
+      // række svarer kun for én kunde.
+      const withoutClient = savedRows(
+        existing.filter((e) => e.projectId && !e.clientId).map((e) => e.key),
       );
 
       for (let i = 0; i < input.entries.length; i++) {
@@ -4386,27 +4398,45 @@ export const timeRouter = router({
             continue;
           }
 
-          // Match project by name
-          let projectId: string | null = input.defaultProjectId || null;
-          let clientId: string | null = null;
-
-          if (entry.projectName) {
-            const projectMatch = projectMap.get(
-              entry.projectName.toLowerCase(),
-            );
-            if (projectMatch) {
-              projectId = projectMatch.id;
-              clientId = projectMatch.clientId;
-            }
+          // Samme projektnavn kan findes hos flere kunder, så kunden i filen
+          // afgør det. Er det ikke entydigt, meldes rækken: timer må ikke ende
+          // på en forkert kunde.
+          const clientIds = entry.clientName
+            ? clientsNamed(entry.clientName).map((c) => c.id)
+            : null;
+          const named = projectOfRow(
+            entry.projectName ? projectsNamed(entry.projectName) : [],
+            clientIds,
+          );
+          if (named.problem) {
+            results.errors.push({
+              row: i + 1,
+              error: await tr("serverErrors", PROJECT_PROBLEMS[named.problem], {
+                project: entry.projectName ?? "",
+                client: entry.clientName ?? "",
+              }),
+            });
+            continue;
           }
-
-          // If no project matched but we have client name, try to find client
-          if (!projectId && entry.clientName) {
-            const clientMatch = clientMap.get(entry.clientName.toLowerCase());
-            if (clientMatch) {
-              clientId = clientMatch;
-            }
+          // Standardprojektet bruges ikke, når rækken har en anden af vores kunder
+          const project =
+            named.project ??
+            (defaultProject &&
+              projectOfRow(
+                [defaultProject],
+                clientIds?.length ? clientIds : null,
+              ).project);
+          if (!project?.clientId && clientIds && clientIds.length > 1) {
+            results.errors.push({
+              row: i + 1,
+              error: await tr("serverErrors", "time.importClientSeveral", {
+                client: entry.clientName ?? "",
+              }),
+            });
+            continue;
           }
+          const projectId = project?.id ?? null;
+          const clientId = project?.clientId ?? clientIds?.[0] ?? null;
 
           // Must have either project or client
           if (!projectId && !clientId) {
@@ -4421,8 +4451,19 @@ export const timeRouter = router({
           }
 
           // Check for duplicates
-          const entryKey = `${entryDateStr}-${hoursKey(entry.hours)}-${entry.description}-${projectId || ""}`;
-          if (input.skipDuplicates && existingKeys.has(entryKey)) {
+          const key = `${entryDateStr}-${hoursKey(entry.hours)}-${entry.description}-${projectId || ""}`;
+          const entryKey = `${key}-${clientId || ""}`;
+          // Har projektet selv en kunde, er projektet nok: kunden kan være skiftet
+          // siden. Ellers kan flere kunder have ens tid.
+          const clientMatters = clientId && !project?.clientId;
+          if (
+            input.skipDuplicates &&
+            (existingKeys.has(entryKey) ||
+              (clientMatters
+                ? withoutClient.take(key)
+                : keysOfAnyClient.has(key)))
+          ) {
+            existingKeys.add(entryKey);
             results.skipped++;
             continue;
           }

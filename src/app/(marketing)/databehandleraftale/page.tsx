@@ -73,7 +73,8 @@ export default function DatabehandleraftalePage() {
             >
               Tillid og data
             </Link>
-            .
+            . Dér står også, hvad der sker med mails: Resend sender dem fra
+            Irland og gemmer dem i USA, også indholdet.
           </p>
 
           <article className="mt-8 rounded-xl border border-gray-200 bg-white p-5 sm:p-8">

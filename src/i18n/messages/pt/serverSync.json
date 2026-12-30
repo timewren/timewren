@@ -153,6 +153,9 @@
       "invoiceNotFound": "A fatura {id} não existe",
       "creditNoteAmount": "Uma nota de crédito tem de ter um montante igual ou inferior a 0",
       "invoiceIsDraft": "A fatura {id} é um rascunho e não pode ser creditada",
+      "invoiceAlreadySaved": "Não foi criada uma nova fatura. {number} no TimeTrack tem o mesmo cliente, montante, data e nota e provém provavelmente de uma importação interrompida. Abra {number} e verifique se as linhas e o tempo estão lá. Se estiver correta, não precisa de fazer mais nada, mas a importação irá mencioná-la todas as vezes. Se não precisar dela, elimine o rascunho, ou credite-a se já foi enviada. Depois, a fatura pode ser importada.",
+      "invoiceDiffers": "A fatura foi importada anteriormente, mas {number} tem no TimeTrack um estado ou montante diferente do da aplicação ou não tem linhas. A importação não altera uma fatura já importada, e um rascunho eliminado não volta a ser importado. Abra {number} e corrija-a aí se a aplicação estiver certa.",
+      "invoiceSavedTwice": "A fatura foi importada como {number}, mas {other} no TimeTrack tem o mesmo cliente, montante, data e nota e provém provavelmente de uma importação interrompida. A importação não alterou nenhuma das duas. Abra ambas e compare as linhas e o tempo. Se uma estiver a mais, elimine-a se for um rascunho, ou credite-a se já foi enviada. Se precisar das duas, não precisa de fazer mais nada, mas a importação irá mencioná-las todas as vezes.",
       "refMissing": {
         "client": "O cliente {id} não foi importado",
         "project": "O projeto {id} não foi importado",

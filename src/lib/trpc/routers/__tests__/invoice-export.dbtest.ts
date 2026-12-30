@@ -367,7 +367,8 @@ describe.skipIf(!enabled)("invoice exports", () => {
 
     it("logs a provider error and leaves the invoice free to export again", async () => {
       const { acc, invoice } = await seedWorld();
-      overrides = { [failOn]: { status: 422, body: { message: "Afvist" } } };
+      const body = { errorCode: "E1", message: "Afvist" };
+      overrides = { [failOn]: { status: 422, body } };
       await expect(run(acc, invoice.id)).rejects.toThrow();
       expect((await stored(invoice.id))?.[column]).toBeNull();
       expect(await exportLogs(acc, provider)).toEqual(["error"]);

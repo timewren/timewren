@@ -3,12 +3,17 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getContrastRatio, mixHex } from "@/lib/color-contrast";
-import { RAW_SITE_MESSAGES } from "../timewren-site-copy";
+import { LEGAL_LAST_UPDATED, RAW_SITE_MESSAGES } from "../timewren-site-copy";
 import {
   siteMetadata,
   siteRobotsTxt,
   siteSitemapXml,
 } from "../timewren-site-meta";
+
+const longDate = (tag: string, day: string) =>
+  new Intl.DateTimeFormat(tag, { dateStyle: "long", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
 
 vi.mock("next/font/google", () => ({
   Bricolage_Grotesque: () => ({ variable: "display" }),
@@ -323,14 +328,14 @@ describe("sider", () => {
       "en",
       "privacy/",
       "Privacy policy",
-      "December 22, 2026",
+      longDate("en", LEGAL_LAST_UPDATED.privacy),
       "12. Self-hosted",
     ],
     [
       "da",
       "privacy/",
       "Privatlivspolitik",
-      "22. december 2026",
+      longDate("da-DK", LEGAL_LAST_UPDATED.privacy),
       "12. Selvhost",
     ],
     ["en", "terms/", "Terms of service", "December 22, 2026", "Article 28"],
@@ -340,7 +345,9 @@ describe("sider", () => {
     async (l, p, title, date, marker) => {
       const html = await render(p, l);
       expect(html).toContain(`<h1>${title}</h1>`);
-      expect(html).toContain(`<time dateTime="2026-12-22">`);
+      expect(html).toContain(
+        `<time dateTime="${LEGAL_LAST_UPDATED[p === "terms/" ? "terms" : "privacy"]}">`,
+      );
       expect(html).toContain(date);
       expect(html).toContain(marker);
       expect(html).toContain("Mahope");
@@ -358,15 +365,15 @@ describe("sider", () => {
       const html = await render("privacy/", l);
       for (const name of [
         "Hetzner Online GmbH",
-        "Resend, Inc.",
+        "Resend (Plus Five Five, Inc.",
         "RevenueCat, Inc.",
         "Sentry",
         "Discord Inc.",
-        "Nürnberg",
+        "Tyskland",
         "Helsinki",
       ]) {
         expect(html, `${l}: ${name}`).toContain(
-          name === "Nürnberg" && l === "en" ? "Nuremberg" : name,
+          name === "Tyskland" && l === "en" ? "Germany" : name,
         );
       }
     }

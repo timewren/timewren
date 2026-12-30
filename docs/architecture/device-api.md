@@ -322,6 +322,24 @@ lokale referencer (`clientLocalId`, `projectLocalId`, `prepaidLocalId`,
   faktura med `lines` oprettes som kladde, linjerne gemmes med web's
   `saveLines` (linjens `entryLocalId` knytter posten), og den udstedes
   bagefter; linjernes sum skal være `amount`.
+- Fakturaen, dens linjer og tid og koblingen til det lokale id gemmes i én
+  transaktion; webhooks og mails sendes bagefter. Fejler udstedelsen eller
+  "betalt" (fx en post uden pris), findes fakturaen, og næste import prøver
+  igen (`invoice_pending` i `device_import_map`). Når det er lykkedes, ændrer
+  en ny import ikke fakturaen, heller ikke dens tid eller status. Er den en
+  kladde eller ubetalt, men ikke i appen, eller mangler kladden sine linjer,
+  står det i `errors`. Er beløbet på en kladde, der mangler sin status,
+  rettet i TimeTrack, udstedes den ikke, og det står også i `errors`.
+- En faktura, der findes, men stadig mangler sin status, tæller som
+  `created`, også ved dry-run: desktop-appen lader kun brugeren importere,
+  når dry-run finder noget nyt.
+- `errors` er både fejl og beskeder. Kun fejl tæller i `failed`. En faktura,
+  der findes i forvejen og kun har en besked, tæller som `existing`.
+- Findes der en faktura uden kobling med samme kunde, beløb, dato og note
+  (fra en import, der blev afbrudt før #1732), oprettes der ikke en til.
+  Beskeden nævner dens nummer, og den ændres ikke. Er den slettet eller
+  krediteret, importeres fakturaen. Findes den ved siden af en koblet, ældre
+  end den og med samme rigtige lokale nummer, nævnes begge.
 - En kreditnota (beløb ≤ 0) med `creditNoteForLocalId` (den originale
   lokale faktura) bliver en rigtig kreditnota via web's
   `createCreditNote`: nummer fra serien, originalens linjer negeret,

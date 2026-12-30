@@ -198,7 +198,13 @@ describe.skipIf(!enabled)("invoice tools", () => {
 
   it("creates a draft with lines, once per key, and edits the lines", async () => {
     const { account, clientId, key } = await setup();
-    const args = { clientId, lines, idempotencyKey: randomUUID() };
+    const args = {
+      clientId,
+      lines,
+      issueDate: "2026-12-01",
+      dueDate: "2026-12-31",
+      idempotencyKey: randomUUID(),
+    };
     const first = await mcpTool(key, "create_invoice", args);
     expect(first.text).toContain('"status":"draft"');
     expect(first.data).toMatchObject({ status: "draft", amount: "6275.00" });
@@ -218,12 +224,18 @@ describe.skipIf(!enabled)("invoice tools", () => {
       quantity: 1,
       unitPrice: -275,
     });
-    expect(added.data.amount).toBe("6000.00");
+    expect(added.data).toMatchObject({
+      amount: "6000.00",
+      dueDate: "2026-12-31",
+    });
     const removed = await mcpTool(key, "remove_invoice_line", {
       invoiceId: first.data.id,
       lineId: added.data.lines[0].id,
     });
-    expect(removed.data.amount).toBe("1000.00");
+    expect(removed.data).toMatchObject({
+      amount: "1000.00",
+      dueDate: "2026-12-31",
+    });
   });
 
   it("refuses figures the invoice cannot show, so every line adds up", async () => {
@@ -424,6 +436,35 @@ describe.skipIf(!enabled)("task and project tools", () => {
       status: "completed",
     });
     expect(updated.data).toEqual({ ...data, status: "completed" });
+  });
+
+  it("sets, keeps and clears the project terms and invoice text", async () => {
+    const { clientId, key } = await setup();
+    const { data } = await mcpTool(key, "create_project", {
+      name: "Opgave",
+      clientId,
+      paymentTermsDays: 45,
+      invoiceNote: "Order 1001",
+    });
+    expect(data).toMatchObject({
+      paymentTermsDays: 45,
+      invoiceNote: "Order 1001",
+    });
+    const renamed = await mcpTool(key, "update_project", {
+      id: data.id,
+      name: "Opgave to",
+    });
+    expect(renamed.data).toEqual({ ...data, name: "Opgave to" });
+    const cleared = await mcpTool(key, "update_project", {
+      id: data.id,
+      paymentTermsDays: null,
+      invoiceNote: null,
+    });
+    expect(cleared.data).toEqual({
+      ...renamed.data,
+      paymentTermsDays: null,
+      invoiceNote: null,
+    });
   });
 });
 

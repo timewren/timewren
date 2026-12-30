@@ -4,6 +4,7 @@
   "kalender.fejl.start": "Ugyldig klokkeslett, f.eks. 9:30",
   "kalender.fejl.slut": "Ugyldig klokkeslett, f.eks. 11:00",
   "kalender.fejl.slut_foer_start": "Slutt må være etter start",
+  "kalender.fejl.aendret_imens": "Tidene på posten er endret siden du åpnet den. Lukk den og åpne den igjen for å rette de nye tidene",
   "kalender.periode.uge": "Uke {uge} · {fra} - {til} {aar}",
   "kalender.ukendt_kunde": "Ukjent kunde",
   "kalender.valg.intet_projekt": "Ikke noe prosjekt",

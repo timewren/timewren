@@ -22,9 +22,9 @@ Disse variabler er valgfrie:
 | Variabel | Standard | Betydning |
 | --- | --- | --- |
 | `CVR_API_TIMEOUT_MS` | `10000` | Timeout for forespørgsler til cvrapi.dk i millisekunder |
-| `CVR_SERVICE_API_KEY` | tom | Nøgle til en alternativ CVR-tjeneste. Når den er sat, spørges den tjeneste først |
+| `CVR_SERVICE_API_KEY` | tom | Nøgle til en alternativ CVR-tjeneste. Når den er sat, spørges kun den tjeneste |
 | `CVR_SERVICE_URL` | tjenesten, som TimeWrens vedligeholdere driver | Basis-URL for den alternative tjeneste |
 
-Den alternative tjeneste prøves først med en timeout på 3 sekunder. Fejler den, eller kan den ikke nås, falder TimeWren tilbage til cvrapi.dk. Medmindre du har fået en nøgle til en tjeneste, lader du `CVR_SERVICE_API_KEY` være tom.
+Med en nøgle sendes intet til cvrapi.dk. Svarer den alternative tjeneste ikke inden for 3 sekunder, eller fejler den, får du besked om at prøve igen eller udfylde felterne selv. Medmindre du har fået en nøgle til en tjeneste, lader du `CVR_SERVICE_API_KEY` være tom.
 
-> **Bemærk:** Et opslag sender det nummer eller den tekst, du har skrevet, til den tjeneste, der svarer (som standard cvrapi.dk). Du kan altid indtaste virksomhedsoplysningerne i hånden.
+> **Bemærk:** Et opslag sender det nummer eller den tekst, du har skrevet, til én tjeneste: den alternative, når der er en nøgle, ellers cvrapi.dk. Du kan altid indtaste virksomhedsoplysningerne i hånden.

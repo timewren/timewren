@@ -25,7 +25,7 @@
     "server": "Der skete en fejl hos TimeTrack. Prøv igen om lidt.",
     "serverWithId": "Der skete en fejl hos TimeTrack. Skriv fejl-id {id} til mig, hvis det bliver ved.",
     "copyFailed": "Teksten blev ikke kopieret. Din browser gav ikke adgang til udklipsholderen. Markér teksten, og kopiér den selv.",
-    "signOutFailed": "Du er stadig logget ind. Serveren kunne ikke nås, så tjek din forbindelse, før du går fra computeren.",
+    "signOutFailed": "Du er stadig logget ind. Log ud virkede ikke. Tjek din forbindelse, og prøv igen, før du går fra computeren.",
     "validation": "Nogle felter er ikke udfyldt korrekt. Tjek dem, og prøv igen.",
     "unauthorized": "Du er ikke logget ind længere. Log ind igen.",
     "forbidden": "Du har ikke adgang til at gøre dette.",
@@ -158,6 +158,9 @@
       "invoiceNotFound": "Faktura {id} findes ikke",
       "creditNoteAmount": "En kreditnota skal have et beløb på 0 eller derunder",
       "invoiceIsDraft": "Faktura {id} er en kladde og kan ikke krediteres",
+      "invoiceAlreadySaved": "Der er ikke oprettet en ny faktura. {number} i TimeTrack har samme kunde, beløb, dato og note og er sandsynligvis fra en import, der blev afbrudt. Åbn {number}, og se, om linjerne og tiden er med. Er den rigtig, skal du ikke gøre mere, men importen nævner den hver gang. Skal den ikke bruges, så slet kladden, eller krediter den, hvis den er sendt. Derefter kan fakturaen importeres.",
+      "invoiceDiffers": "Fakturaen er importeret tidligere, men {number} i TimeTrack har en anden status, et andet beløb eller en anden dato end i appen eller mangler linjer. Importen ændrer ikke en faktura, der allerede er importeret, og en slettet kladde importeres ikke igen. Åbn {number}, og ret den dér, hvis appen har ret.",
+      "invoiceSavedTwice": "Fakturaen er importeret som {number}, men {other} i TimeTrack har samme kunde, beløb, dato og note og er sandsynligvis fra en import, der blev afbrudt. Importen har ikke ændret nogen af dem. Åbn begge, og sammenlign linjer og tid. Er den ene for meget, så slet den, hvis den er en kladde, eller krediter den, hvis den er sendt. Skal du bruge begge, skal du ikke gøre mere, men importen nævner dem hver gang.",
       "refMissing": {
         "client": "Kunde {id} blev ikke importeret",
         "project": "Projekt {id} blev ikke importeret",
@@ -286,7 +289,14 @@
       "invalidManagerEmail": "Ugyldig leder-email: \"{value}\"",
       "headerEntries": "Header-rækken skal indeholde kolonnerne \"email\" (eller \"medarbejder\"), \"dato\" og \"timer\"",
       "invalidDate": "Ugyldig dato: \"{value}\" (brug ÅÅÅÅ-MM-DD)",
-      "invalidHours": "Ugyldigt timetal: \"{value}\" (0-24)"
+      "invalidHours": "Ugyldigt timetal: \"{value}\" (0-24)",
+      "hoursUnclear": "Ugyldige timer: \"{value}\"",
+      "descriptionMissing": "Beskrivelse mangler",
+      "atLine": "Linje {line}: {message}",
+      "wrongFieldCount": "{found} felter, men der er {expected} kolonner. Linjen er ikke med.",
+      "openQuote": "Et citationstegn mangler sin afslutning. Linjen er ikke med.",
+      "openQuoteRest": "Et citationstegn mangler sin afslutning. Linjen og resten af filen er ikke med.",
+      "textTooLong": "\"{column}\" er på {length} tegn. Der er plads til {max}."
     },
     "period": {
       "pickBoth": "Vælg både fra- og til-dato",

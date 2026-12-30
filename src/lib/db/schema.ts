@@ -7670,7 +7670,8 @@ export const deviceImportMap = pgTable(
     organizationId: text("organization_id")
       .references(() => organizations.id, { onDelete: "cascade" })
       .notNull(),
-    // client | project | prepaid | entry | invoice
+    // client | project | prepaid | task | entry | rule | invoice, og
+    // invoice_pending: fakturaens status mangler at blive sat (ext/import.ts)
     entity: varchar("entity", { length: 16 }).notNull(),
     localId: varchar("local_id", { length: 64 }).notNull(),
     serverId: uuid("server_id").notNull(),

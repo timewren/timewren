@@ -16,6 +16,7 @@ import {
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { seedClient, seedEntry, seedProject } from "../../__tests__/db-seed";
 import { type Account, deviceCaller, seedAccount, webCaller } from "./fixture";
 
 const enabled = process.env.TT_DB_TESTS === "1";
@@ -404,6 +405,48 @@ describe.skipIf(!enabled)("kladde kun med kundens egne poster", () => {
       columns: { isBilled: true, invoiceId: true },
     });
     expect(foreign).toEqual({ isBilled: false, invoiceId: null });
+  });
+
+  it("saveLines viser forfaldsdatoen, som ikke følger tiden", async () => {
+    const acc = await seedAccount("solo");
+    const api = deviceCaller().extension.invoices;
+    const client = await seedClient(acc, { paymentTermsDays: 8 });
+    const entryOf = async (paymentTermsDays: number | null) => {
+      const project = await seedProject(acc, client.id, { paymentTermsDays });
+      return seedEntry(acc, { clientId: client.id, projectId: project.id });
+    };
+    const [first, other] = [await entryOf(null), await entryOf(45)];
+    const { invoice } = await api.createDraft({
+      token: acc.token,
+      data: { clientId: client.id, timeEntryIds: [first.id] },
+    });
+    // Kundens 8 dage
+    const { issueDate, dueDate } = invoice;
+    expect(Number(dueDate) - Number(issueDate)).toBe(8 * 86_400_000);
+
+    // Al tiden er nu fra projektet med 45 dage.
+    const saved = await api.saveLines({
+      token: acc.token,
+      data: {
+        invoiceId: invoice.id,
+        lines: [
+          {
+            description: "Arbejde",
+            quantity: "1.00",
+            unitPrice: "400.00",
+            timeEntryId: other.id,
+            sortOrder: 0,
+          },
+        ],
+      },
+    });
+    expect(saved).toEqual({ success: true, invoiceDueDate: dueDate });
+    const row = await db.query.invoices.findFirst({
+      where: eq(invoices.id, invoice.id),
+      with: { timeEntries: true },
+    });
+    expect(row?.timeEntries.map((e) => e.id)).toEqual([other.id]);
+    expect(row?.dueDate).toEqual(dueDate);
   });
 
   it("en post med kunden kun på projektet kan stadig faktureres", async () => {

@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Ausstellungsdatum *",
     "dueDate": "Fälligkeitsdatum",
-    "dueDateHint": "Leer = automatisch aus den Zahlungsbedingungen des Kunden (sonst Vorlage/14 Tage)",
+    "dueDateHint": "Leer = automatisch aus den Zahlungsbedingungen des Projekts oder Kunden (sonst Vorlage/14 Tage)",
     "template": "Rechnungsvorlage",
     "defaultTemplate": "Standardvorlage",
     "defaultSuffix": " (Standard)",
@@ -412,7 +412,7 @@
     "defaultTemplate": "Standardvorlage",
     "templateOption": "{name} ({rate} % MwSt.)",
     "paymentDays": "Zahlungsfrist (Tage)",
-    "paymentDaysHint": "Leer = Zahlungsbedingungen des Kunden",
+    "paymentDaysHint": "Leer = Zahlungsbedingungen des Projekts oder Kunden",
     "noteLabel": "Hinweis auf der Rechnung (optional)",
     "notePlaceholder": "Z. B. Vereinbarung über technische Partnerschaft, '{måned}'"
   },

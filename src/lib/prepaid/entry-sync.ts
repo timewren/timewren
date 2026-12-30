@@ -167,7 +167,9 @@ export async function applySegmentHours(
   },
   deps: PrepaidCoreDeps = defaultDeps,
 ): Promise<void> {
-  const hours = input.newHours.toFixed(2);
+  // Segmenter på få sekunder tæller 0 minutter, men nogle databaser afviser
+  // en post på 0 timer (check_positive_hours).
+  const hours = Math.max(0.01, input.newHours).toFixed(2);
   // Klienten ændres ikke her — kun timerne. `sameClient` bruger postens EGEN
   // (effektive) kunde for begge sider, så deductHoursCores kunde-tjek
   // valideres mod den rigtige klient i stedet for en tom placeholder

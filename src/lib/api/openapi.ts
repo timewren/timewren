@@ -1025,8 +1025,17 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                       description:
                         "Optional. When omitted, all unbilled billable entries for the client are used. An empty list, or an id that cannot be invoiced, is refused.",
                     },
-                    notes: { type: "string" },
-                    dueDate: { type: "string", format: "date" },
+                    notes: {
+                      type: "string",
+                      description:
+                        "Left out or empty: the invoice text of the project when all the time is from one project",
+                    },
+                    dueDate: {
+                      type: "string",
+                      format: "date",
+                      description:
+                        "Left out: the payment terms of the project when all the time is from one project, otherwise the client's, the template's or 14 days",
+                    },
                     dryRun: {
                       type: "boolean",
                       description:
@@ -1062,7 +1071,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
           tags: ["Invoices"],
           summary: "Send an invoice by email",
           description:
-            "Sends a draft invoice to the client. An invoice that is not a draft is refused with 409 unless the body says resend: true. API and MCP sends share a limit of 60 an hour per organization.",
+            "Sends a draft invoice to the client. An invoice that is not a draft is refused with 409 unless the body says resend: true. API and MCP sends share a limit of 60 an hour per organization. `invoiceDueDate` is the due date the client got. A draft dated the day it was created gets today as its invoice date, and the due date moves just as far.",
           security: [{ bearerAuth: [] }],
           parameters: [{ $ref: "#/components/parameters/Id" }],
           requestBody: {
@@ -1091,7 +1100,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
               description: "Invoice sent",
               content: {
                 "application/json": {
-                  schema: { $ref: "#/components/schemas/Success" },
+                  schema: { $ref: "#/components/schemas/InvoiceSuccess" },
                 },
               },
             },
@@ -1194,6 +1203,13 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                             },
                           },
                           amount: { type: "string", example: "1700.00" },
+                          invoiceDueDate: {
+                            type: "string",
+                            format: "date-time",
+                            nullable: true,
+                            description:
+                              "The invoice's due date. It does not follow the lines",
+                          },
                         },
                       },
                     },
@@ -2262,6 +2278,8 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
         post: {
           tags: ["Invoices"],
           summary: "Create an invoice line",
+          description:
+            "The invoice's due date does not change when its lines do; the answer shows it in `invoiceDueDate`. Use `PATCH /api/v1/invoices/{id}` to change it on a draft.",
           security: [{ bearerAuth: [] }],
           parameters: [{ $ref: "#/components/parameters/Id" }],
           requestBody: {
@@ -2283,7 +2301,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                     type: "object",
                     properties: {
                       data: {
-                        $ref: "#/components/schemas/InvoiceLine",
+                        $ref: "#/components/schemas/InvoiceLineChanged",
                       },
                     },
                   },
@@ -2299,6 +2317,8 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
         patch: {
           tags: ["Invoices"],
           summary: "Update an invoice line",
+          description:
+            "The invoice's due date does not change when its lines do; the answer shows it in `invoiceDueDate`. Use `PATCH /api/v1/invoices/{id}` to change it on a draft.",
           security: [{ bearerAuth: [] }],
           parameters: [
             { $ref: "#/components/parameters/Id" },
@@ -2328,7 +2348,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                     type: "object",
                     properties: {
                       data: {
-                        $ref: "#/components/schemas/InvoiceLine",
+                        $ref: "#/components/schemas/InvoiceLineChanged",
                       },
                     },
                   },
@@ -2342,6 +2362,8 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
         delete: {
           tags: ["Invoices"],
           summary: "Delete an invoice line",
+          description:
+            "The invoice's due date does not change when its lines do; the answer shows it in `invoiceDueDate`. Use `PATCH /api/v1/invoices/{id}` to change it on a draft.",
           security: [{ bearerAuth: [] }],
           parameters: [
             { $ref: "#/components/parameters/Id" },
@@ -2357,7 +2379,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
               description: "Invoice line deleted",
               content: {
                 "application/json": {
-                  schema: { $ref: "#/components/schemas/Success" },
+                  schema: { $ref: "#/components/schemas/InvoiceSuccess" },
                 },
               },
             },
@@ -2407,7 +2429,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
             },
             "201": {
               description:
-                "Import operation completed — new time entries were created",
+                "Import operation completed. Rows in `errors` were not saved.",
               content: {
                 "application/json": {
                   schema: {
@@ -2416,8 +2438,27 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                       data: {
                         type: "object",
                         properties: {
-                          created: { type: "integer" },
-                          skipped: { type: "integer" },
+                          imported: { type: "integer" },
+                          skipped: {
+                            type: "integer",
+                            description: "Duplicates that were not saved again",
+                          },
+                          errors: {
+                            type: "array",
+                            description:
+                              "Rows that were not saved, for example because several projects have the name, or the project belongs to another client than the one in the row",
+                            items: {
+                              type: "object",
+                              properties: {
+                                row: {
+                                  type: "integer",
+                                  description:
+                                    "Position in `entries`, starting at 1",
+                                },
+                                error: { type: "string" },
+                              },
+                            },
+                          },
                         },
                       },
                     },
@@ -3080,6 +3121,40 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
             createdAt: { type: "string", format: "date-time" },
           },
         },
+        InvoiceLineChanged: {
+          allOf: [
+            { $ref: "#/components/schemas/InvoiceLine" },
+            {
+              type: "object",
+              properties: {
+                invoiceDueDate: {
+                  type: "string",
+                  format: "date-time",
+                  nullable: true,
+                  description:
+                    "The invoice's due date. It does not follow the lines",
+                },
+              },
+            },
+          ],
+        },
+        InvoiceSuccess: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                success: { type: "boolean" },
+                invoiceDueDate: {
+                  type: "string",
+                  format: "date-time",
+                  nullable: true,
+                  description: "The invoice's due date",
+                },
+              },
+            },
+          },
+        },
         InvoiceLineCreate: {
           type: "object",
           required: ["description", "unitPrice"],
@@ -3597,8 +3672,17 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
               default: "draft",
             },
             issueDate: { type: "string", format: "date" },
-            dueDate: { type: "string", format: "date" },
-            notes: { type: "string" },
+            dueDate: {
+              type: "string",
+              format: "date",
+              description:
+                "Left out: the payment terms of the project when all the time is from one project, otherwise the client's, the template's or 14 days",
+            },
+            notes: {
+              type: "string",
+              description:
+                "Left out or empty: the invoice text of the project when all the time is from one project",
+            },
             timeEntryIds: {
               type: "array",
               items: { type: "string", format: "uuid" },

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportClientBreakdownCSV } from "./csv";
-import { escapeCsv, sanitizeForSpreadsheet } from "./spreadsheet";
+import {
+  escapeCsv,
+  restoreFromSpreadsheet,
+  sanitizeForSpreadsheet,
+} from "./spreadsheet";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -45,12 +49,25 @@ describe("spreadsheet helpers", () => {
     "\t=1",
     "\r=1",
     "  =1",
-  ])("guards %j once", (text) => {
+  ])("guards %j", (text) => {
     expect(sanitizeForSpreadsheet(text)).toBe(`'${text}`);
-    expect(sanitizeForSpreadsheet(sanitizeForSpreadsheet(text))).toBe(
-      `'${text}`,
-    );
     expect(escapeCsv(text, { alwaysQuote: true })).toBe(`"'${text}"`);
+  });
+
+  it.each([
+    ["=1+1", "'=1+1"],
+    ["'=1+1", "''=1+1"],
+    ["''=1+1", "'''=1+1"],
+    ["' =1", "'' =1"],
+    ["'-1+1", "''-1+1"],
+    ["'almindelig tekst", "'almindelig tekst"],
+    ["''", "''"],
+    ["'-5", "'-5"],
+    ["-5", "-5"],
+    ["", ""],
+  ])("exports %j as %j and reads the same text back", (text, exported) => {
+    expect(sanitizeForSpreadsheet(text)).toBe(exported);
+    expect(restoreFromSpreadsheet(exported)).toBe(text);
   });
 });
 

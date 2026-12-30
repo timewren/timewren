@@ -26,9 +26,18 @@ export const SUB_PROCESSORS = [
     outsideEu: false,
     dpa: "Hetzner Online GmbH",
   },
+  { id: "netcup", group: "core", outsideEu: false, dpa: null },
+  { id: "scaleway", group: "core", outsideEu: false, dpa: null },
   { id: "alunta", group: "core", outsideEu: false, dpa: "own" },
   { id: "resend", group: "core", outsideEu: true, dpa: "Resend, Inc." },
   { id: "fejlspor", group: "core", outsideEu: false, dpa: null },
+  {
+    // Kun mobilappen til og med 1.0.2. Fjernes, når den ikke bruges mere.
+    id: "sentry",
+    group: "core",
+    outsideEu: true,
+    dpa: "Functional Software, Inc. / Sentry (USA)",
+  },
   { id: "umami", group: "core", outsideEu: false, dpa: "own" },
   { id: "discord", group: "core", outsideEu: true, dpa: "Discord Inc." },
   { id: "googleAds", group: "core", outsideEu: true, dpa: "own" },

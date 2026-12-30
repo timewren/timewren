@@ -199,9 +199,12 @@ function durationUnitFactor(unit: unknown): number {
   }
 }
 
-/** Afrund til de to decimaler `hours` er deklareret med (decimal 5,2). */
+/**
+ * Afrund til de to decimaler `hours` er deklareret med (decimal 5,2). Nogle få
+ * sekunder bliver 0,01: nogle databaser afviser 0 timer (check_positive_hours).
+ */
 function roundHours(hours: number): string {
-  return hours.toFixed(2);
+  return Math.max(0.01, hours).toFixed(2);
 }
 
 /**
@@ -258,6 +261,8 @@ export function normalizeTimeEntryTiming(
       );
     }
     clean.hours = roundHours(derived);
+  } else if (explicitHours < 0.01) {
+    clean.hours = roundHours(explicitHours);
   }
 
   // hours_mismatch: appen registrerer via en timer. Kan et sendt timetal
@@ -320,7 +325,10 @@ export function deriveHoursForTimeEntryUpdate(
   for (const field of TIME_ENTRY_LOCAL_FIELDS) delete clean[field];
 
   const explicitHours = toPositiveNumber(clean.hours);
-  if (explicitHours !== null && explicitHours > 0) return clean;
+  if (explicitHours !== null && explicitHours > 0) {
+    if (explicitHours < 0.01) clean.hours = roundHours(explicitHours);
+    return clean;
+  }
 
   if (data.startTime === undefined && data.endTime === undefined) {
     if (data.duration === undefined) return clean;

@@ -31,6 +31,7 @@ SMTP_FROM="TimeWren <mail@example.com>"
 | `SMTP_HOST` | Servernavn. Påkrævet til SMTP. |
 | `SMTP_PORT` | Standard er `587`. |
 | `SMTP_SECURE` | `true` betyder implicit TLS. Enhver anden ikke-tom værdi betyder STARTTLS. Er den tom eller ikke sat, er den kun `true` på port 465. |
+| `SMTP_ALLOW_INSECURE_LOGIN` | Er `SMTP_USER` eller `SMTP_PASSWORD` sat, sendes mail kun over TLS. Tilbyder serveren det ikke, stopper afsendelsen, før login og mail er sendt. `true` sender i stedet begge dele ukrypteret. Det frarådes. Uden login virker en server uden TLS, og loggen får en advarsel. |
 | `SMTP_USER`, `SMTP_PASSWORD` | Bruges kun til godkendelse, når `SMTP_USER` er sat. |
 | `SMTP_FROM` | Tilsidesætter afsenderen på alle mails. Anbefales med SMTP, fordi din udbyder som regel kun accepterer bekræftede adresser. |
 
@@ -81,6 +82,8 @@ docker compose logs -f app
 | `[Mail] Ingen mail-transport er sat (RESEND_API_KEY eller SMTP_HOST)...` | Der er ikke konfigureret en transport. Skrives én gang pr. start. |
 | `[Mail:log] Mail suppressed` | Transporten sprang en afsendelse over. Den logger ingen detaljer om mailen. |
 | `[Mail] SMTP-afsendelse fejlede` | SMTP-afsendelsen fejlede. Se din udbyders afsendelseslog for detaljer. |
+| `[Mail] Der kunne ikke oprettes en sikker forbindelse (TLS)...` | Serveren tilbød ikke TLS, eller opstarten af TLS fejlede. Intet er sendt. Brug en port med TLS (587 eller 465), eller se `SMTP_ALLOW_INSECURE_LOGIN`. |
+| `[Mail] SMTP kræver ikke TLS...` | Mails kan blive sendt ukrypteret, fordi der ikke er sat et login, eller fordi `SMTP_ALLOW_INSECURE_LOGIN` er `true`. Skrives én gang pr. start. |
 
 Nogle af disse beskeder er på dansk, fordi de kommer fra samme kodebase som TimeTrack Cloud. Der skrives ingen loglinje ved en vellykket SMTP-afsendelse. Er der ingen fejl, og kommer mailen ikke frem, så tjek spammappen og din udbyders afsendelseslog.
 

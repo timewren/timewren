@@ -63,7 +63,11 @@ if [ "$MIGRATE_ON_START" = "1" ]; then
       node scripts/notify-migration-failure.mjs "$MIGRATION_EXIT_CODE" "$MIGRATE_LOG" || true
       touch "$ALERT_SENT" || true
     fi
-    if [ "$MIGRATION_FAILURE" = "stop" ]; then
+    # REPAIRS_INTERRUPTED_EXIT_CODE in scripts/lib/migration-lock.ts: a table was
+    # in use, for example by a backup, but no migration is missing.
+    if [ "$MIGRATION_EXIT_CODE" = 75 ]; then
+      echo "   No migration is missing, so the app starts."
+    elif [ "$MIGRATION_FAILURE" = "stop" ]; then
       echo "   The app does not start, because MIGRATION_FAILURE=stop. The error is above."
       echo "   - Fix the cause and start again: the migration is retried on every start."
       echo "   - Or go back: set TIMEWREN_VERSION to the version you ran before. The failed"
@@ -71,11 +75,12 @@ if [ "$MIGRATE_ON_START" = "1" ]; then
       echo "   - Or start anyway on the old schema: MIGRATION_FAILURE=continue and"
       echo "     HEALTH_SCHEMA_CHECK=off. Pages can fail."
       exit 1
+    else
+      echo "   /api/health answers 503 while a migration is missing, so a health-checked"
+      echo "   rollout keeps the previous version (HEALTH_SCHEMA_CHECK=off turns it off)."
+      echo "   App will start anyway (incident 2026-08-14: a silent migration failure"
+      echo "   hid the menu for every customer for a week)"
     fi
-    echo "   /api/health answers 503 while a migration is missing, so a health-checked"
-    echo "   rollout keeps the previous version (HEALTH_SCHEMA_CHECK=off turns it off)."
-    echo "   App will start anyway (incident 2026-08-14: a silent migration failure"
-    echo "   hid the menu for every customer for a week)"
   fi
 else
   echo "⏭️  Skipping migrations (set MIGRATE_ON_START=1 to enable)"

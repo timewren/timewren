@@ -43,12 +43,19 @@ actions!(
     ]
 );
 
+/// En besked nederst i vinduet. Kun fejl får rød kant.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UserNotice {
+    pub text: SharedString,
+    pub error: bool,
+}
+
 /// Tæller, der stiger hver gang data er ændret (af en skærm, timeren eller
 /// web via SSE). Skærme lytter med `cx.observe(&ctx.hub, …)` og genindlæser.
 pub struct DataHub {
     pub revision: u64,
     /// Besked til brugeren (fejl fra tray, genveje, palet). Vises af `AppView`.
-    pub notice: Option<SharedString>,
+    pub notice: Option<UserNotice>,
     /// Hvad licensen eller planen tillader (opdateres af `tjenester`).
     pub access: Access,
     /// Spørgsmålene efter en lang pause, mens en timer kørte. Det første
@@ -100,10 +107,13 @@ impl AppCtx {
 
     /// Vis en besked til brugeren (nederst i vinduet, rolle `Alert`).
     pub fn notify_user(&self, msg: impl Into<SharedString>, cx: &mut App) {
-        let msg = msg.into();
-        eprintln!("TT besked: {msg}");
+        self.show_notice(UserNotice { text: msg.into(), error: true }, cx);
+    }
+
+    pub fn show_notice(&self, notice: UserNotice, cx: &mut App) {
+        eprintln!("TT besked: {}", notice.text);
         self.hub.update(cx, |h, cx| {
-            h.notice = Some(msg);
+            h.notice = Some(notice);
             cx.notify();
         });
     }
@@ -542,8 +552,11 @@ impl AppView {
         }
     }
 
-    fn render_notice(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let msg = self.ctx.hub.read(cx).notice.clone()?;
+    fn render_notice(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let UserNotice { text: msg, error } = self.ctx.hub.read(cx).notice.clone()?;
+        // Luft til kanterne (2 × 16), indre luft (2 × 12) og ramme. En lang besked
+        // ruller inden i feltet, så det aldrig bliver højere end vinduet.
+        let max_h = window.viewport_size().height - px(32. + 24. + 2.);
         let b = brand(cx);
         Some(
             ui::el("besked", Role::Alert, msg.clone())
@@ -551,18 +564,32 @@ impl AppView {
                 .bottom(px(16.))
                 .right(px(16.))
                 .max_w(px(460.))
+                // Rul og klik i beskeden må ikke ramme skærmen bagved.
+                .occlude()
                 .flex()
-                .items_center()
+                // "Luk" står øverst og ruller ikke med.
+                .items_start()
                 .gap_3()
                 .p_3()
                 .rounded(px(10.))
                 .bg(b.card)
                 .border_1()
-                .border_color(b.danger)
+                .border_color(if error { b.danger } else { b.primary })
                 .shadow_lg()
                 // min_w_0: teksten må krympe og ombrydes i stedet for at
                 // skubbe beskeden ud over vinduets højre kant.
-                .child(div().flex_1().min_w_0().text_sm().text_color(b.ink).child(msg))
+                .child(
+                    div()
+                        .id("besked-rul")
+                        .test_support()
+                        .flex_1()
+                        .min_w_0()
+                        .max_h(max_h)
+                        .overflow_y_scroll()
+                        .text_sm()
+                        .text_color(b.ink)
+                        .child(div().id("besked-tekst").test_support().child(msg)),
+                )
                 .child(
                     Button::new("besked-luk")
                         .ghost()
@@ -1109,7 +1136,7 @@ impl Render for AppView {
                     .child(div().flex_1().min_h_0().child(current))
                     .child(self.afviste.clone()),
             )
-            .children(self.render_notice(cx))
+            .children(self.render_notice(window, cx))
             .children(
                 self.ctx
                     .hub

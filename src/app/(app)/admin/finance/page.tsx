@@ -85,6 +85,15 @@ export default function FinancePage() {
           skipped: result.skipped,
         }),
       );
+      if (result.withoutOrganization.length > 0)
+        toast.warning(
+          t("sync.withoutOrganization", {
+            list: result.withoutOrganization
+              .map(({ id, reason }) => `${id} (${t(`sync.reason.${reason}`)})`)
+              .join(", "),
+          }),
+          { duration: 60_000 },
+        );
       if (result.errors.length > 0)
         toast.error(t("sync.errors", { count: result.errors.length }));
       handleRefresh();

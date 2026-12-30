@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BrandKey } from "@/lib/brands/registry";
+import { READABLE_PATH } from "@/lib/google-ads-page";
 import { websiteIds } from "@/lib/umami-site";
 
 export function umamiSitesFor(brand: BrandKey | null) {
@@ -173,23 +174,52 @@ export async function getVisitorTimeseries(ids: string[], range: string) {
     .map(([date, visitors]) => ({ date, visitors }));
 }
 
+/** Areas that are one row each, whatever comes after them. */
+const PRIVATE_AREA =
+  /^\/(portal\/t|portal\/timeseddel|portal|r|auth|login|invite|admin|dashboard|api)\/./i;
+
+/**
+ * A page address as the admin sees it. Private pages are grouped under one
+ * name.
+ */
+function shownPage(page: string): string {
+  const path = page.split(/[?#]/, 1)[0];
+  const area = PRIVATE_AREA.exec(path);
+  if (area) return `/${area[1].toLowerCase()}/*`;
+  return READABLE_PATH.test(path) ? path : "/*";
+}
+
+/** Referring pages are grouped by domain. */
+function shownSource(source: string): string {
+  const domain = source
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+    .split(/[/?#]/, 1)[0];
+  return !domain || /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(domain)
+    ? domain
+    : "*";
+}
+
 async function breakdown(
   ids: string[],
   range: string,
   type: string,
   limit: number,
+  shown = (name: string) => name,
 ) {
   const rows = await query(ids, "metrics", points, {
     ...period(range),
     type,
-    limit: String(ids.length > 1 ? 500 : limit),
+    // More than we show: rows are grouped below.
+    limit: "500",
   });
-  return combine(rows)
+  return combine(
+    rows.map((site) => site.map(({ x, y }) => ({ x: shown(x ?? ""), y }))),
+  )
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit);
 }
 export async function getTopPages(ids: string[], range: string, limit: number) {
-  return (await breakdown(ids, range, "path", limit)).map(
+  return (await breakdown(ids, range, "path", limit, shownPage)).map(
     ([page, visitors]) => ({ page, visitors }),
   );
 }
@@ -198,7 +228,7 @@ export async function getTrafficSources(
   range: string,
   limit: number,
 ) {
-  return (await breakdown(ids, range, "referrer", limit)).map(
+  return (await breakdown(ids, range, "referrer", limit, shownSource)).map(
     ([source, visitors]) => ({ source: source || "Direkte", visitors }),
   );
 }

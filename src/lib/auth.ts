@@ -121,6 +121,7 @@ import { newOrgRegionMetadata } from "./org/new-org-region";
 import { logOrgAudit } from "./org-audit";
 import { countOrgMembers, resolveOrgSeatPolicy } from "./org-seats";
 import { encryptIdTokenBeforeWrite } from "./security/oauth-token-crypto";
+import { signupAttribution } from "./signup-attribution";
 import { getAllowedDomains, parseOrgMetadata } from "./utils/org-metadata";
 
 // Warn if production is running with localhost base URL
@@ -1706,26 +1707,11 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           try {
             const cookieHeader =
               context?.request?.headers?.get?.("cookie") ?? null;
-            const match = cookieHeader?.match(/tt_attr=([^;]+)/);
-            if (match) {
-              const attr = JSON.parse(decodeURIComponent(match[1])) as {
-                source?: string;
-                medium?: string;
-                campaign?: string;
-                referrer?: string;
-                landingPage?: string;
-                gclid?: string;
-              };
+            const attribution = signupAttribution(cookieHeader);
+            if (attribution) {
               await db
                 .update(schema.users)
-                .set({
-                  attrSource: attr.source ?? null,
-                  attrMedium: attr.medium ?? null,
-                  attrCampaign: attr.campaign ?? null,
-                  attrReferrer: attr.referrer ?? null,
-                  attrLandingPage: attr.landingPage ?? null,
-                  attrGclid: attr.gclid ?? null,
-                })
+                .set(attribution)
                 .where(eq(schema.users.id, user.id));
             }
           } catch (error) {

@@ -66,6 +66,7 @@ import {
   buildUnsubscribeUrl,
 } from "@/lib/email/unsubscribe";
 import { PERSONAL_FROM_EMAIL, resend } from "@/lib/resend";
+import { scrubUrl } from "@/lib/sentry/scrub-urls";
 import { excludeTestUsers } from "@/lib/test-accounts";
 import { parseDbTimestamp } from "@/lib/time/db-timestamp";
 import { rateLimiter } from "@/lib/utils/rate-limiter";
@@ -575,7 +576,12 @@ export const adminUsersRouter = router({
       if (!user) return null;
 
       return {
-        user,
+        user: {
+          ...user,
+          attrLandingPage: user.attrLandingPage
+            ? scrubUrl(user.attrLandingPage)
+            : null,
+        },
         companyProfile: companyProfile ?? null,
         onboarding: onboarding ?? null,
         emailPreferences: emailPrefs ?? null,

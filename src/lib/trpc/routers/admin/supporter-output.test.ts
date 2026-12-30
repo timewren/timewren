@@ -153,7 +153,15 @@ function caller<R extends { createCaller: (ctx: never) => unknown }>(
 ) {
   return router.createCaller({
     db: fakeDb(rows, {
-      users: [{ id: "u1", name: "Jens", createdAt, updatedAt: createdAt }],
+      users: [
+        {
+          id: "u1",
+          name: "Jens",
+          createdAt,
+          updatedAt: createdAt,
+          attrLandingPage: `/portal/t/${"Ab1".repeat(11)}`,
+        },
+      ],
     }),
     session: { user: { id: "staff-1" } },
     headers: new Headers(),
@@ -205,6 +213,15 @@ describe("admin.getUserTimeline", () => {
     expect(out).not.toContain("jens@");
     expect(out).toContain("…@firma.dk");
     expect(out).not.toContain("192.0.2.8");
+  });
+});
+
+describe("admin.getUserAdminProfile", () => {
+  it("gives the landing page cleaned", async () => {
+    const out = await caller(adminUsersRouter, "admin").getUserAdminProfile({
+      userId: "u1",
+    });
+    expect(out?.user.attrLandingPage).toBe("/portal/t/[Filtered]");
   });
 });
 

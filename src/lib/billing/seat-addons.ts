@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import {
   AluntaApiError,
   type AluntaInvoice,
@@ -206,6 +206,112 @@ export function paidSeatTotal(
 }
 
 /**
+ * Andre konti med samme ejer eller samme Alunta-kunde: deres abonnementer må
+ * ikke røres herfra. Med `found` også dem, der er koblet til et af de fundne
+ * abonnementer, selv om kunden mangler på deres række.
+ */
+function loadOtherAccounts(
+  db: Db,
+  owner: SeatAddOnOwner,
+  found: AluntaSubscription[] = [],
+) {
+  return db.query.subscriptions.findMany({
+    where: and(
+      ne(subscriptions.id, owner.id),
+      isNotNull(subscriptions.aluntaSubscriptionId),
+      or(
+        eq(subscriptions.userId, owner.userId),
+        owner.aluntaCustomerId
+          ? eq(subscriptions.aluntaCustomerId, owner.aluntaCustomerId)
+          : undefined,
+        found.length > 0
+          ? inArray(
+              subscriptions.aluntaSubscriptionId,
+              found.map((s) => s.uuid),
+            )
+          : undefined,
+      ),
+    ),
+    columns: {
+      aluntaSubscriptionId: true,
+      aluntaCustomerId: true,
+      organizationId: true,
+    },
+  });
+}
+
+type OtherAccounts = Awaited<ReturnType<typeof loadOtherAccounts>>;
+
+/**
+ * Hvem abonnementet er oprettet til. Kundens id hos Alunta peger på én
+ * organisation, men kunden kan være delt. Så siger det intet om, hvis det er.
+ */
+function externalIdOf(
+  sub: AluntaSubscription,
+  others: OtherAccounts,
+): string | null {
+  const customerShared = others.some(
+    (o) => !o.aluntaCustomerId || o.aluntaCustomerId === sub.customer?.uuid,
+  );
+  return (
+    sub.external_customer_id ||
+    (customerShared ? null : sub.customer?.external_customer_id) ||
+    null
+  );
+}
+
+/**
+ * Kundens egne abonnementer, også planer, som et nyt køb må afløse. Samme
+ * ejerregel som loadSeatAddOns: deles Alunta-kunden med en anden konto, er kun
+ * organisationens eget id og vores egne koblinger bevis. Rækker i samme
+ * organisation er samme konto. `unsure` er dem, vi ikke kan placere. De må
+ * aldrig afløses, og kalderen afviser ikke købet for deres skyld.
+ */
+export async function loadOwnSubscriptions(
+  db: Db,
+  owner: SeatAddOnOwner,
+): Promise<{ own: AluntaSubscription[]; unsure: AluntaSubscription[] }> {
+  const all = await alunta.subscriptions.listAllForCustomer(
+    [owner.organizationId, owner.userId],
+    owner.aluntaCustomerId,
+  );
+  const accounts = await loadOtherAccounts(db, owner, all);
+  const sameAccount = (o: OtherAccounts[number]) =>
+    o.organizationId !== null && o.organizationId === owner.organizationId;
+  const others = accounts.filter((o) => !sameAccount(o));
+  const linked = (list: OtherAccounts, uuid: string) =>
+    list.some((o) => o.aluntaSubscriptionId === uuid);
+  const own: AluntaSubscription[] = [];
+  const unsure: AluntaSubscription[] = [];
+  for (const sub of all) {
+    if (
+      sub.uuid === owner.aluntaSubscriptionId ||
+      linked(accounts.filter(sameAccount), sub.uuid)
+    ) {
+      own.push(sub);
+      continue;
+    }
+    if (linked(others, sub.uuid)) continue;
+    const externalId = externalIdOf(sub, others);
+    const isOwnAccount = externalId === (owner.organizationId ?? owner.userId);
+    // En anden kendt organisations.
+    if (
+      !isOwnAccount &&
+      externalId &&
+      others.some((o) => o.organizationId === externalId)
+    ) {
+      continue;
+    }
+    const isOwn =
+      isOwnAccount ||
+      (others.length === 0 &&
+        (externalId === null || externalId === owner.userId));
+    (isOwn ? own : unsure).push(sub);
+  }
+  return { own, unsure };
+}
+
+/**
  * Slå kundens pladsabonnementer op hos Alunta. Kaster, hvis opslaget fejler:
  * kalderen må aldrig gå ud fra, at der ingen er.
  */
@@ -218,25 +324,7 @@ export async function loadSeatAddOns(
     [owner.organizationId, owner.userId],
     owner.aluntaCustomerId,
   );
-  // Andre konti med samme ejer eller samme Alunta-kunde: deres abonnementer
-  // må ikke røres herfra.
-  const others = await db.query.subscriptions.findMany({
-    where: and(
-      ne(subscriptions.id, owner.id),
-      isNotNull(subscriptions.aluntaSubscriptionId),
-      or(
-        eq(subscriptions.userId, owner.userId),
-        owner.aluntaCustomerId
-          ? eq(subscriptions.aluntaCustomerId, owner.aluntaCustomerId)
-          : undefined,
-      ),
-    ),
-    columns: {
-      aluntaSubscriptionId: true,
-      aluntaCustomerId: true,
-      organizationId: true,
-    },
-  });
+  const others = await loadOtherAccounts(db, owner);
   const linkedElsewhere = new Set(others.map((o) => o.aluntaSubscriptionId));
   const otherOrgs = new Set(others.map((o) => o.organizationId));
 
@@ -257,15 +345,7 @@ export async function loadSeatAddOns(
       continue;
     }
     if (linkedElsewhere.has(sub.uuid)) continue;
-    // Kundens id hos Alunta peger på én organisation, men kunden kan være delt.
-    // Så siger det intet om, hvis pladserne er.
-    const customerShared = others.some(
-      (o) => !o.aluntaCustomerId || o.aluntaCustomerId === sub.customer?.uuid,
-    );
-    const externalId =
-      sub.external_customer_id ||
-      (customerShared ? null : sub.customer?.external_customer_id) ||
-      null;
+    const externalId = externalIdOf(sub, others);
     const isOwnOrg = externalId === (owner.organizationId ?? owner.userId);
     if (!isOwnOrg && externalId && otherOrgs.has(externalId)) continue;
     // Bruger-id'et og Alunta-kunden kan dække flere organisationer. Så er kun
@@ -440,16 +520,17 @@ export function boughtSeats(
  * nyt køb betale den samme periode én gang til. Er købet betalt, men Aluntas
  * besked ikke behandlet endnu, løber de gamle pladser stadig; de tælles ikke med.
  * Har kunden stoppet pladserne, og mangler stoppet at lande, fortsætter de ikke,
- * og så er svaret nej. Kaster, hvis et opslag fejler.
+ * og så er svaret nej. `own` er de abonnementer, købet må afløse, så det, der
+ * afløses, og det, der tælles, altid er det samme. Kaster, hvis opslaget fejler.
  */
 export async function alreadyRenews(
   db: Db,
-  owner: SeatAddOnOwner,
+  own: AluntaSubscription[],
   wanted: { planId: string; quantity: number },
 ): Promise<boolean> {
-  const addOns = await loadSeatAddOns(db, owner);
-  const current = addOns.renewing.filter(
-    (s) => !purchaseReplacing(addOns, s.uuid),
+  const live = own.filter((s) => isLiveAluntaStatus(s.status));
+  const current = live.filter(
+    (s) => isSeats(s) && !live.some((p) => names(p, s.uuid)),
   );
   if (
     current.some((s) => s.plan?.uuid !== wanted.planId) ||

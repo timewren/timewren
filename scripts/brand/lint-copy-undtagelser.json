@@ -18,6 +18,12 @@
     "grund": "Komponenter, der kun bruges af driftssiderne under src/app/admin (ImpersonationBanner vises kun for en admin, der er logget ind som en bruger)."
   },
   {
+    "fil": "src/components/settings/DataImportWizard.tsx",
+    "regel": "klient",
+    "tekst": "Klient",
+    "grund": "Kolonne-alias, der matches mod overskrifter i brugerens importerede CSV. Gamle eksporter har en \"Klient\"-kolonne, så aliasset skal blive."
+  },
+  {
     "fil": "src/app/(marketing)/integrations/ai/page.tsx",
     "regel": "klient",
     "tekst": "MCP-klienter",

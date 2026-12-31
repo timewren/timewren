@@ -8,7 +8,7 @@ import {
   FileWarning,
   Upload,
 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -19,18 +19,12 @@ import {
 import { useImportCheck } from "@/components/import/useImportCheck";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { Modal } from "@/components/ui/Modal";
-import type { Locale } from "@/i18n/config";
 import type { ImportClient } from "@/lib/imports/client-groups";
-import {
-  IMPORT_FIELDS,
-  type ImportType,
-  matchColumns,
-} from "@/lib/imports/columns";
-import { jsonNumberText } from "@/lib/imports/values";
-import { lineText, parseCSV } from "@/lib/utils/csv-import";
+import { parseCSV } from "@/lib/utils/csv-import";
 import { trpc } from "@/providers/trpc-provider";
 
-type ImportDataType = Exclude<ImportType, "timeEntries">;
+type ImportDataType =
+  "clients" | "projects" | "tasks" | "invoices" | "prepaidPackages";
 
 interface DataImportWizardProps {
   file: File;
@@ -54,32 +48,94 @@ const TYPE_REQUIRED_FIELDS: Record<ImportDataType, string[]> = {
   ],
 };
 
-const NUMBER_FIELDS = [
+const FIELD_KEYS = [
+  "name",
+  "email",
+  "phone",
+  "company",
+  "address",
+  "city",
+  "postalCode",
+  "country",
+  "cvrNumber",
+  "notes",
   "defaultHourlyRate",
+  "description",
+  "clientName",
   "hourlyRate",
   "fixedPrice",
+  "status",
+  "title",
+  "projectName",
+  "priority",
+  "deadline",
+  "estimatedMinutes",
+  "invoiceNumber",
   "amount",
+  "issueDate",
+  "dueDate",
+  "paidDate",
   "totalHours",
   "usedHours",
-  "estimatedMinutes",
+  "purchaseDate",
+  "expiryDate",
 ];
 
-function ErrorList({ errors }: { errors?: string[] }) {
-  const t = useTranslations("settingsData.wizard");
-  if (!errors?.length) return null;
-  return (
-    <div className="max-h-32 overflow-auto rounded-lg bg-red-50 dark:bg-red-900/20 p-3">
-      <p className="text-xs font-medium text-red-800 dark:text-red-300 mb-1">
-        {t("errorsLabel")}
-      </p>
-      {errors.map((err, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two rows can have the same error, and the list never changes order
-        <p key={i} className="text-xs text-red-700 dark:text-red-400">
-          {err}
-        </p>
-      ))}
-    </div>
-  );
+// Known header aliases for auto-mapping
+const HEADER_ALIASES: Record<string, string[]> = {
+  name: ["Navn", "Name", "navn"],
+  email: ["Email", "E-mail", "email"],
+  phone: ["Telefon", "Phone", "telefon", "Tlf"],
+  company: ["Virksomhed", "Company", "Firma", "virksomhed"],
+  cvrNumber: ["CVR", "cvr", "CVR-nummer", "cvr_number"],
+  address: ["Adresse", "Address", "adresse"],
+  city: ["By", "City", "by"],
+  postalCode: ["Postnr", "Postal Code", "postnr", "postal_code"],
+  country: ["Land", "Country", "land"],
+  notes: ["Noter", "Notes", "noter"],
+  defaultHourlyRate: ["Timepris", "Standard timepris", "Rate", "hourly_rate"],
+  title: ["Titel", "Title", "titel"],
+  description: ["Beskrivelse", "Description", "beskrivelse"],
+  clientName: ["Klient", "Client", "Kunde", "klient"],
+  projectName: ["Projekt", "Project", "projekt"],
+  hourlyRate: ["Timepris", "Hourly Rate", "hourly_rate"],
+  fixedPrice: ["Fast pris", "Fixed Price", "fixed_price"],
+  status: ["Status", "status"],
+  priority: ["Prioritet", "Priority", "prioritet"],
+  deadline: ["Deadline", "deadline"],
+  invoiceNumber: ["Fakturanummer", "Invoice Number", "invoice_number"],
+  amount: ["Beløb", "Amount", "beløb"],
+  issueDate: ["Udstedelsesdato", "Issue Date", "issue_date"],
+  dueDate: ["Forfaldsdato", "Due Date", "due_date"],
+  paidDate: ["Betalt dato", "Paid Date", "paid_date"],
+  totalHours: ["Total timer", "Total Hours", "total_hours"],
+  usedHours: ["Brugt timer", "Used Hours", "used_hours"],
+  purchaseDate: ["Købsdato", "Purchase Date", "purchase_date"],
+  expiryDate: ["Udløbsdato", "Expiry Date", "expiry_date"],
+};
+
+function autoMapHeaders(
+  csvHeaders: string[],
+  dataType: ImportDataType,
+): Record<string, string> {
+  const mapping: Record<string, string> = {};
+  const allFields = [...TYPE_REQUIRED_FIELDS[dataType], ...FIELD_KEYS];
+
+  for (const field of new Set(allFields)) {
+    const aliases = HEADER_ALIASES[field] || [field];
+    const matchedHeader = csvHeaders.find((h) =>
+      aliases.some(
+        (alias) =>
+          h.toLowerCase().trim() === alias.toLowerCase() ||
+          h.toLowerCase().includes(alias.toLowerCase()),
+      ),
+    );
+    if (matchedHeader) {
+      mapping[field] = matchedHeader;
+    }
+  }
+
+  return mapping;
 }
 
 export function DataImportWizard({
@@ -89,13 +145,14 @@ export function DataImportWizard({
 }: DataImportWizardProps) {
   const t = useTranslations("settingsData.wizard");
   const tPage = useTranslations("importer.page");
-  const locale = useLocale() as Locale;
-  const fieldLabel = useCallback((field: string) => t(`fields.${field}`), [t]);
+  const fieldLabel = useCallback(
+    (field: string) =>
+      FIELD_KEYS.includes(field) ? t(`fields.${field}`) : field,
+    [t],
+  );
   const [step, setStep] = useState<WizardStep>("parsing");
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [csvRows, setCsvRows] = useState<Record<string, string>[]>([]);
-  /** Lines of the file that are not among the rows. */
-  const [lineErrors, setLineErrors] = useState<string[]>([]);
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>(
     {},
   );
@@ -130,7 +187,6 @@ export function DataImportWizard({
       if (replaced) return;
       // The rows are read anew: a check of the earlier ones no longer holds
       reset();
-      setLineErrors([]);
 
       if (file.name.endsWith(".json")) {
         try {
@@ -157,8 +213,8 @@ export function DataImportWizard({
       }
 
       // CSV parsing
-      const { headers, rows, errors } = parseCSV(text);
-      if (rows.length === 0 && errors.length === 0) {
+      const { headers, rows } = parseCSV(text);
+      if (headers.length === 0 || rows.length === 0) {
         toast.error(t("csvEmpty"));
         onClose();
         return;
@@ -166,10 +222,10 @@ export function DataImportWizard({
 
       setCsvHeaders(headers);
       setCsvRows(rows);
-      setLineErrors(errors.map(lineText));
 
       // Auto-map
-      setColumnMapping(matchColumns(headers, dataType));
+      const mapping = autoMapHeaders(headers, dataType);
+      setColumnMapping(mapping);
 
       setStep("preview");
     };
@@ -193,12 +249,7 @@ export function DataImportWizard({
         }
         return {
           data: Object.fromEntries(
-            Object.entries(row).map(([k, v]) => [
-              k,
-              typeof v === "number" && NUMBER_FIELDS.includes(k)
-                ? jsonNumberText(v)
-                : String(v ?? ""),
-            ]),
+            Object.entries(row).map(([k, v]) => [k, String(v ?? "")]),
           ),
           isValid: errors.length === 0,
           errors,
@@ -229,14 +280,7 @@ export function DataImportWizard({
   }, [csvRows, columnMapping, isJson, jsonData, dataType, t, fieldLabel]);
 
   const validCount = validatedRows.filter((r) => r.isValid).length;
-  const totalCount = validatedRows.length + lineErrors.length;
-  const invalidCount = totalCount - validCount;
-  const usedColumns = isJson
-    ? IMPORT_FIELDS[dataType]
-    : Object.values(columnMapping);
-  const unusedColumns = [
-    ...new Set(isJson ? jsonData.flatMap(Object.keys) : csvHeaders),
-  ].filter((column) => column && !usedColumns.includes(column));
+  const invalidCount = validatedRows.filter((r) => !r.isValid).length;
 
   const handleImport = async () => {
     const validEntries = validatedRows
@@ -300,10 +344,11 @@ export function DataImportWizard({
               status: e.status,
               priority: e.priority,
               deadline: e.deadline,
-              estimatedMinutes: e.estimatedMinutes,
+              estimatedMinutes: e.estimatedMinutes
+                ? parseInt(e.estimatedMinutes, 10)
+                : undefined,
             })),
             skipDuplicates,
-            locale,
           });
           break;
 
@@ -320,7 +365,6 @@ export function DataImportWizard({
               notes: e.notes,
             })),
             skipDuplicates,
-            locale,
           });
           break;
 
@@ -336,7 +380,6 @@ export function DataImportWizard({
               expiryDate: e.expiryDate,
             })),
             skipDuplicates,
-            locale,
           });
           break;
       }
@@ -436,7 +479,7 @@ export function DataImportWizard({
                 </div>
               )}
               <div className="text-sm text-gray-500 dark:text-gray-400">
-                {t("totalRows", { count: totalCount })}
+                {t("totalRows", { count: validatedRows.length })}
               </div>
             </div>
 
@@ -447,16 +490,14 @@ export function DataImportWizard({
                   {t("mapping")}
                 </h3>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {IMPORT_FIELDS[dataType].map((field) => (
+                  {TYPE_REQUIRED_FIELDS[dataType].map((field) => (
                     <div key={field} className="flex items-center gap-2">
                       <label
                         htmlFor={`mapping-${field}`}
                         className="text-xs font-medium text-gray-600 dark:text-gray-400 w-28"
                       >
                         {fieldLabel(field)}
-                        {TYPE_REQUIRED_FIELDS[dataType].includes(field) && (
-                          <span className="text-red-500">*</span>
-                        )}
+                        <span className="text-red-500">*</span>
                       </label>
                       <select
                         id={`mapping-${field}`}
@@ -481,12 +522,6 @@ export function DataImportWizard({
                   ))}
                 </div>
               </div>
-            )}
-
-            {unusedColumns.length > 0 && (
-              <p className="text-sm text-amber-700 dark:text-amber-400">
-                {t("unusedColumns", { columns: unusedColumns.join(", ") })}
-              </p>
             )}
 
             {/* Options */}
@@ -570,8 +605,6 @@ export function DataImportWizard({
                 </p>
               )}
             </div>
-
-            <ErrorList errors={[...lineErrors, ...(preview?.errors ?? [])]} />
 
             {preview && choice && (
               <ImportCapacityPanel
@@ -661,7 +694,21 @@ export function DataImportWizard({
 
             <OmittedClients clients={importResult.omittedClients} />
 
-            <ErrorList errors={importResult.errors} />
+            {importResult.errors.length > 0 && (
+              <div className="max-h-32 overflow-auto rounded-lg bg-red-50 dark:bg-red-900/20 p-3">
+                <p className="text-xs font-medium text-red-800 dark:text-red-300 mb-1">
+                  {t("errorsLabel")}
+                </p>
+                {importResult.errors.map((err) => (
+                  <p
+                    key={err}
+                    className="text-xs text-red-700 dark:text-red-400"
+                  >
+                    {err}
+                  </p>
+                ))}
+              </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <button

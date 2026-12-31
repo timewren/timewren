@@ -96,7 +96,6 @@
     "noVat": "{amount} (ingen moms)",
     "monthly": "Hver måned",
     "yearly": "Hvert år",
-    "changed": "Beløbet er ændret. Det var {amount}, da du fik besked den {date}.",
     "later": "Beløbet gælder den første betaling. De næste kan være anderledes, hvis en rabat udløber, eller du ændrer plan eller antal brugere.",
     "cancel": "Vil du ikke fortsætte, kan du annullere abonnementet under Indstillinger, Abonnement. Gør du det senest **{trialEnd}**, bliver betalingen ikke trukket.",
     "plans": {
@@ -128,11 +127,7 @@
     "calloutTitle": "Hvad sker der nu?",
     "calloutBody": "Efter {date} fortsætter kontoen på Gratis med plads til {clients} aktive kunder og {seats} brugere. Dine data bliver liggende, og du kan stadig eksportere dem.",
     "paidSeats": "Betalte ekstra pladser kommer oven i: {count} til og med {date}.",
-    "subject": "Dit TimeTrack-abonnement er annulleret",
-    "unpaidBody": "Dit {brand}-abonnement er annulleret. Din seneste faktura er ikke betalt, så kontoen går til Gratis, når opsigelsen er behandlet.",
-    "unpaidKeep": "Er fakturaen betalt, inden opsigelsen er behandlet, har du i stedet adgang til alle funktioner indtil **{date}**. Betaler du senere, åbner adgangen ikke af sig selv.",
-    "unpaidCallout": "På Gratis er der plads til {clients} aktive kunder og {seats} brugere. Skiftet til Gratis sletter ingen data, og du kan stadig eksportere dem.",
-    "unpaidInvoice": "Du finder fakturaen under [page]Indstillinger, Abonnement[/page], i Betalingshistorik eller under Administrer betaling."
+    "subject": "Dit TimeTrack-abonnement er annulleret"
   },
   "planEnding": {
     "preview": "Derefter fortsætter kontoen på Gratis, og dine data bliver liggende.",

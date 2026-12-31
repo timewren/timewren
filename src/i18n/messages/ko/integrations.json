@@ -87,7 +87,7 @@
     "instructionsTitle": "Clockify에서 내보내는 방법:",
     "step1": "Clockify에 로그인하세요",
     "step2": "\"Reports\" → \"Detailed Report\"로 이동하세요",
-    "step4": "\"Export\" → \"CSV\"를 클릭하세요. Clockify 유료 요금제가 필요합니다. 무료 요금제에서는 보고서를 PDF로만 내보낼 수 있으며, PDF는 여기로 가져올 수 없습니다.",
+    "step4": "\"Export\" → \"CSV\"를 클릭하세요",
     "fileLabel": "Clockify CSV 파일",
     "step3": "원하는 기간을 선택하세요",
     "step5": "아래에 파일을 업로드하세요"

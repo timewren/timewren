@@ -228,7 +228,7 @@ async function runRecovery(deps: RecoveryDeps): Promise<RecoveryResult> {
   }
   catch (error) {
     if (!isNetworkFailure(error))
-      captureError(error, 'timer-recovery');
+      captureError(error);
     return { kind: 'resumed', saved: false };
   }
 }
@@ -284,7 +284,7 @@ async function rescueParked({ pending, write, resetLocal, fallback, version, res
   }
   catch (error) {
     if (!isNetworkFailure(error))
-      captureError(error, 'timer-recovery');
+      captureError(error);
     return { kind: 'rescued', saved: false };
   }
 }

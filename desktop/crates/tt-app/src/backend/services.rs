@@ -79,12 +79,6 @@ pub trait Detection: Send + Sync {
     /// (med rettelsen lagt på). Lærer ikke endnu.
     fn entry_for(&self, id: &str, correction: Option<&SuggestionCorrection>) -> Result<EntryInput>;
 
-    /// Forslagets egne øjeblikke, uden rettelser. `EntryInput` har kun
-    /// klokkeslæt, og de er tvetydige i timen, der findes to gange.
-    fn entry_times(&self, _id: &str) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-        None
-    }
-
     /// Bekræft eller Ret, trin 2: posten er gemt. Lærer mønsteret (Ret, hvis
     /// `correction` skifter kunde/projekt, ellers Bekræft) og skjuler forslaget.
     fn confirmed(&self, id: &str, correction: Option<&SuggestionCorrection>, entry_id: &str);
@@ -151,10 +145,9 @@ pub trait Detection: Send + Sync {
     // ---------- Observatøren (se `backend/observer.rs`) ----------
 
     /// Tidsrum på `date`, som brugeren selv har registreret (poster med
-    /// start og slut), i unix-sekunder. Manuelle valg vinder altid: de
-    /// foreslås ikke igen.
+    /// start og slut). Manuelle valg vinder altid: de foreslås ikke igen.
     /// `RepoBackend` sætter dem før `suggestions`.
-    fn set_logged_spans(&self, _date: NaiveDate, _spans: Vec<(i64, i64)>) {}
+    fn set_logged_spans(&self, _date: NaiveDate, _spans: Vec<(chrono::NaiveTime, chrono::NaiveTime)>) {}
 
     /// Dagens poster (alle, også dem uden tidspunkt). Detektionen lærer af
     /// aktiviteten inden for poster med tidspunkt (en timer eller en manuel

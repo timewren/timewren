@@ -141,7 +141,6 @@ describe("selvhost med tomt miljø", () => {
           ctor(options);
         }
         init() {}
-        on() {}
       },
       dedupeIntegration: () => ({}),
       defaultStackParser: () => [],

@@ -8,7 +8,6 @@ import { getPublicUrl, prefixKey } from "@/lib/s3";
 import { getObjectStream } from "@/lib/storage/objects";
 import { SHARP_INPUT_OPTIONS } from "@/lib/upload/limits";
 import { createPinnedFetch } from "@/lib/utils/pinned-fetch";
-import { readLimited } from "@/lib/utils/read-limited";
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const LOGO_TIMEOUT_MS = 4_000;
@@ -23,6 +22,24 @@ export interface PdfLogo {
   mime: "image/png" | "image/jpeg";
 }
 
+async function readLimited(
+  stream: ReadableStream<Uint8Array>,
+): Promise<Buffer | null> {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    total += value.byteLength;
+    if (total > MAX_LOGO_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+}
+
 async function readLogo(
   url: string,
   fetchLogo: typeof fetch,
@@ -32,15 +49,13 @@ async function readLogo(
   const key = url.startsWith(ownBase) ? url.slice(ownBase.length) : "";
   if (PUBLIC_LOGO_KEY.test(key)) {
     const object = await getObjectStream(prefixKey(key));
-    return object ? readLimited(object.stream, MAX_LOGO_BYTES) : null;
+    return object ? readLimited(object.stream) : null;
   }
   if (!url.startsWith("https://")) return null;
   const response = await fetchLogo(url, {
     signal: AbortSignal.timeout(LOGO_TIMEOUT_MS),
   });
-  return response.ok && response.body
-    ? readLimited(response.body, MAX_LOGO_BYTES)
-    : null;
+  return response.ok && response.body ? readLimited(response.body) : null;
 }
 
 /** Logoet som PNG eller JPEG, eller null: så laves PDF'en uden logo. */

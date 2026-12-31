@@ -13,17 +13,14 @@ import { trpc } from "@/providers/trpc-provider";
 export interface InvoiceExportAnswers {
   supplyType?: SupplyType;
   allowUnlinkedCreditNote?: boolean;
-  /** The earlier attempt that the user has found made no draft. */
-  checkedAttemptId?: string;
 }
 
 type Question = RouterOutputs["accountingVat"]["questions"][number];
 
 /**
  * What the export must know about the invoices and cannot see itself: whether
- * a sale abroad is services or goods, what to do with a credit note whose
- * invoice is not in the accounting system, and whether an earlier export
- * without an answer made a draft there.
+ * a sale abroad is services or goods, and what to do with a credit note whose
+ * invoice is not in the accounting system.
  */
 export function useExportQuestions(
   provider: AccountingProviderId,
@@ -52,12 +49,6 @@ export function useExportQuestions(
         : undefined,
       allowUnlinkedCreditNote:
         (question?.creditNote && answer?.allowUnlinkedCreditNote) || undefined,
-      // Ticked for one attempt; a later one must be checked again.
-      checkedAttemptId:
-        question?.earlierAttemptId &&
-        answer?.checkedAttemptId === question.earlierAttemptId
-          ? question.earlierAttemptId
-          : undefined,
     };
   };
   return {
@@ -122,34 +113,6 @@ function InvoiceQuestions({
   const number = question.invoiceNumber;
   return (
     <>
-      {question.earlierAttemptId && (
-        <div>
-          <p
-            id={`${id}-attempt`}
-            className="text-sm text-gray-600 dark:text-gray-400"
-          >
-            {t("earlierAttemptHint", { provider })}
-          </p>
-          <label className="mt-2 flex items-start gap-2 text-sm text-gray-900 dark:text-white">
-            <input
-              type="checkbox"
-              checked={!!answers.checkedAttemptId}
-              onChange={(e) =>
-                onAnswer({
-                  checkedAttemptId: e.target.checked
-                    ? (question.earlierAttemptId ?? undefined)
-                    : undefined,
-                })
-              }
-              aria-describedby={`${id}-attempt`}
-              className="mt-0.5 h-4 w-4 accent-tt-gran"
-            />
-            {showNumber
-              ? t("notThereFor", { number, provider })
-              : t("notThere", { provider })}
-          </label>
-        </div>
-      )}
       {question.creditNote && (
         <div>
           <p

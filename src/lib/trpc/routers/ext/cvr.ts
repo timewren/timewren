@@ -7,8 +7,8 @@ import { deviceProcedure } from "./device-procedure";
  * aldrig CVR-tjenesten selv: nøglen ligger kun i web's server-env. Begge
  * procedurer er læsninger (query), så de tæller ikke med i
  * skrivegrænsen, men går via web's `integrations.*` og dermed web's egen
- * CVR-rate limit pr. bruger. Kun uden tjenestenøgle spørges cvrapi.dk, som i
- * web.
+ * CVR-rate limit pr. bruger. Uden tjenestenøgle falder opslaget tilbage til
+ * cvrapi.dk, som i web.
  */
 export const extCvrRouter = router({
   /**

@@ -22,9 +22,9 @@ Diese Variablen sind optional:
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
 | `CVR_API_TIMEOUT_MS` | `10000` | Timeout für Anfragen an cvrapi.dk in Millisekunden |
-| `CVR_SERVICE_API_KEY` | leer | Schlüssel für einen alternativen CVR-Dienst. Wenn gesetzt, wird nur dieser Dienst gefragt |
+| `CVR_SERVICE_API_KEY` | leer | Schlüssel für einen alternativen CVR-Dienst. Wenn gesetzt, wird dieser Dienst zuerst gefragt |
 | `CVR_SERVICE_URL` | der von den TimeWren-Maintainern betriebene Dienst | Basis-URL des alternativen Dienstes |
 
-Mit einem Schlüssel wird nichts an cvrapi.dk gesendet. Schlägt der alternative Dienst fehl oder antwortet er nicht innerhalb von 3 Sekunden, wirst du gebeten, es noch einmal zu versuchen oder die Felder selbst auszufüllen. Solange du keinen Schlüssel für einen Dienst bekommen hast, lass `CVR_SERVICE_API_KEY` leer.
+Der alternative Dienst wird zuerst mit einem Timeout von 3 Sekunden versucht. Schlägt er fehl oder ist nicht erreichbar, weicht TimeWren auf cvrapi.dk aus. Solange du keinen Schlüssel für einen Dienst bekommen hast, lass `CVR_SERVICE_API_KEY` leer.
 
-> **Hinweis:** Eine Abfrage sendet die Nummer oder den Text, den du eingegeben hast, an einen einzigen Dienst: an den alternativen, wenn ein Schlüssel gesetzt ist, sonst an cvrapi.dk. Firmendaten von Hand einzugeben funktioniert immer.
+> **Hinweis:** Eine Abfrage sendet die Nummer oder den Text, den du eingegeben hast, an den Dienst, der sie beantwortet (standardmäßig cvrapi.dk). Firmendaten von Hand einzugeben funktioniert immer.

@@ -618,7 +618,6 @@
     "englishPrevails": "In case of discrepancies, the English version prevails.",
     "englishVersion": "English version",
     "lastUpdated": "Last updated: {date}",
-    "mailCorrection": "Corrected {date}: We previously gave only Ireland as the location for our emails. They are sent from there, but Resend stores them in the USA, including their content. Only the text is corrected. The provider is the same.",
     "privacy": {
       "title": "Privacy policy",
       "intro": "This policy explains which personal data Mahope collects when you use timewren.com and TimeWren Cloud, how we use it, who we share it with and what rights you have.",
@@ -654,14 +653,14 @@
         {
           "title": "4. Sub-processors we always use",
           "paragraphs": [
-            "We only share data with third parties when it is needed to run the service. Here are sub-processors used for every TimeWren Cloud account:"
+            "We only share data with third parties when it is needed to run the service. These sub-processors are used for every TimeWren Cloud account:"
           ],
           "items": [
-            "**Hetzner Online GmbH (Germany):** server, database, files, backups and our own mail server. The database is in Germany, and files and backups are in Helsinki, Finland. Both are in the EU.",
+            "**Hetzner Online GmbH (Germany):** server, database, files, backups and our own mail server. The database is in Nuremberg, Germany, and files and backups are in Helsinki, Finland. Both are in the EU.",
             "**Stripe Payments Europe, Ltd. (Ireland):** payments for paid plans: card details, billing name and address, VAT number, invoices and receipts. Only used when an account chooses a paid plan. Data may be transferred to Stripe, Inc. in the USA under the EU-U.S. Data Privacy Framework and EU standard contractual clauses.",
             "**RevenueCat, Inc. (USA):** keeps track of subscriptions bought in the TimeWren app through the App Store or Google Play: your TimeWren account ID, purchase history and technical device data, but not your name, email or card details. Only used when you buy in the app. When you delete your account, we also delete your purchase data at RevenueCat. Basis: EU standard contractual clauses.",
-            "**Resend (Plus Five Five, Inc., USA):** sends emails from TimeWren Cloud (login links, notifications, reminders) and receives emails you forward to it. Emails are sent from Ireland. Resend stores the emails, including their content, and logs in the USA. Basis: EU standard contractual clauses and the EU-U.S. Data Privacy Framework.",
-            "**Fejlspor (run by Mahope, Denmark):** error reporting on a self-hosted, Sentry-compatible service that Mahope runs itself on its own servers at Hetzner in the EU (fejlspor.mahoje.dk). Error reports from the website and the server do not go to Sentry's own cloud. A report can contain a user ID, the URL and technical details; default personal data collection is turned off. In rare cases an error message can contain a name.",
+            "**Resend, Inc. (USA):** sends emails from TimeWren Cloud (login links, notifications, reminders) and receives emails you forward to it. Resend's EU region in Ireland. Basis: EU standard contractual clauses and the EU-U.S. Data Privacy Framework.",
+            "**Fejlspor (run by Mahope, Denmark):** error reporting on a self-hosted, Sentry-compatible service that Mahope runs itself on its own servers at Hetzner in the EU (fejlspor.mahoje.dk). No error report goes to Sentry's own cloud. A report can contain a user ID, the URL and technical details; default personal data collection is turned off.",
             "**Discord Inc. (USA):** internal operations messages to us about events in the service, without name, email or feedback text. Basis: EU-U.S. Data Privacy Framework and EU standard contractual clauses."
           ]
         },

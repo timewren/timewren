@@ -15,20 +15,9 @@ import {
 } from "./EmailShell";
 import { mailMarkup } from "./mail-markup";
 
-/**
- * Opsagt hos Alunta med en ubetalt faktura: kontoen går til Gratis, når
- * opsigelsen er behandlet, og ikke først på slutdatoen (#1763).
- */
-export interface UnpaidCancellation {
-  /** Betales fakturaen, før opsigelsen er behandlet, gælder slutdatoen. */
-  canKeepAccess: boolean;
-  subscriptionUrl: string;
-}
-
 interface CancellationConfirmedEmailProps {
   userName: string;
   endDate: string;
-  unpaid?: UnpaidCancellation;
   /** Betalte ekstra pladser, der løber videre: antal og skrevet slutdato. */
   paidSeats?: { count: number; date: string }[];
   locale?: string;
@@ -39,7 +28,6 @@ interface CancellationConfirmedEmailProps {
 export function CancellationConfirmedEmail({
   userName,
   endDate,
-  unpaid,
   paidSeats = [],
   locale = "da",
   mailBrand,
@@ -57,28 +45,10 @@ export function CancellationConfirmedEmail({
     >
       <Text style={emailText}>{t("greeting", { name: userName })}</Text>
       <Text style={emailText}>
-        {unpaid
-          ? t("cancel.unpaidBody", { brand: brand.name })
-          : mailMarkup(t("cancel.body", { brand: brand.name, date: endDate }))}
+        {mailMarkup(t("cancel.body", { brand: brand.name, date: endDate }))}
       </Text>
-      {unpaid?.canKeepAccess && (
-        <Text style={emailText}>
-          {mailMarkup(t("cancel.unpaidKeep", { date: endDate }))}
-        </Text>
-      )}
-      {unpaid && (
-        <Text style={emailText}>
-          {mailMarkup(t("cancel.unpaidInvoice"), {
-            page: (label) => (
-              <Link href={unpaid.subscriptionUrl} style={emailLink}>
-                {label}
-              </Link>
-            ),
-          })}
-        </Text>
-      )}
       <EmailCallout tone="warning" title={t("cancel.calloutTitle")}>
-        {t(unpaid ? "cancel.unpaidCallout" : "cancel.calloutBody", {
+        {t("cancel.calloutBody", {
           date: endDate,
           clients: FREE_MAX_ACTIVE_CLIENTS,
           seats: FREE_MAX_SEATS,

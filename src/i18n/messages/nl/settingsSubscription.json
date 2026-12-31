@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr./mnd excl. btw",
     "adjust": "Plaatsen aanpassen",
     "buy": "Plaatsen kopen",
-    "note": "Je betaalt voor het hele nieuwe aantal, niet alleen voor de plaatsen die je toevoegt. Het nieuwe aantal geldt meteen en vervangt je huidige extra plaatsen. Die worden niet verlengd, en wat je ervoor hebt betaald, wordt niet verrekend. Je abonnement staat in totaal maximaal {max} plaatsen toe."
+    "note": "Je huidige uitbreiding met plaatsen wordt vervangen door het nieuwe aantal. Je doet een nieuwe aankoop en de oude uitbreiding wordt automatisch opgezegd. Je abonnement staat in totaal maximaal {max} plaatsen toe."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Upgrade je abonnement",
     "blocked": "Je hebt {count, plural, one {# extra plaats} other {# extra plaatsen}} die nog niet automatisch naar {plan} kunnen worden verplaatst. Neem contact op via support@timetrack.dk, dan upgraden we je zonder plaatsen te verliezen.",
     "to": "Upgraden naar {plan}",
-    "note": "Het nieuwe abonnement geldt meteen en je betaalt er de volledige prijs voor. Je huidige abonnement wordt niet verlengd, en wat je ervoor hebt betaald, wordt niet verrekend. Extra plaatsen die niet bij het nieuwe abonnement zijn inbegrepen, moet je opnieuw kopen. Zit je in een gratis proefperiode, dan betaal je pas als die afloopt."
+    "note": "Bij een upgrade doe je een nieuwe aankoop. Je huidige abonnement wordt automatisch opgezegd zodra het nieuwe actief is."
   },
   "choose": {
     "title": "Kies je abonnement",

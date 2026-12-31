@@ -6,7 +6,6 @@ import { tr } from "@/i18n/server-text";
 import { isEmailVerificationRequired } from "@/lib/auth/email-verification";
 import { isHostAuthEnabled } from "@/lib/auth/host-auth";
 import { countOtherSeats } from "@/lib/auth/seat-claim";
-import { nextSeatIsAutomatic } from "@/lib/billing/auto-seats";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { capacityLimitsApply } from "@/lib/billing/capacity-gate";
 import { paidSeatsOnFree } from "@/lib/billing/paid-seats-on-free";
@@ -661,20 +660,17 @@ export const organizationRouter = router({
       ? planLimits("free").maxSeats + (await paidSeatsOnFree(ctx.db, ctx.orgId))
       : (sub?.maxSeats ?? 1);
     const planTier = isFree ? "free" : (sub?.planTier ?? "solo");
-    // Er alle pladser i brug, får Team/Business med et pladsabonnement
-    // automatisk en plads mere ved invitation (auth.ts beforeCreateInvitation →
-    // tryAutoExpandSeats). Uden et skal pladsen købes.
+    // Team/Business med Alunta-kobling får automatisk en plads mere ved
+    // invitation (auth.ts beforeCreateInvitation → tryAutoExpandSeats).
     const canAutoExpand =
       !!sub &&
-      seatsUsed >= maxSeats &&
       canAutoExpandTier({
         planTier,
         status: sub.status,
         aluntaSubscriptionId: sub.aluntaSubscriptionId,
         cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
       }) &&
-      maxSeats < maxSeatsForTier(planTier) &&
-      (await nextSeatIsAutomatic(ctx.orgId));
+      maxSeats < maxSeatsForTier(planTier);
     const seatPrice = seatPriceForTier(
       planTier,
       sub?.billingCycle === "yearly" ? "yearly" : "monthly",

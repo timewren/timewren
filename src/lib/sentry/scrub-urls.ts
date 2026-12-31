@@ -1,4 +1,4 @@
-import type { Breadcrumb, Event, getClient, StackFrame } from "@sentry/nextjs";
+import type { Breadcrumb, Event } from "@sentry/nextjs";
 
 // URL'er i fejlrapporter uden query-strenge og hemmelige stier.
 //
@@ -10,8 +10,7 @@ import type { Breadcrumb, Event, getClient, StackFrame } from "@sentry/nextjs";
 
 const FILTERED = "[Filtered]";
 
-// Stier, hvor segmentet efter præfikset er en hemmelighed (adgangslink) eller
-// noget, brugeren har skrevet (opslag i CVR-tjenesten, integrations/cvr.ts).
+// Stier, hvor segmentet efter præfikset er en hemmelighed (adgangslink).
 const TOKEN_PATH_PREFIXES = [
   "/portal/t/",
   "/portal/timeseddel/",
@@ -20,16 +19,7 @@ const TOKEN_PATH_PREFIXES = [
   "/api/data-export/",
   "/api/auth/reset-password/",
   "/api/files/public/",
-  "/v1/telefon/",
-  "/v1/virksomhed/",
 ];
-
-// Segmentet efter hvert præfiks, uanset hvor i stien det står: to links kan
-// være sat sammen til ét.
-const TOKEN_SEGMENT = new RegExp(
-  `(${TOKEN_PATH_PREFIXES.join("|")})[^/]+`,
-  "gi",
-);
 
 // Et segment, der ligner en nøgle: langt og tilfældigt (bogstaver og tal
 // blandet). UUID'er er id'er, ikke hemmeligheder, og beholdes, så stien
@@ -38,37 +28,25 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Offentlige sider med årstal: ord med bindestreg og til sidst 20xx.
 const SLUG_WITH_YEAR = /^(?:[a-z]+-)+20\d{2}$/;
 function looksLikeSecret(segment: string): boolean {
-  // Også når nøglen står midt i segmentet: efter "%2F" eller før et tegn, der
-  // er kommet med ved kopiering.
-  return (decoded(segment).match(/[A-Za-z0-9_.~-]{24,}/g) ?? []).some(
-    (run) =>
-      !UUID.test(run) &&
-      !SLUG_WITH_YEAR.test(run) &&
-      /[A-Za-z]/.test(run) &&
-      (/[0-9]/.test(run) || run.split(".").some(isRandomLetters)),
+  if (segment.length < 24 || UUID.test(segment)) return false;
+  if (SLUG_WITH_YEAR.test(segment)) return false;
+  return (
+    /^[A-Za-z0-9_.~-]+$/.test(segment) &&
+    /[A-Za-z]/.test(segment) &&
+    /[0-9]/.test(segment)
   );
 }
 
-// En nøgle kan mangle tal. Så kendes den på store bogstaver uden et lille
-// efter sig; det har camelCase-navne og titler ikke.
-function isRandomLetters(text: string): boolean {
-  return text.length >= 24 && /[a-z]/.test(text) && /[A-Z](?![a-z])/.test(text);
-}
-
-/** Segmentet uden procentkodning, også når det er kodet flere gange. */
-function decoded(segment: string): string {
-  let text = segment;
-  for (let i = 0; i < 3 && text.includes("%"); i++) {
-    text = text.replace(/%([0-7][0-9a-f])/gi, (_match, hex: string) =>
-      String.fromCharCode(Number.parseInt(hex, 16)),
-    );
-  }
-  return text;
-}
-
 function scrubPath(path: string): string {
+  for (const prefix of TOKEN_PATH_PREFIXES) {
+    const at = path.indexOf(prefix);
+    if (at === -1) continue;
+    const start = at + prefix.length;
+    const end = path.indexOf("/", start);
+    if (end === start) continue;
+    return `${path.slice(0, start)}${FILTERED}${end === -1 ? "" : scrubPath(path.slice(end))}`;
+  }
   return path
-    .replace(TOKEN_SEGMENT, `$1${FILTERED}`)
     .split("/")
     .map((segment) => (looksLikeSecret(segment) ? FILTERED : segment))
     .join("/");
@@ -106,10 +84,9 @@ export function scrubUrl(value: string): string {
 // citationstegn og slutparentes eller -klamme; en query eller et fragment
 // løber til næste mellemrum eller dobbelte citationstegn, så parenteser og
 // apostroffer i søgeteksten ikke slipper noget igennem.
-// En sti, der allerede er renset, tages med hel, så den kan renses igen.
 // Ingen lookbehind: ældre Safari kan ikke parse det, og filen kører i browseren.
 const URL_IN_TEXT =
-  /(^|[^\w/.~-])((?:(?:[a-z][a-z0-9+.-]*:)?\/\/(?:\[[^\s\]/]*\])?|\.{0,2}\/)(?:\[Filtered\]|[^\s"'<>?#)\]])*(?:[?#][^\s"<>]*)?)/gi;
+  /(^|[^\w/.~-])((?:(?:[a-z][a-z0-9+.-]*:)?\/\/(?:\[[^\s\]/]*\])?|\.{0,2}\/)[^\s"'<>?#)\]]*(?:[?#][^\s"<>]*)?)/gi;
 
 /** Alle URL'er og stier i en fri tekst (fx en fejlbesked med en URL i). */
 export function scrubUrlsInText(text: string): string {
@@ -157,35 +134,7 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   };
 }
 
-// Appens egne filer. Navnet er en lang hash, som kildekortet slås op med.
-const OWN_CODE_FILE = /\/[._]next\/(?:static|server)\/[^?#]*\.[cm]?js$/;
-
-/** En fejl uden stak får sidens egen adresse som ramme. */
-function scrubFrame(frame: StackFrame): StackFrame {
-  const next = { ...frame };
-  for (const key of ["filename", "abs_path"] as const) {
-    const file = next[key];
-    if (file && !OWN_CODE_FILE.test(file)) next[key] = scrubUrl(file);
-  }
-  return next;
-}
-
-/** Alle tekster i et felt, også inde i objekter og lister. */
-function scrubStrings<T>(value: T): T {
-  if (typeof value === "string") return scrubUrl(value) as T;
-  if (Array.isArray(value)) return value.map(scrubStrings) as T;
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, scrubStrings(item)]),
-    ) as T;
-  }
-  return value;
-}
-
-/**
- * beforeSend: request-URL, query, Referer, transaction, breadcrumbs, stak og
- * de felter, SDK'et selv lægger på (fx contexts.nextjs.request_path).
- */
+/** beforeSend: request-URL, query, Referer, transaction og breadcrumbs. */
 export function scrubEventUrls<T extends Event>(event: T): T {
   const next: T = { ...event };
   if (event.request) {
@@ -210,34 +159,12 @@ export function scrubEventUrls<T extends Event>(event: T): T {
   if (event.exception?.values) {
     next.exception = {
       ...event.exception,
-      values: event.exception.values.map((value) => ({
-        ...value,
-        ...(typeof value.value === "string"
-          ? { value: scrubUrlsInText(value.value) }
-          : {}),
-        ...(value.stacktrace?.frames
-          ? {
-              stacktrace: {
-                ...value.stacktrace,
-                frames: value.stacktrace.frames.map(scrubFrame),
-              },
-            }
-          : {}),
-      })),
+      values: event.exception.values.map((value) =>
+        typeof value.value === "string"
+          ? { ...value, value: scrubUrlsInText(value.value) }
+          : value,
+      ),
     };
   }
-  if (event.contexts) next.contexts = scrubStrings(event.contexts);
-  if (event.extra) next.extra = scrubStrings(event.extra);
-  if (event.tags) next.tags = scrubStrings(event.tags);
   return next;
-}
-
-/**
- * Sidste led før afsendelse, for alle typer hændelser, også dem der ikke går
- * gennem `beforeSend`.
- */
-export function scrubBeforeSending(client: ReturnType<typeof getClient>): void {
-  client?.on("beforeSendEvent", (event) => {
-    Object.assign(event, scrubEventUrls(event));
-  });
 }

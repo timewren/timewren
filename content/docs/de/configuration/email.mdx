@@ -31,7 +31,6 @@ SMTP_FROM="TimeWren <mail@example.com>"
 | `SMTP_HOST` | Servername. Für SMTP erforderlich. |
 | `SMTP_PORT` | Standard ist `587`. |
 | `SMTP_SECURE` | `true` bedeutet implizites TLS. Jeder andere nicht leere Wert bedeutet STARTTLS. Ist er leer oder nicht gesetzt, ist er nur auf Port 465 `true`. |
-| `SMTP_ALLOW_INSECURE_LOGIN` | Ist `SMTP_USER` oder `SMTP_PASSWORD` gesetzt, werden E-Mails nur über TLS gesendet. Bietet der Server es nicht an, bricht der Versand ab, bevor Anmeldedaten und E-Mail gesendet werden. `true` sendet stattdessen beides unverschlüsselt. Das wird nicht empfohlen. Ohne Anmeldedaten funktioniert ein Server ohne TLS, und im Log steht eine Warnung. |
 | `SMTP_USER`, `SMTP_PASSWORD` | Werden für die Authentifizierung nur verwendet, wenn `SMTP_USER` gesetzt ist. |
 | `SMTP_FROM` | Überschreibt den Absender jeder Mail. Mit SMTP empfohlen, weil dein Anbieter meist nur verifizierte Adressen akzeptiert. |
 
@@ -82,8 +81,6 @@ docker compose logs -f app
 | `[Mail] Ingen mail-transport er sat (RESEND_API_KEY eller SMTP_HOST)...` | Es ist kein Transport konfiguriert. Wird einmal pro Start ausgegeben. |
 | `[Mail:log] Mail suppressed` | Der Transport hat den Versand übersprungen. Er protokolliert keine Details zur Mail. |
 | `[Mail] SMTP-afsendelse fejlede` | Der SMTP-Versand ist fehlgeschlagen. Details stehen im Versandlog deines Anbieters. |
-| `[Mail] Der kunne ikke oprettes en sikker forbindelse (TLS)...` | Der Server bot kein TLS an, oder der Aufbau schlug fehl. Es wurde nichts gesendet. Nutze einen Port mit TLS (587 oder 465), oder siehe `SMTP_ALLOW_INSECURE_LOGIN`. |
-| `[Mail] SMTP kræver ikke TLS...` | E-Mails werden eventuell unverschlüsselt gesendet, weil keine Anmeldedaten gesetzt sind oder `SMTP_ALLOW_INSECURE_LOGIN` auf `true` steht. Erscheint einmal pro Start. |
 
 Einige dieser Meldungen sind auf Dänisch, weil sie aus derselben Codebasis wie TimeTrack Cloud stammen. Für einen erfolgreichen SMTP-Versand wird keine Logzeile geschrieben. Gibt es keinen Fehler und die Mail kommt nicht an, prüfe den Spam-Ordner und das Versandlog deines Anbieters.
 

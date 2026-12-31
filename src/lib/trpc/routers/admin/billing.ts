@@ -5,7 +5,6 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import { activeLocale, tr } from "@/i18n/server-text";
 import { alunta } from "@/lib/alunta";
 import { CLEARED_CANCELLATION_FIELDS } from "@/lib/billing/cancellation";
-import { createRowForUser } from "@/lib/billing/new-row-organization";
 import { subscriptions } from "@/lib/db/schema";
 import { toLocalDateStr } from "@/lib/format";
 import { storeProviderLabel } from "@/lib/store-billing/products";
@@ -303,31 +302,15 @@ export const adminBillingRouter = router({
           })
           .where(eq(subscriptions.id, existing.id));
       } else {
-        // No subscription row yet (e.g. user never onboarded) — create one,
-        // but only when it is certain which organization it belongs to.
-        const made = await createRowForUser(
-          ctx.db,
-          input.userId,
-          (tx, organizationId) =>
-            // trialEndsAt is notNull, so default to the end date or "now" for
-            // an active grant where the date is irrelevant to gating.
-            tx.insert(subscriptions).values({
-              userId: input.userId,
-              organizationId,
-              billingCycle: "monthly",
-              trialEndsAt: endsAt ?? new Date(),
-              ...shared,
-            }),
-        );
-        if ("reason" in made) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: await tr(
-              "adminUsers",
-              `billing.notCreated.${made.reason}`,
-            ),
-          });
-        }
+        // No subscription row yet (e.g. user never onboarded) — create one.
+        // trialEndsAt is notNull, so default to the end date or "now" for
+        // an active grant where the date is irrelevant to gating.
+        await ctx.db.insert(subscriptions).values({
+          userId: input.userId,
+          billingCycle: "monthly",
+          trialEndsAt: endsAt ?? new Date(),
+          ...shared,
+        });
       }
 
       await logAdminAction(

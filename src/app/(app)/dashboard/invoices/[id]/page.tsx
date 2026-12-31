@@ -285,7 +285,6 @@ export default function InvoiceDetailPage({
           ? msg
           : t("detail.billyExportFailed", { message: msg }),
       );
-      void utils.accountingVat.questions.invalidate();
       showMissingPrices(error);
     } finally {
       setIsExportingToBilly(false);
@@ -324,7 +323,6 @@ export default function InvoiceDetailPage({
       toast.error(
         t("detail.dineroExportFailed", { message: (error as Error).message }),
       );
-      void utils.accountingVat.questions.invalidate();
       showMissingPrices(error);
     } finally {
       setIsExportingToDinero(false);

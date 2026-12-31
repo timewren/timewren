@@ -61,14 +61,12 @@
     "paymentMethodAdded": "Zahlungsmethode hinzugefügt!",
     "seatsUpdated": "Plätze aktualisiert! Es kann einen Moment dauern, bis die Änderung angezeigt wird.",
     "paymentCanceled": "Zahlung abgebrochen",
-    "canceledNeedsReview": "Dein Abonnement ist gekündigt. Wir haben außerdem ein laufendes Abonnement gefunden, das wir deinem Tarif nicht sicher zuordnen können. Es ist nicht gekündigt. Schreib uns, dann helfen wir dir.",
+    "canceledNeedsReview": "Dein Abonnement ist gekündigt. Wir haben außerdem ein laufendes Abonnement gefunden, das wir deinem Tarif nicht sicher zuordnen können. Es ist nicht gekündigt. Wir wurden benachrichtigt, und du kannst uns gern schreiben.",
     "reactivatedWithoutSeats": "Der Tarif ist reaktiviert. Die zusätzlichen Plätze laufen nicht weiter. Die Seite zeigt, wann sie enden und was du tun kannst.",
-    "reactivatedSeatsUnknown": "Der Tarif ist reaktiviert. Den Status eventueller zusätzlicher Plätze konnten wir nicht sehen, deshalb haben wir sie nicht geändert. Schreib uns, wenn etwas nicht stimmt.",
+    "reactivatedSeatsUnknown": "Der Tarif ist reaktiviert. Den Status eventueller zusätzlicher Plätze konnten wir nicht sehen, deshalb haben wir sie nicht geändert. Wir wurden benachrichtigt.",
     "seatsStopped": "Die Verlängerung der zusätzlichen Plätze ist gestoppt.",
-    "seatsStoppedNeedsReview": "Die Verlängerung der zusätzlichen Plätze ist gestoppt. Wir haben außerdem ein laufendes Abonnement gefunden, das wir deinem Tarif nicht sicher zuordnen können. Es ist nicht gekündigt. Schreib uns, dann helfen wir dir.",
-    "seatsKept": "Die zusätzlichen Plätze laufen weiter.",
-    "seatsStopping": "Wir stoppen die Plätze gerade. Du musst nichts weiter tun.",
-    "canceledSeatsStopping": "Dein Abonnement ist gekündigt. Wir stoppen gerade die zusätzlichen Plätze. Du musst nichts weiter tun."
+    "seatsStoppedNeedsReview": "Die Verlängerung der zusätzlichen Plätze ist gestoppt. Wir haben außerdem ein laufendes Abonnement gefunden, das wir deinem Tarif nicht sicher zuordnen können. Es ist nicht gekündigt. Wir wurden benachrichtigt, und du kannst uns gern schreiben.",
+    "seatsKept": "Die zusätzlichen Plätze laufen weiter."
   },
   "trial": {
     "daysLeft": "{count, plural, one {Du hast noch # Tag in deiner Testphase} other {Du hast noch # Tage in deiner Testphase}}",
@@ -127,7 +125,7 @@
     "priceSuffixMonthly": "kr./Monat zzgl. MwSt.",
     "adjust": "Plätze anpassen",
     "buy": "Plätze kaufen",
-    "note": "Du zahlst für die gesamte neue Anzahl, nicht nur für die Plätze, die du hinzufügst. Die neue Anzahl gilt sofort und ersetzt deine aktuellen zusätzlichen Plätze. Sie werden nicht verlängert, und was du dafür bezahlt hast, wird nicht abgezogen. Dein Tarif erlaubt insgesamt bis zu {max} Plätze."
+    "note": "Dein aktueller Platz-Zukauf wird durch die neue Anzahl ersetzt. Du schließt einen neuen Kauf ab, und der alte Zukauf wird automatisch gekündigt. Dein Tarif erlaubt insgesamt bis zu {max} Plätze."
   },
   "tiers": {
     "privat": {
@@ -158,7 +156,7 @@
     "title": "Tarif upgraden",
     "blocked": "Ihr habt {count, plural, one {# zusätzlichen Platz} other {# zusätzliche Plätze}}, die noch nicht automatisch auf {plan} übertragen werden können. Schreibt uns an support@timetrack.dk, dann stellen wir euch ohne Platzverlust um.",
     "to": "Auf {plan} upgraden",
-    "note": "Der neue Tarif gilt sofort, und du zahlst den vollen Preis dafür. Dein aktuelles Abonnement wird nicht verlängert, und was du dafür bezahlt hast, wird nicht abgezogen. Zusätzliche Plätze, die der neue Tarif nicht enthält, musst du neu kaufen. Bist du in einer kostenlosen Testphase, zahlst du erst, wenn sie endet."
+    "note": "Beim Upgrade schließt du einen neuen Kauf ab. Dein aktuelles Abonnement wird automatisch gekündigt, sobald das neue aktiv ist."
   },
   "choose": {
     "title": "Wähle deinen Tarif",
@@ -299,8 +297,6 @@
     "membersKept": "Wenn die Plätze enden, behalten die Mitglieder ihren Zugang, solange der Tarif läuft, und es werden keine Daten gelöscht. Du kannst erst wieder jemanden einladen, wenn Platz ist.",
     "undo": "Du kannst den Tarif reaktivieren, bis er endet. Wenn du es dir später anders überlegst, musst du die Plätze eventuell erneut kaufen.",
     "endingTitle": "Deine zusätzlichen Plätze sind gekündigt",
-    "emptyTitle": "Niemand nutzt deine zusätzlichen Plätze",
-    "emptyHint": "Deshalb haben wir die Verlängerung gestoppt, damit du nicht für leere Plätze zahlst. Wenn ihr vorher wieder mehr als die enthaltenen Plätze braucht, läuft die Abrechnung von selbst weiter, und du musst nichts neu kaufen.",
     "keepHint": "Der Tarif läuft weiter. Du kannst die Plätze behalten, bis sie enden.",
     "keep": "Plätze behalten",
     "buyAgainHint": "Kaufe sie unter Plätze erneut, wenn du sie behalten möchtest.",
@@ -315,11 +311,6 @@
     "reactivateUnknown": "Wir können den Status eventueller zusätzlicher Plätze gerade nicht sehen. Wenn du jetzt reaktivierst, läuft nur der Tarif weiter.",
     "reactivateContinues": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz ebenfalls weiter und wird nach dem {date} wieder verlängert.} other {laufen # zusätzliche Plätze ebenfalls weiter und werden nach dem {date} wieder verlängert.}}",
     "reactivateLeftOut": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er ist bis zum {date} bezahlt und muss eventuell erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie sind bis zum {date} bezahlt und müssen eventuell erneut gekauft werden, wenn du sie behalten möchtest.}}",
-    "reactivateLeftOutNoDate": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er muss eventuell erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie müssen eventuell erneut gekauft werden, wenn du sie behalten möchtest.}}",
-    "stoppingTitle": "Wir stoppen die Plätze gerade",
-    "stoppingBody": "Der Stopp ist gespeichert, und du musst nichts weiter tun. Das Ergebnis siehst du auf dieser Seite.",
-    "delayedTitle": "Die Plätze sind noch nicht gestoppt",
-    "delayedBody": "Der Stopp ist gespeichert, aber wir konnten die Verlängerung noch nicht stoppen. Wir versuchen es jeden Tag erneut. Bis dahin können die Plätze verlängert werden.",
-    "stoppedLate": "Die Plätze wurden verlängert, bevor wir sie stoppen konnten. Schreib uns, dann sehen wir uns die Zahlung an."
+    "reactivateLeftOutNoDate": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er muss eventuell erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie müssen eventuell erneut gekauft werden, wenn du sie behalten möchtest.}}"
   }
 }

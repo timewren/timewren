@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} está registada em {provider}, mas uma ou mais linhas não têm preço no TimeTrack. Por isso, continua a ser um rascunho. Abra a fatura e indique o preço, ou confirme que é 0."
     },
-    "paymentPriceMissing": "{provider} indica que {invoice} está paga, mas uma ou mais linhas não têm preço no TimeTrack. Por isso, continua a ser um rascunho. Abra a fatura e indique o preço, ou confirme que é 0. Depois, marque-a como enviada e paga.",
-    "booking": {
-      "failed": "A exportação está como rascunho no {provider}, mas não foi contabilizada. Contabiliza-a no {provider}.{next, select, sync { Em seguida, clica em Sincronizar agora em Definições → Integrações no TimeTrack.} mark { Em seguida, marca tu a fatura como enviada no TimeTrack.} other {}} Não a exportes novamente.{mail, select, unsent { O e-mail para o cliente não foi enviado.} other {}} Motivo: {message}",
-      "uncertain": "A exportação foi criada no {provider}, mas o TimeTrack não sabe se também foi contabilizada. Verifica-a no {provider} e contabiliza-a lá se ainda for um rascunho.{next, select, sync { Em seguida, clica em Sincronizar agora em Definições → Integrações no TimeTrack.} mark { Em seguida, marca tu a fatura como enviada no TimeTrack.} other {}} Não a exportes novamente.{mail, select, unsent { O e-mail para o cliente não foi enviado.} other {}} Motivo: {message}"
-    }
+    "paymentPriceMissing": "{provider} indica que {invoice} está paga, mas uma ou mais linhas não têm preço no TimeTrack. Por isso, continua a ser um rascunho. Abra a fatura e indique o preço, ou confirme que é 0. Depois, marque-a como enviada e paga."
   },
   "invoices": {
     "companyProfileMissing": "Faltam os dados da empresa. Têm de constar da fatura, por isso preenche-os em Definições → Perfil da empresa (ou pede a um administrador) antes de criares a primeira fatura.",

@@ -214,13 +214,13 @@
       ],
       [
         "Where the database, files and backups live",
-        "Hetzner hosts the Cloud database in Germany. That is where records such as time entries and client details are stored. Files and backups are in Helsinki, Finland, also with Hetzner.",
-        "Mahope runs its own error reporting service, Fejlspor, on its own servers at Hetzner in the EU. A report can contain a user ID, a URL and technical details. Fejlspor uses the Sentry protocol. Reports from the website and the server go to Mahope’s server, outside Sentry’s cloud."
+        "Hetzner hosts the Cloud database in Nuremberg, Germany. That is where records such as time entries and client details are stored. Files and backups are in Helsinki, Finland, also with Hetzner.",
+        "Mahope runs its own error reporting service, Fejlspor, on its own servers at Hetzner in the EU. A report can contain a user ID, a URL and technical details. Fejlspor uses the Sentry protocol. Reports go to Mahope’s server, outside Sentry’s cloud."
       ],
       [
         "Which services involve US companies?",
-        "Resend (Plus Five Five, Inc.) sends login links and reminders from Ireland and receives forwarded mail. It stores the emails, including their content, and logs in the US. Discord, Inc. receives internal operations messages. We do not put names, email addresses or feedback text in them. If you enable mobile push notifications, they pass through Expo in the US and on to Apple or Google.",
-        "Stripe Payments Europe in Ireland handles payments for paid plans. Payment details may also reach Stripe, Inc. in the US. Subscriptions bought in the TimeWren app go through RevenueCat, Inc. in the US. The privacy policy lists transfer safeguards for the providers it names, including the EU-US Data Privacy Framework and, where applicable, EU standard contractual clauses. Check any calendar, AI or bookkeeping services you connect separately."
+        "Resend, Inc. handles login links, reminders and forwarded mail in its EU region in Ireland. Discord, Inc. receives internal operations messages, including a new user’s name and email address and the opening lines of feedback. If you enable mobile push notifications, they pass through Expo in the US and on to Apple or Google.",
+        "Stripe Payments Europe in Ireland handles payments for paid plans. Payment details may also reach Stripe, Inc. in the US. Subscriptions bought in the TimeWren app go through RevenueCat, Inc. in the US. The privacy policy lists the transfer safeguards for each provider, including the EU-US Data Privacy Framework and, where applicable, EU standard contractual clauses. Check any calendar, AI or bookkeeping services you connect separately."
       ],
       [
         "What appears on your Cloud invoice?",
@@ -273,7 +273,7 @@
       [
         "Try a morning without a connection",
         "On Windows or macOS, the TimeWren desktop app can record and classify activity locally while you work offline. After a train journey, reconnect and sync your time entries. Check that the right project gets the hours before you prepare a client invoice.",
-        "Include data location in your review. Clockify offers Germany as a workspace region, with account data excluded from that choice. For TimeWren Cloud, the database is in Germany and files and backups are in Finland. Emails go through Resend, a US company that stores them in the US. If your policy also covers local copies, include team laptops in the review."
+        "Include data location in your review. Clockify offers Germany as a workspace region, with account data excluded from that choice. For TimeWren Cloud, the database is in Germany and files and backups are in Finland. If your policy also covers local copies, include team laptops in the review."
       ]
     ]
   },
@@ -572,7 +572,7 @@
       [
         "Review what leaves the practice",
         "Read the draft as if you were the person approving it. Can you identify the matter, the work and the amount without opening the correspondence? Remove unnecessary names and confidential detail. If you share a balance through the client portal, check the view with a test account before inviting a real client.",
-        "TimeWren Cloud keeps its database in Germany and files and backups in Finland. Emails go through Resend, a US company that stores them in the US, including their content. Review the processing terms, external services and access arrangements against your practice requirements. The open source edition can also run on your server. In that case, decide who will apply updates, handle access changes and test recovery."
+        "TimeWren Cloud keeps its database in Germany and files and backups in Finland. Review the processing terms, external services and access arrangements against your practice requirements. The open source edition can also run on your server. In that case, decide who will apply updates, handle access changes and test recovery."
       ]
     ],
     "faq": [

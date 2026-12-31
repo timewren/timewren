@@ -2,11 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   tx: undefined as unknown,
-  // Fejlen, når kortet oprettes
-  txCode: undefined as string | undefined,
-  // En anden levering har taget beskeden, og den har denne status
-  taken: undefined as string | undefined,
-  recorded: [] as Record<string, unknown>[],
   prefs: undefined as Record<string, boolean> | undefined,
 }));
 
@@ -21,13 +16,10 @@ vi.mock("@/lib/db", () => ({
   db: {
     query: {
       aluntaKlippekortTokens: { findFirst: vi.fn(async () => token) },
-      webhookEvents: {
-        findFirst: async () => h.taken && { status: h.taken },
-      },
+      webhookEvents: { findFirst: vi.fn(async () => undefined) },
       aluntaPlanMappings: {
         findFirst: vi.fn(async () => ({
           id: "map_1",
-          isActive: true,
           clientId: "client_mapped",
           hoursPerPeriod: "10",
           hourlyRate: "800",
@@ -49,22 +41,14 @@ vi.mock("@/lib/db", () => ({
     // Pakke-oprettelsen er ikke i fokus her; fejlen fanges af handleren.
     transaction: vi.fn(async () => {
       if (h.tx) return h.tx;
-      throw Object.assign(new Error("ikke mocket"), { code: h.txCode });
+      throw new Error("ikke mocket");
     }),
     insert: () => ({
       values: () => ({
-        onConflictDoUpdate: () => ({
-          returning: async () => (h.taken ? [] : [{ id: "c" }]),
-        }),
+        onConflictDoUpdate: () => ({ returning: async () => [{ id: "c" }] }),
       }),
     }),
-    update: () => ({
-      set: (values: Record<string, unknown>) => ({
-        where: async () => {
-          h.recorded.push(values);
-        },
-      }),
-    }),
+    update: () => ({ set: () => ({ where: async () => undefined }) }),
   },
 }));
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
@@ -118,42 +102,6 @@ describe("POST /api/alunta/klippekort/[token]", () => {
     expect(logged).not.toContain("Testkunde ApS");
     expect(logged).not.toContain("12345678");
     expect(logged).not.toContain("anna@example.com");
-  });
-
-  const deliver = async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    h.recorded = [];
-    const res = await POST(
-      new Request("http://localhost/api/alunta/klippekort/abc", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
-      { params: Promise.resolve({ token: "abc" }) },
-    );
-    return res.status;
-  };
-
-  it.each([
-    ["forbindelsen brast", "CONNECTION_CLOSED"],
-    ["en samtidig levering oprettede kortet", "23505"],
-    ["ukendt", undefined],
-  ])("en fejl leveres igen: %s", async (_name, code) => {
-    h.txCode = code;
-    expect(await deliver()).toBe(500);
-    expect(h.recorded).toEqual([expect.objectContaining({ status: "error" })]);
-  });
-
-  it.each([
-    ["processing", 503],
-    ["error", 503],
-    ["success", 200],
-    ["needs_review", 200],
-  ])("en anden levering tog beskeden: %s", async (taken, status) => {
-    h.taken = taken;
-    expect(await deliver()).toBe(status);
-    h.taken = undefined;
-    expect(h.recorded).toEqual([]);
   });
 
   const allOff = {

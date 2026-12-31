@@ -8,7 +8,6 @@ import { getPortalPath, useCustomDomain } from "@/hooks/useCustomDomain";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { toLocalDateStr } from "@/lib/format";
 import { downloadCSV } from "@/lib/utils/csv-export";
-import { escapeCsv } from "@/lib/utils/spreadsheet";
 import { trpc } from "@/providers/trpc-provider";
 import {
   PortalEmpty,
@@ -167,8 +166,12 @@ export default function PortalTimeReportPage() {
   /** CSV til kundens eget regneark — semikolon (downloadCSV sætter selv BOM til Excel). */
   const exportCsv = () => {
     if (!report) return;
-    // Descriptions are free text: escapeCsv neutralizes spreadsheet formulas.
-    const cell = (v: string) => escapeCsv(v, { alwaysQuote: true });
+    // Beskrivelser er fri tekst: neutralisér regneark-formler (=, +, -, @).
+    const cell = (v: string | number) => {
+      const s = String(v ?? "");
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const rows = [
       [
         t("colDate"),

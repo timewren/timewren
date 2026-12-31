@@ -106,7 +106,7 @@ const FAQ = [
   },
   {
     q: "Hvor ligger mine data?",
-    a: "Databasen ligger hos Hetzner i Tyskland, og filer og backup ligger hos Hetzner i Finland. Enkelte underleverandører er amerikanske, fx Resend, som gemmer vores mails i USA. Se databehandlerne på timetrack.dk/tillid. Du kan altid eksportere eller slette dine data.",
+    a: "Databasen ligger hos Hetzner i Tyskland, og filer og backup ligger hos Hetzner i Finland. Enkelte underleverandører, fx til mail og fejlrapporter, er amerikanske. Den fulde liste står på timetrack.dk/tillid. Du kan altid eksportere eller slette dine data.",
   },
   {
     q: "Tager TimeTrack skærmbilleder eller overvåger, hvad jeg laver?",

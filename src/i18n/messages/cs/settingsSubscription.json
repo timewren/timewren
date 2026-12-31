@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr./měs. bez DPH",
     "adjust": "Upravit místa",
     "buy": "Koupit místa",
-    "note": "Platíš za celý nový počet, ne jen za přidaná místa. Nový počet platí hned a nahradí tvá současná extra místa. Neobnoví se a částka, která je za ně už zaplacená, se neodečítá. Tvůj tarif umožňuje celkem až {max} míst."
+    "note": "Tvé současné rozšíření o místa se nahradí novým počtem. Provedeš nový nákup a staré rozšíření se automaticky zruší. Tvůj tarif umožňuje celkem až {max} míst."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Upgraduj svůj tarif",
     "blocked": "Máš {count, plural, one {# extra místo, které} few {# extra místa, která} many {# extra místa, které} other {# extra míst, která}} zatím nelze automaticky přesunout do tarifu {plan}. Napiš nám na support@timetrack.dk a upgradujeme tě bez ztráty míst.",
     "to": "Upgradovat na {plan}",
-    "note": "Nový tarif platí hned a platíš za něj celou cenu. Tvé současné předplatné se neobnoví a částka, která je za něj už zaplacená, se neodečítá. Extra místa nad počet zahrnutý v novém tarifu je potřeba koupit znovu. Pokud máš bezplatné zkušební období, zaplatíš až po jeho skončení."
+    "note": "Při upgradu provedeš nový nákup. Tvé současné předplatné se automaticky zruší, jakmile bude nové aktivní."
   },
   "choose": {
     "title": "Vyber svůj tarif",

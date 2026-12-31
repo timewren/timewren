@@ -54,31 +54,6 @@ describe("serverkataloger", () => {
     /^server.*\.json$/.test(f),
   );
 
-  it.each(LOCALES)(
-    "%s: siger kun, at mailen ikke er sendt, når den var valgt",
-    (lang) => {
-      const booking = (locale: string) =>
-        JSON.parse(readFileSync(join(dir, locale, "serverErrors.json"), "utf8"))
-          .integrations.booking as Record<string, string>;
-      for (const key of ["failed", "uncertain"]) {
-        const text = (locale: string, mail: string) =>
-          new IntlMessageFormat(booking(locale)[key], locale).format({
-            provider: "Billy",
-            next: "sync",
-            mail,
-            message: "X",
-          }) as string;
-        expect(text(lang, "unsent").length).toBeGreaterThan(
-          text(lang, "none").length,
-        );
-        expect(text(lang, "unsent")).toMatch(/X$/);
-        if (lang !== "en") {
-          expect(text(lang, "unsent")).not.toBe(text("en", "unsent"));
-        }
-      }
-    },
-  );
-
   it("har gyldig ICU-syntaks i hver besked i alle sprog med katalog (beta-sprog må være delvise)", () => {
     expect(namespaces.length).toBeGreaterThan(0);
     for (const lang of LOCALES) {

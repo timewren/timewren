@@ -87,7 +87,7 @@
     "instructionsTitle": "如何从 Clockify 导出：",
     "step1": "登录 Clockify",
     "step2": "进入“Reports” → “Detailed Report”",
-    "step4": "点击“Export” → “CSV”。这需要 Clockify 付费方案。免费方案只能将报告导出为 PDF，而 PDF 无法在此导入。",
+    "step4": "点击“Export” → “CSV”",
     "fileLabel": "Clockify CSV 文件",
     "step3": "选择你需要的时间段",
     "step5": "在下方上传文件"

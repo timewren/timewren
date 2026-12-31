@@ -586,8 +586,6 @@ pub struct ImportReport {
     pub invoices: u32,
     /// Allerede i cloud (samme `clientEntryId`) og springes over.
     pub skipped: u32,
-    /// Fakturaer, der bliver i appen (`warnings` siger hvorfor).
-    pub kept: u32,
     /// Danske advarsler, fx "Kunden 'Café Åbrinken' findes i forvejen og flettes".
     pub warnings: Vec<String>,
     /// Afvist af web (fx planens grænser). Ved en rigtig import er de ikke

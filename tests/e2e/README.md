@@ -15,7 +15,6 @@ begrundelse øverst i hver fil — genoplives spec for spec efter behov.
 | `public-pages.spec.ts` | `/`, `/pricing`, `/privat`, `/selvstaendig`, `/teams-og-bureauer`, `/virksomheder` loader uden konsolfejl; `/offline` hydrerer uden mismatch |
 | `calendar-navigation.spec.ts` | Kalenderens pile flytter ét trin pr. klik i uge- og dagsvisning, begge pile som første klik efter sideindlæsning og første klik på den modsatte pil; vedhæfter skærmbilleder (#1403) |
 | `accept-invitation.spec.ts` | Invitationssiden som nyt medlem, som eksisterende medlem, med et ældre link og med et ugyldigt link: ét kald pr. link. Tilmelding fra linket, bekræftet i samme browser, også når teamet er fuldt: prøv igen, næste login og eget arbejdsområde (kræver serverens `BETTER_AUTH_SECRET`) |
-| `check-in.spec.ts` | Fremmødeboksen i to faner: den fane, der ikke ved, at man er checket ind eller ud i den anden, siger det og skifter knap; ét check-ind i databasen; gemmer skærmbilleder (#1727) |
 | `mobile-nav.spec.ts`   | Bundmenuen ved 360 px: seks punkter med Klippekort, trykflader på mindst 44 px og tekst inden for sit felt; vedhæfter skærmbilleder i lys og mørk |
 
 `helpers.ts` eksporterer en `test`-fixture, der blokerer alle eksterne requests
@@ -59,8 +58,8 @@ Den fulde filsti afgrænser testen, også hvis worktree-mappen hedder noget med
 ## Mod et bygget image
 
 `scripts/e2e/release-smoke.sh <image>` starter en tom PostgreSQL 18 og imaget på
-ledige porte og kører `core-flow.spec.ts` og `check-in.spec.ts` mod det. CI gør
-det samme før hver udgivelse (`docs/RELEASING.md`). `E2E_BASE_URL` peger testene på en app, der
+ledige porte og kører `core-flow.spec.ts` mod det. CI gør det samme før hver
+udgivelse (`docs/RELEASING.md`). `E2E_BASE_URL` peger testene på en app, der
 allerede kører, så Playwright ikke starter en dev-server.
 
 Andre varianter: `npx playwright test --ui`, `npm run test:report`.

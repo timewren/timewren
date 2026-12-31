@@ -46,8 +46,7 @@
     "onInvoiceUnmark": "{count, plural, one {# der ausgewählten Zeiteinträge steht auf einer Rechnung. Storniere die Rechnung per Rechnungskorrektur oder entferne die Einträge aus dem Rechnungsentwurf, bevor du die Markierung entfernst.} other {# der ausgewählten Zeiteinträge stehen auf einer Rechnung. Storniere die Rechnung per Rechnungskorrektur oder entferne die Einträge aus dem Rechnungsentwurf, bevor du die Markierung entfernst.}}",
     "invalidWeek": "Ungültige Woche",
     "importInvalidDate": "Ungültiges Datum: „{date}“",
-    "importNoProjectOrClient": "Projekt „{project}“ oder Kunde „{client}“ wurde nicht gefunden",
-    "importClientSeveral": "Mehrere Kunden heißen „{client}“. Schreibe ein Projekt in die Datei oder gib den Kunden verschiedene Namen."
+    "importNoProjectOrClient": "Projekt „{project}“ oder Kunde „{client}“ wurde nicht gefunden"
   },
   "resourcePlan": {
     "needsOrg": "Die Ressourcenplanung erfordert eine Organisation",
@@ -165,12 +164,7 @@
     "importClientNotFound": "{name}: Kunde „{client}“ nicht gefunden",
     "importClientRequired": "{name}: Kunde ist erforderlich",
     "importInvoiceClientNotFound": "Rechnung {number}: Kunde „{client}“ nicht gefunden",
-    "importInvoiceError": "Rechnung {number}: {message}",
-    "importDateUnclear": "Das Datum „{value}“ existiert nicht oder konnte nicht eindeutig gelesen werden. Schreibe es als 2026-11-05.",
-    "importNumberUnclear": "Die Zahl „{value}“ konnte nicht eindeutig gelesen werden. Schreibe sie als 1000.00.",
-    "importStatusUnknown": "Der Status „{value}“ kann nicht importiert werden. Verwende draft, sent, paid oder overdue.",
-    "importProjectSeveral": "Mehrere Projekte heißen „{project}“. Schreibe den Kunden des Projekts in die Datei oder gib den Projekten verschiedene Namen.",
-    "importProjectOtherClient": "Das Projekt „{project}“ gehört nicht zum Kunden „{client}“."
+    "importInvoiceError": "Rechnung {number}: {message}"
   },
   "dayOff": {
     "blockedDepartment": "Deine Abteilung hat freie Tage festgelegt, und sie gelten für dich. Eigene freie Tage können nicht gewählt werden.",
@@ -287,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} ist in {provider} gebucht, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist."
     },
-    "paymentPriceMissing": "{provider} meldet, dass {invoice} bezahlt ist, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist. Markiere sie danach selbst als gesendet und bezahlt.",
-    "booking": {
-      "failed": "Der Export liegt als Entwurf in {provider}, wurde aber nicht gebucht. Buche ihn in {provider}.{next, select, sync { Klicke danach in TimeTrack unter Einstellungen → Integrationen auf „Jetzt synchronisieren“.} mark { Markiere die Rechnung danach in TimeTrack selbst als gesendet.} other {}} Exportiere ihn nicht noch einmal.{mail, select, unsent { Die E-Mail an den Kunden wurde nicht gesendet.} other {}} Grund: {message}",
-      "uncertain": "Der Export wurde in {provider} angelegt, aber TimeTrack weiß nicht, ob er auch gebucht wurde. Prüfe ihn in {provider} und buche ihn dort, falls er noch ein Entwurf ist.{next, select, sync { Klicke danach in TimeTrack unter Einstellungen → Integrationen auf „Jetzt synchronisieren“.} mark { Markiere die Rechnung danach in TimeTrack selbst als gesendet.} other {}} Exportiere ihn nicht noch einmal.{mail, select, unsent { Die E-Mail an den Kunden wurde nicht gesendet.} other {}} Grund: {message}"
-    }
+    "paymentPriceMissing": "{provider} meldet, dass {invoice} bezahlt ist, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist. Markiere sie danach selbst als gesendet und bezahlt."
   },
   "invoices": {
     "companyProfileMissing": "Die Firmendaten fehlen. Sie müssen auf der Rechnung stehen. Trage sie unter Einstellungen → Firmenprofil ein (oder bitte eine:n Administrator:in darum), bevor du die erste Rechnung erstellst.",
@@ -461,17 +451,15 @@
     "noOrganization": "Dein Konto hat keinen Arbeitsbereich. Lade die Seite neu und versuche es noch einmal.",
     "organizationChanged": "Die aktive Organisation hat sich geändert, seit du die Seite geöffnet hast. Lade die Seite neu und versuche es erneut.",
     "planInOtherOrganization": "Dein Konto ist bereits mit einem Tarif in einer anderen Organisation verknüpft. Eine andere Person mit Inhaber- oder Adminrolle in dieser Organisation kann den Tarif wählen, oder schreib uns.",
-    "extraSeatsAlreadyBought": "Du hast diese Anzahl zusätzlicher Plätze bereits, deshalb wurde kein neuer Kauf gestartet. Wähle eine andere Anzahl, wenn du sie ändern möchtest.",
     "extraSeatsPlanCancelled": "Der Tarif ist gekündigt, deshalb kannst du keine zusätzlichen Plätze kaufen. Reaktiviere zuerst den Tarif.",
     "seatsLookupFailed": "Wir konnten deine zusätzlichen Plätze gerade nicht laden.",
-    "cancelNothingDone": "Die Kündigung wurde nicht ausgeführt. Weder der Tarif noch zusätzliche Plätze sind gekündigt. Du kannst gleich noch einmal kündigen oder uns schreiben.",
-    "cancelSeatsFailed": "Die Kündigung ist nicht abgeschlossen: Wir haben keine Bestätigung erhalten, dass alle zusätzlichen Plätze gekündigt sind, und sie können weiter verlängert werden. Kündige noch einmal, dann erledigen wir den Rest, oder schreib uns.",
-    "cancelPlanFailedSeatsStopped": "Die Kündigung ist nicht abgeschlossen: Die zusätzlichen Plätze sind gekündigt, aber für den Tarif haben wir keine Bestätigung erhalten. Kündige noch einmal, dann erledigen wir den Rest, oder schreib uns.",
-    "reactivateFailed": "Wir haben keine Bestätigung erhalten, dass der Tarif reaktiviert ist. Die Seite zeigt den aktuellen Stand. Die zusätzlichen Plätze wurden nicht geändert. Du kannst es gleich noch einmal versuchen oder uns schreiben.",
-    "reactivateNotSaved": "Wir konnten die Reaktivierung nicht speichern. Der Tarif ist weiterhin gekündigt, und es wurde nichts geändert. Du kannst ihn gleich noch einmal reaktivieren oder uns schreiben.",
-    "reactivateSeatsFailed": "Der Tarif läuft weiter, aber für die zusätzlichen Plätze haben wir keine Bestätigung erhalten. Die Seite zeigt den aktuellen Stand. Du kannst es mit „Plätze behalten“ noch einmal versuchen oder uns schreiben.",
-    "cancelPlanFailed": "Wir haben keine Bestätigung erhalten, dass der Tarif gekündigt ist. Geh davon aus, dass er weiterläuft, bis die Seite ein Enddatum zeigt. Kündige noch einmal, oder schreib uns.",
-    "stopSeatsFailed": "Wir haben keine Bestätigung erhalten, dass alle zusätzlichen Plätze gestoppt sind, und sie können weiter verlängert werden. Versuche es gleich noch einmal, oder schreib uns.",
+    "cancelNothingDone": "Die Kündigung wurde nicht ausgeführt. Weder der Tarif noch zusätzliche Plätze sind gekündigt. Wir wurden benachrichtigt. Du kannst gleich noch einmal kündigen oder uns schreiben.",
+    "cancelSeatsFailed": "Die Kündigung ist nicht abgeschlossen: Wir haben keine Bestätigung erhalten, dass alle zusätzlichen Plätze gekündigt sind, und sie können weiter verlängert werden. Wir wurden benachrichtigt. Kündige noch einmal, dann erledigen wir den Rest, oder schreib uns.",
+    "cancelPlanFailedSeatsStopped": "Die Kündigung ist nicht abgeschlossen: Die zusätzlichen Plätze sind gekündigt, aber für den Tarif haben wir keine Bestätigung erhalten. Wir wurden benachrichtigt. Kündige noch einmal, dann erledigen wir den Rest, oder schreib uns.",
+    "reactivateFailed": "Wir haben keine Bestätigung erhalten, dass der Tarif reaktiviert ist. Die Seite zeigt den aktuellen Stand. Die zusätzlichen Plätze wurden nicht geändert. Wir wurden benachrichtigt. Du kannst es gleich noch einmal versuchen oder uns schreiben.",
+    "reactivateSeatsFailed": "Der Tarif läuft weiter, aber für die zusätzlichen Plätze haben wir keine Bestätigung erhalten. Die Seite zeigt den aktuellen Stand. Wir wurden benachrichtigt. Du kannst es mit „Plätze behalten“ noch einmal versuchen oder uns schreiben.",
+    "cancelPlanFailed": "Wir haben keine Bestätigung erhalten, dass der Tarif gekündigt ist. Geh davon aus, dass er weiterläuft, bis die Seite ein Enddatum zeigt. Wir wurden benachrichtigt. Kündige noch einmal, oder schreib uns.",
+    "stopSeatsFailed": "Wir haben keine Bestätigung erhalten, dass alle zusätzlichen Plätze gestoppt sind, und sie können weiter verlängert werden. Wir wurden benachrichtigt. Versuche es gleich noch einmal, oder schreib uns.",
     "seatsNotResumable": "Die Plätze können nicht fortgesetzt werden. Sie enden an ihrem Datum und müssen erneut gekauft werden, wenn du sie behalten möchtest."
   },
   "tags": {

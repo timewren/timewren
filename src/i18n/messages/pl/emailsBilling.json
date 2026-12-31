@@ -91,7 +91,6 @@
     "noVat": "{amount} (VAT nie dotyczy)",
     "monthly": "Co miesiąc",
     "yearly": "Co rok",
-    "changed": "Kwota zmieniła się od wiadomości z {date}. Wynosiła {amount}.",
     "later": "Kwota dotyczy pierwszej płatności. Kolejne mogą się różnić, jeśli skończy się rabat albo zmienisz plan lub liczbę użytkowników.",
     "cancel": "Jeśli nie chcesz kontynuować, możesz zrezygnować w sekcji Ustawienia, Subskrypcja. Jeśli zrobisz to najpóźniej **{trialEnd}**, płatność nie zostanie pobrana.",
     "plans": {

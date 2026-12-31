@@ -51,11 +51,6 @@ vi.mock("@/content/testimonials", async () => {
     approvedTestimonials: () => FIXTURE_TESTIMONIALS,
   };
 });
-// Datoen sættes ved udgivelsen (CorrectionNote.test.tsx viser noten).
-vi.mock("@/lib/brands/timewren-site-copy", async (original) => ({
-  ...(await original<typeof import("@/lib/brands/timewren-site-copy")>()),
-  MAIL_CORRECTED_ON: null,
-}));
 afterEach(() => vi.unstubAllEnvs());
 
 function req(url: string) {

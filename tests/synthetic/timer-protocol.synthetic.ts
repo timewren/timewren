@@ -6,7 +6,6 @@ import {
   type TestInfo,
   test,
 } from "@playwright/test";
-import { navigate } from "./navigate";
 
 // Syntetisk check af timer-protokollen mod PROD: to "enheder" (to separate
 // browser-kontekster med hver sit login) på den dedikerede syntetiske konto.
@@ -51,6 +50,26 @@ type Entry = {
   startTime: string | null;
   fromTimer?: boolean;
 };
+
+// Runneren skifter af og til netværk midt i en navigation (net::ERR_NETWORK_CHANGED,
+// 19.-20/11-2026). Det er runner-støj, ikke en sync-fejl: kun selve navigationen prøves
+// igen, én gang. Alle tjek af timerens tilstand kører uændret og uden retry.
+const RUNNER_NET_ERRORS =
+  /net::ERR_(NETWORK_CHANGED|INTERNET_DISCONNECTED|NETWORK_IO_SUSPENDED)/;
+
+async function navigate(page: Page, url?: string): Promise<void> {
+  const go = () => (url ? page.goto(url) : page.reload());
+  try {
+    await go();
+  } catch (err) {
+    if (!RUNNER_NET_ERRORS.test(String(err))) throw err;
+    console.warn(
+      `Netværksskift på runneren under navigation, prøver igen: ${String(err).split("\n")[0]}`,
+    );
+    await page.waitForTimeout(2_000);
+    await go();
+  }
+}
 
 async function apiFetch(method: string, path: string): Promise<Response> {
   const res = await fetch(`${APP}/api/v1${path}`, {

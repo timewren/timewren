@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { checkSchema } from "@/lib/health/schema";
 import {
   baselineUntrackedDatabase,
   bootstrapEmptyDatabase,
@@ -11,13 +10,9 @@ import {
 } from "./lib/migration-bootstrap";
 import {
   acquireMigrationLock,
-  isInterrupted,
   lockTimeoutFromEnv,
-  MIGRATION_APPLICATION_NAME,
   MIGRATION_LOCK_KEY,
   postgresLockClient,
-  REPAIRS_INTERRUPTED_EXIT_CODE,
-  TABLE_LOCK_TIMEOUT_MS,
 } from "./lib/migration-lock";
 
 // Load .env.local in development
@@ -608,23 +603,8 @@ async function applySchemaPatches(
       "created_at" timestamp NOT NULL DEFAULT now(),
       "updated_at" timestamp NOT NULL DEFAULT now()
     )`,
-    // Early databases have this index without UNIQUE. One statement, so an
-    // interruption cannot leave the table without the index, and a correct
-    // index is not touched.
-    `DO $$ BEGIN
-      IF EXISTS (
-        SELECT 1 FROM pg_index
-        WHERE indexrelid = to_regclass('employee_profiles_org_user_idx')
-          AND indrelid = 'employee_profiles'::regclass
-          AND indisunique
-          AND indisvalid
-          AND pg_get_indexdef(indexrelid) LIKE '% USING btree (organization_id, user_id)'
-      ) THEN
-        RETURN;
-      END IF;
-      DROP INDEX IF EXISTS "employee_profiles_org_user_idx";
-      CREATE UNIQUE INDEX "employee_profiles_org_user_idx" ON "employee_profiles" ("organization_id", "user_id");
-    END $$`,
+    `DROP INDEX IF EXISTS "employee_profiles_org_user_idx"`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS "employee_profiles_org_user_idx" ON "employee_profiles" ("organization_id", "user_id")`,
     `CREATE INDEX IF NOT EXISTS "employee_profiles_org_active_idx" ON "employee_profiles" ("organization_id", "is_active")`,
     `ALTER TABLE "employee_profiles" ADD COLUMN IF NOT EXISTS "is_self_scheduler" boolean NOT NULL DEFAULT false`,
     `ALTER TABLE "organizations" ADD COLUMN IF NOT EXISTS "enforce_compliance_blocking" boolean NOT NULL DEFAULT false`,
@@ -1000,7 +980,6 @@ async function applySchemaPatches(
       await db.execute(sql.raw(patch));
       applied++;
     } catch (err) {
-      if (isInterrupted(err)) throw err;
       // Log but continue — some patches may fail if table doesn't exist yet
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.includes("already exists")) {
@@ -1024,8 +1003,7 @@ async function applySchemaPatches(
   for (const patch of nullablePatches) {
     try {
       await db.execute(sql.raw(patch));
-    } catch (err) {
-      if (isInterrupted(err)) throw err;
+    } catch {
       // Ignore — column may already be nullable or table may not exist
     }
   }
@@ -1071,8 +1049,8 @@ async function applySchemaPatches(
   `);
 
   // Ensure status_id exists and has ON DELETE SET NULL semantics.
-  // On first deploy the column+FK is created fresh. An FK without SET NULL is
-  // replaced.
+  // On first deploy the column+FK is created fresh. On redeploys we drop
+  // the FK (if present) and re-add with SET NULL — idempotent.
   await db.execute(sql`
     DO $$
     BEGIN
@@ -1084,35 +1062,25 @@ async function applySchemaPatches(
       END IF;
     END $$;
   `);
-  // The old FK could be named tasks_status_id_fkey or tasks_status_id_task_statuses_id_fk depending on version.
-  // One statement, so an interruption cannot leave the table without the FK.
+  // Drop the old FK (could be named tasks_status_id_fkey or tasks_status_id_task_statuses_id_fk depending on version).
   await db.execute(sql`
     DO $$
     DECLARE
       fk_name text;
     BEGIN
-      IF EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conrelid = 'tasks'::regclass
-          AND confrelid = 'task_statuses'::regclass
-          AND conname = 'tasks_status_id_fkey'
-          AND confdeltype = 'n'
-          AND convalidated
-      ) THEN
-        RETURN;
-      END IF;
-      FOR fk_name IN
-        SELECT conname FROM pg_constraint
-        WHERE conrelid = 'tasks'::regclass
-          AND contype = 'f'
-          AND conname LIKE 'tasks_status_id%'
-      LOOP
+      SELECT conname INTO fk_name
+      FROM pg_constraint
+      WHERE conrelid = 'tasks'::regclass
+        AND conname LIKE 'tasks_status_id%';
+      IF fk_name IS NOT NULL THEN
         EXECUTE format('ALTER TABLE tasks DROP CONSTRAINT %I', fk_name);
-      END LOOP;
-      ALTER TABLE tasks
-      ADD CONSTRAINT tasks_status_id_fkey
-      FOREIGN KEY (status_id) REFERENCES task_statuses(id) ON DELETE SET NULL;
+      END IF;
     END $$;
+  `);
+  await db.execute(sql`
+    ALTER TABLE tasks
+    ADD CONSTRAINT tasks_status_id_fkey
+    FOREIGN KEY (status_id) REFERENCES task_statuses(id) ON DELETE SET NULL;
   `);
 
   // Enterprise v2 schema drift — these columns were added to schema.ts after
@@ -1231,8 +1199,7 @@ async function applySchemaPatches(
         AND cp.company_type IS NULL
         AND u.company_type IS NOT NULL
     `);
-  } catch (err) {
-    if (isInterrupted(err)) throw err;
+  } catch {
     /* table may not exist yet */
   }
 }
@@ -1394,13 +1361,7 @@ async function seedChangelogs(db: PostgresJsDatabase<Record<string, never>>) {
 async function main() {
   console.log("🔄 Running safe database migrations...");
 
-  const migrationClient = postgres(databaseUrl, {
-    max: 1,
-    connection: {
-      application_name: MIGRATION_APPLICATION_NAME,
-      lock_timeout: TABLE_LOCK_TIMEOUT_MS,
-    },
-  });
+  const migrationClient = postgres(databaseUrl, { max: 1 });
   const db = drizzle(migrationClient);
   const lockClient = postgresLockClient(migrationClient);
   let holdsLock = false;
@@ -1549,19 +1510,6 @@ async function main() {
       }
     }
   } catch (error) {
-    // With every migration in place only the repairs of old databases are
-    // left, and the next start does them. Failing here would keep the app down,
-    // restart after restart, for as long as a backup runs.
-    if (
-      isInterrupted(error) &&
-      (await checkSchema(db).catch(() => "unknown")) === "ok"
-    ) {
-      console.warn(
-        "⚠️  Stopped waiting for a database table that is in use, for example by a backup. No migration is missing, so the app starts.",
-      );
-      process.exitCode = REPAIRS_INTERRUPTED_EXIT_CODE;
-      return;
-    }
     console.error("❌ Migration failed:", error);
     process.exit(1);
   } finally {

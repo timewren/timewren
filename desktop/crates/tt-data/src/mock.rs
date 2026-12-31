@@ -96,9 +96,6 @@ struct State {
     round_invoices: Mutex<HashSet<String>>,
     /// Firmaprofilens momsregistrering (web's `vatRegistered`, standard nej).
     vat_registered: AtomicBool,
-    /// `extension.company.get` siger momsregistreret, men `totals` er uden moms.
-    vat_claimed: AtomicBool,
-    without_vat: Mutex<HashSet<String>>,
     /// Status på `/api/ext/invoices/<id>/pdf` i stedet for PDF'en (fx 403,
     /// når fakturamodulet er slået fra).
     pdf_status: Mutex<Option<u16>>,
@@ -149,8 +146,6 @@ impl MockWeb {
             task_lanes: Mutex::new(HashMap::new()),
             round_invoices: Mutex::new(HashSet::new()),
             vat_registered: AtomicBool::new(false),
-            vat_claimed: AtomicBool::new(false),
-            without_vat: Mutex::new(HashSet::new()),
             pdf_status: Mutex::new(None),
         });
         state.tokens.lock().access.insert(token.to_owned(), (MOCK_USER_ID.to_owned(), true));
@@ -179,11 +174,6 @@ impl MockWeb {
     /// Firmaprofilen i web er momsregistreret (moms på PDF og `totals`).
     pub fn set_vat_registered(&self, on: bool) {
         self.state.vat_registered.store(on, Ordering::SeqCst);
-    }
-
-    /// Profilen siger momsregistreret, men fakturaernes total er uden moms.
-    pub fn set_vat_claimed(&self, on: bool) {
-        self.state.vat_claimed.store(on, Ordering::SeqCst);
     }
 
     /// PDF-ruten svarer med denne status (fx 403) i stedet for PDF'en.
@@ -315,12 +305,6 @@ impl MockWeb {
     /// behandling), fx CONFLICT, mens en oprettelse med samme nøgle kører.
     pub fn fail_next(&self, procedure: &str, code: &str, n: usize) {
         self.fail_after(procedure, code, 0, n);
-    }
-
-    /// Fakturaen er udstedt uden moms, og det bliver den ved med, når momsen
-    /// slås til i profilen.
-    pub fn issued_without_vat(&self, invoice_id: &str) {
-        self.state.without_vat.lock().insert(invoice_id.to_owned());
     }
 
     /// De næste `n` kald til `procedure` behandles, men svaret går tabt
@@ -1251,12 +1235,6 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             block_on(repo.get_invoice(&id))?;
             Ok(json!({ "path": format!("/api/ext/invoices/{id}/pdf?organizationId={MOCK_ORG_ID}") }))
         }
-        "extension.company.get" => Ok(json!({
-            "companyProfile": {
-                "vatRegistered": state.vat_registered.load(Ordering::SeqCst) || state.vat_claimed.load(Ordering::SeqCst)
-            },
-            "defaultInvoiceTemplate": null,
-        })),
         "extension.invoices.totals" => {
             // Som web's `invoicePdfTotals`: linjernes sum (ellers beløbet),
             // moms kun når firmaprofilen er momsregistreret.
@@ -1266,7 +1244,7 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             let lines = block_on(repo.invoice_lines(&id))?;
             let subtotal: Decimal = if lines.is_empty() { inv.amount } else { lines.iter().map(|l| l.amount).sum() };
             let rate = Decimal::new(25, 0);
-            let show_vat = state.vat_registered.load(Ordering::SeqCst) && !state.without_vat.lock().contains(&id);
+            let show_vat = state.vat_registered.load(Ordering::SeqCst);
             let vat = if show_vat { crate::money::round_money(subtotal * rate / Decimal::new(100, 0)) } else { Decimal::ZERO };
             let two = |d: Decimal| format!("{d:.2}");
             Ok(json!({
@@ -1970,8 +1948,16 @@ fn import(state: &State, input: &Value) -> Res {
         if dry {
             return Ok(String::new());
         }
-        // Web's time.create ser bort fra `isBilled`.
-        Ok(block_on(repo.create_entry(new)).map_err(err)?.entry.id)
+        let id = block_on(repo.create_entry(new)).map_err(err)?.entry.id;
+        // Web's time.create tager `isBilled`.
+        if item.pointer("/data/isBilled").and_then(Value::as_bool) == Some(true) {
+            repo.run_sync(|c| {
+                c.execute("UPDATE time_entries SET is_billed = 1 WHERE id = ?1", [&id])?;
+                Ok(())
+            })
+            .map_err(err)?;
+        }
+        Ok(id)
     });
     // Regler (bekræftede koblinger): mål eller "ikke arbejde", som web's ruleInput.
     run("rule", "rules", list("rules"), &mut keys, &mut |item, keys| {

@@ -25,7 +25,7 @@
     "server": "Der skete en fejl hos TimeTrack. Prøv igen om lidt.",
     "serverWithId": "Der skete en fejl hos TimeTrack. Skriv fejl-id {id} til mig, hvis det bliver ved.",
     "copyFailed": "Teksten blev ikke kopieret. Din browser gav ikke adgang til udklipsholderen. Markér teksten, og kopiér den selv.",
-    "signOutFailed": "Du er stadig logget ind. Log ud virkede ikke. Tjek din forbindelse, og prøv igen, før du går fra computeren.",
+    "signOutFailed": "Du er stadig logget ind. Serveren kunne ikke nås, så tjek din forbindelse, før du går fra computeren.",
     "validation": "Nogle felter er ikke udfyldt korrekt. Tjek dem, og prøv igen.",
     "unauthorized": "Du er ikke logget ind længere. Log ind igen.",
     "forbidden": "Du har ikke adgang til at gøre dette.",
@@ -289,14 +289,7 @@
       "invalidManagerEmail": "Ugyldig leder-email: \"{value}\"",
       "headerEntries": "Header-rækken skal indeholde kolonnerne \"email\" (eller \"medarbejder\"), \"dato\" og \"timer\"",
       "invalidDate": "Ugyldig dato: \"{value}\" (brug ÅÅÅÅ-MM-DD)",
-      "invalidHours": "Ugyldigt timetal: \"{value}\" (0-24)",
-      "hoursUnclear": "Ugyldige timer: \"{value}\"",
-      "descriptionMissing": "Beskrivelse mangler",
-      "atLine": "Linje {line}: {message}",
-      "wrongFieldCount": "{found} felter, men der er {expected} kolonner. Linjen er ikke med.",
-      "openQuote": "Et citationstegn mangler sin afslutning. Linjen er ikke med.",
-      "openQuoteRest": "Et citationstegn mangler sin afslutning. Linjen og resten af filen er ikke med.",
-      "textTooLong": "\"{column}\" er på {length} tegn. Der er plads til {max}."
+      "invalidHours": "Ugyldigt timetal: \"{value}\" (0-24)"
     },
     "period": {
       "pickBoth": "Vælg både fra- og til-dato",

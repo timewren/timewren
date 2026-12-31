@@ -1034,34 +1034,6 @@ fn offline_edit_of_server_entry_returns_the_known_entry() {
     assert_eq!(patched.description.as_deref(), Some("Rettet offline"));
 }
 
-/// Posten ligger i to cachede svar, og kun ugens er hentet, efter tiden blev
-/// rettet. En tekstrettelse uden net må ikke sende den gamle tid til web.
-#[test]
-fn offline_edit_builds_on_the_newest_cached_entry() {
-    let clock = FakeClock::new();
-    let (mock, repo) = cloud(&clock);
-    let e = block_on(repo.create_entry(entry("Lang dag"))).unwrap().entry;
-    block_on(repo.entries_for_day(day())).unwrap();
-    clock.advance_minutes(5);
-    block_on(repo.update_entry(&e.id, TimeEntryPatch { hours: Some(d("3")), ..Default::default() })).unwrap();
-    let week = EntryFilter {
-        start_date: Some(day()),
-        end_date: Some(day() + chrono::Duration::days(6)),
-        ..Default::default()
-    };
-    assert_eq!(block_on(repo.list_entries(week)).unwrap()[0].hours, d("3"));
-
-    mock.set_offline(true);
-    let patch = TimeEntryPatch { description: Some("Kun teksten".into()), ..Default::default() };
-    let patched = block_on(repo.update_entry(&e.id, patch)).unwrap();
-    assert_eq!(patched.hours, d("3"));
-    mock.set_offline(false);
-    block_on(repo.sync_now()).unwrap();
-    let on_server = server_entries(&mock);
-    assert_eq!(on_server.len(), 1);
-    assert_eq!((on_server[0].description.as_deref(), on_server[0].hours), (Some("Kun teksten"), d("3")));
-}
-
 // ---------------------------------------------------------------- 0.2.24: web's feat/desktop-api-3
 
 /// Tokenet går også i `Authorization: Bearer`, på både queries og

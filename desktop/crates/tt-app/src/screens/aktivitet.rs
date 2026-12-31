@@ -535,14 +535,15 @@ impl AktivitetScreen {
             customer_id: target.customer_or_empty(),
             project_id: target.project_id,
             task_id: target.task_id,
-            description: e.description.clone(),
+            description: e.description,
             date: e.date,
             start: e.start,
             end: e.end,
             minutes: e.minutes,
             billable: e.billable,
         };
-        self.run(cx, Some(t("maal.luk.gemt").to_string()), move |b| b.update_shown_entry(&e.id, input, &e));
+        let id = e.id;
+        self.run(cx, Some(t("maal.luk.gemt").to_string()), move |b| b.update_entry(&id, input));
     }
 
     /// Detektionens forslag for blokkene øverst i vælgeren, med begrundelsen.

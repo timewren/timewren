@@ -38,7 +38,7 @@ TimeTrack Cloud and a self-hosted instance run the same code base. What differs 
 - Mail delivery, SMS and domain setup, pre-configured.
 - Approved OAuth apps (Google, Microsoft), CVR lookups and an AI key. Every integration also works with your own keys.
 - Support. Service levels and response times are not decided.
-- A data processing agreement, and database, files and backups in the EU.
+- A data processing agreement and EU data location.
 
 Cloud does not sell modules, integrations, reports or "Pro" features.
 

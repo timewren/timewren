@@ -53,9 +53,7 @@ import {
 } from "@/lib/enterprise/employment";
 import {
   getEarnedOvertimeByUser,
-  lockEmployeeDay,
   recalculateFlexDay,
-  recalculateFlexDayAlone,
 } from "@/lib/enterprise/flex";
 import { insertOvertimeLedger } from "@/lib/enterprise/overtime-ledger";
 import { isWeekClosingLocked } from "@/lib/enterprise/period-closing-lock";
@@ -414,7 +412,7 @@ async function fillWeekCells(
   }
 
   for (const day of touchedDays) {
-    await recalculateFlexDayAlone(db, { userId, orgId, date: day });
+    await recalculateFlexDay(db, { userId, orgId, date: day });
   }
 
   return { filled: toInsert.length, skipped };
@@ -1083,11 +1081,9 @@ export const enterpriseTimesheetRouter = router({
       // medarbejder og dag — ellers ser begge en tom celle og indsætter hver
       // sin post, og flex-rækken for dagen kolliderer.
       return ctx.db.transaction(async (tx) => {
-        await lockEmployeeDay(tx, {
-          userId,
-          orgId: ctx.orgId,
-          date: input.date,
-        });
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${`timesheet-day:${ctx.orgId}:${userId}:${input.date}`}))`,
+        );
 
         const dayStart = entryDateFromStr(input.date);
         const dayEnd = addDays(dayStart, 1);
@@ -1406,11 +1402,6 @@ export const enterpriseTimesheetRouter = router({
       // absence_requests_timesheet_day_unique (migration 0089).
       return ctx.db
         .transaction(async (tx) => {
-          await lockEmployeeDay(tx, {
-            userId,
-            orgId: ctx.orgId,
-            date: input.date,
-          });
           const [profile, absenceType, holiday, covering] = await Promise.all([
             tx.query.employeeProfiles.findFirst({
               where: and(

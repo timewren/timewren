@@ -1,8 +1,0 @@
-{
-  "error": {
-    "message": "The model `gpt-5-mini` has been deprecated.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "model_not_found"
-  }
-}

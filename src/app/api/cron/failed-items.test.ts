@@ -165,12 +165,7 @@ vi.mock("@/lib/billing/auto-seats", () => ({
   syncSeatsToUsage: async () => ({ ok: false, reason: "test" }),
 }));
 vi.mock("@/lib/alunta", () => ({
-  alunta: {
-    subscriptions: {
-      get: () => h.fail(),
-      listAllForCustomer: () => h.fail(),
-    },
-  },
+  alunta: { subscriptions: { get: () => h.fail() } },
   resolveAluntaPlanTier: () => "team",
 }));
 vi.mock("@/lib/admin/churn-risk", () => ({
@@ -284,7 +279,6 @@ const JOBS: [string, () => void][] = [
         status: "active",
         aluntaSubscriptionId: "sub-1",
       });
-      h.state.tables.verifications = [];
     },
   ],
   ["trial-expire", () => (h.state.transaction = [])],

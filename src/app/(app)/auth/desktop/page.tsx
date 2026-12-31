@@ -261,7 +261,6 @@ function DesktopAuthContent() {
         <div className="mt-6 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4">
           <div className="flex items-center gap-3">
             <UserAvatar
-              userId={session?.user?.id}
               name={session?.user?.name || session?.user?.email}
               image={session?.user?.image}
               size="md"

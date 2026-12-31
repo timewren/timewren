@@ -91,7 +91,6 @@
     "noVat": "{amount} (pas de TVA)",
     "monthly": "Tous les mois",
     "yearly": "Tous les ans",
-    "changed": "Le montant a changé depuis le message du {date}. Il était de {amount}.",
     "later": "Le montant concerne le premier paiement. Les suivants peuvent être différents si une remise prend fin ou si vous changez de formule ou de nombre d'utilisateurs.",
     "cancel": "Si vous ne souhaitez pas continuer, vous pouvez résilier dans Paramètres, Abonnement. Si vous le faites au plus tard le **{trialEnd}**, le paiement ne sera pas débité.",
     "plans": {

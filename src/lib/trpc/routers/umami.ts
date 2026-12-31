@@ -76,7 +76,7 @@ export const umamiRouter = router({
       const siteIds = siteFor(input.brand);
       if (!siteIds.length) return null;
       return cached(
-        `umami:toppages2:${siteIds}:${input.dateRange}:${input.limit}`,
+        `umami:toppages:${siteIds}:${input.dateRange}:${input.limit}`,
         UMAMI_TTL,
         () => getTopPages(siteIds, input.dateRange, input.limit),
       );
@@ -93,7 +93,7 @@ export const umamiRouter = router({
       const siteIds = siteFor(input.brand);
       if (!siteIds.length) return null;
       return cached(
-        `umami:sources2:${siteIds}:${input.dateRange}:${input.limit}`,
+        `umami:sources:${siteIds}:${input.dateRange}:${input.limit}`,
         UMAMI_TTL,
         () => getTrafficSources(siteIds, input.dateRange, input.limit),
       );

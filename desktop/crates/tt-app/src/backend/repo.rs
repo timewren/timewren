@@ -27,7 +27,7 @@ pub(crate) mod files;
 mod aktivitet;
 mod gendan;
 pub(crate) use gendan::{join_danish, unique_path};
-pub(crate) mod map;
+mod map;
 mod moenstre;
 // ux-vaelger: "Altid sådan" og regeloversigten.
 mod regler;
@@ -906,72 +906,6 @@ impl Shared {
 
 // ---------------------------------------------------------------- Backend
 
-/// Øjeblikket, en blok deles på. I timen, der findes to gange, er det dét,
-/// der ligger inde i blokken.
-fn split_at(date: NaiveDate, at: chrono::NaiveTime, (from, to): (i64, i64)) -> Option<i64> {
-    let (first, last) = crate::backend::aktivitet::local_instants(date.and_time(at))?;
-    let (first, last) = (first.timestamp(), last.timestamp());
-    Some(if from < last && last < to && first <= from { last } else { first })
-}
-
-impl RepoBackend {
-    /// Gemmer en rettelse. `shown` er posten, som brugeren så den.
-    fn save_entry(&self, id: &str, input: EntryInput, shown: Option<&Entry>) -> Result<Entry> {
-        // Eksisterende tid kan altid rettes, også i en låst app (#10). Men mere
-        // tid på en post er ny tid, og den gælder låsen.
-        let locked = self.gate(Action::Write).err();
-        if locked.is_some() {
-            self.gate(Action::EditEntry)?;
-        }
-        let cur = self.run("Posten", self.repo().get_entry(id))?;
-        let mut patch = map::entry_patch(&input, &cur);
-        if let Some(shown) = shown {
-            if map::times_untouched(&input, shown) {
-                (patch.date, patch.hours, patch.start_time, patch.end_time) = (None, None, None, None);
-            } else if !map::same_times(shown, &map::entry(&cur)) {
-                return Err(BackendError::Validation(crate::i18n::t("kalender.fejl.aendret_imens").into()));
-            }
-        }
-        if let Some(locked) = locked
-            && patch.hours.is_some_and(|h| map::hours_to_minutes(h) > map::hours_to_minutes(cur.hours))
-        {
-            return Err(locked);
-        }
-        let e = self.run("Posten", self.repo().update_entry(id, patch))?;
-        Ok(map::entry(&e))
-    }
-
-    fn create_new_entry(&self, mut new: td::NewTimeEntry, card: CardChoice) -> Result<Entry> {
-        self.gate(Action::Write)?;
-        let repo = self.repo();
-        let mut auto = false;
-        match card {
-            CardChoice::Card(id) => new.prepaid_package_id = Some(id),
-            // Intet kort: sagt udtrykkeligt til web (`noPrepaid`), så serveren
-            // heller ikke selv vælger et.
-            CardChoice::None => new.no_prepaid = true,
-            CardChoice::Auto => {
-                // Som web's auto-select: udløb vurderes mod i dag, ikke mod postens
-                // dato. Ellers valgte en bagudrettet post et kort, der siden er
-                // udløbet, og web afviste trækket.
-                new.prepaid_package_id = self.auto_card(&*repo, new.client_id.as_deref().unwrap_or(""), self.today());
-                auto = new.prepaid_package_id.is_some();
-                // Også når posten ligger i køen: afviser web kortet, gemmes den uden.
-                new.prepaid_auto = auto;
-            }
-        }
-        let created = match block_on(repo.create_entry(new.clone())) {
-            // Et automatisk valgt kort uden saldo nok må ikke koste posten.
-            Err(td::DataError::Validation(_)) if auto => {
-                new.prepaid_package_id = None;
-                self.run("Posten", repo.create_entry(new))?
-            }
-            other => other.map_err(|e| map::error(e, "Posten"))?,
-        };
-        Ok(map::entry(&created.entry))
-    }
-}
-
 impl Backend for RepoBackend {
     fn mode(&self) -> Mode {
         match &*read(&self.shared.active) {
@@ -1083,19 +1017,20 @@ impl Backend for RepoBackend {
     }
 
     fn update_entry(&self, id: &str, input: EntryInput) -> Result<Entry> {
-        self.save_entry(id, input, None)
-    }
-
-    fn update_shown_entry(&self, id: &str, input: EntryInput, shown: &Entry) -> Result<Entry> {
-        self.save_entry(id, input, Some(shown))
-    }
-
-    fn tracked_spans(&self, date: NaiveDate) -> Result<Vec<(i64, i64)>> {
-        Ok(self
-            .registered_on(date)?
-            .iter()
-            .map(|r| (r.start, r.end))
-            .collect())
+        // Eksisterende tid kan altid rettes, også i en låst app (#10). Men mere
+        // tid på en post er ny tid, og den gælder låsen.
+        if let Err(locked) = self.gate(Action::Write) {
+            self.gate(Action::EditEntry)?;
+            let cur = self.run("Posten", self.repo().get_entry(id))?;
+            if input.minutes > map::entry(&cur).minutes {
+                return Err(locked);
+            }
+        }
+        let e = self.run(
+            "Posten",
+            self.repo().update_entry(id, map::entry_patch(&input)),
+        )?;
+        Ok(map::entry(&e))
     }
 
     fn delete_entry(&self, id: &str) -> Result<()> {
@@ -1577,8 +1512,15 @@ impl Backend for RepoBackend {
         let detection = &self.shared.opts.detection;
         detection.set_web_catalog(self.web_catalog());
         // Manuelle valg vinder: dagens poster med tidspunkt foreslås ikke igen.
-        let entries = self.entries(DateRange::day(date))?;
-        detection.set_logged_spans(date, self.tracked_spans(date)?);
+        let entries = self.entries(DateRange {
+            from: date,
+            to: date,
+        })?;
+        let logged = entries
+            .iter()
+            .filter_map(|e| Some((e.start?, e.end?)))
+            .collect();
+        detection.set_logged_spans(date, logged);
         // Detektionen lærer af aktiviteten inden for brugerens egne poster.
         detection.learn_from_entries(date, &entries);
         // Opgaver til git-gren → opgave. Fejler det, foreslås der uden.
@@ -1667,15 +1609,7 @@ impl Backend for RepoBackend {
         // lokale database kræver en: projektets eller kundens navn.
         let mut input = detection.entry_for(id, correction.as_ref())?;
         self.fill_description(&mut input);
-        let edited = correction.as_ref().is_some_and(|c| c.start.is_some() || c.end.is_some());
-        let times = detection.entry_times(id).and_then(|t| map::suggested_range(&input, edited, t));
-        let entry = match times {
-            Some(((start, end), minutes)) => {
-                input.minutes = minutes;
-                self.create_entry_at(input, start, end)?
-            }
-            None => self.create_entry(input)?,
-        };
+        let entry = self.create_entry(input)?;
         detection.confirmed(id, correction.as_ref(), &entry.id);
         self.shared.trigger_pattern_sync();
         Ok(entry)
@@ -1720,7 +1654,7 @@ impl Backend for RepoBackend {
 
     fn split_activity(&self, date: NaiveDate, block_id: &str, at: chrono::NaiveTime) -> Result<()> {
         let span = block_span(block_id).ok_or_else(|| BackendError::NotFound("Blokken".into()))?;
-        let at = split_at(date, at, span)
+        let at = local_ts(date, at)
             .ok_or_else(|| BackendError::Validation("Ugyldigt tidspunkt".into()))?;
         self.shared.opts.detection.split_activity(span, at)
     }
@@ -1800,16 +1734,34 @@ impl Backend for RepoBackend {
     // ---- screens-a
 
     fn create_entry_with_card(&self, input: EntryInput, card: CardChoice) -> Result<Entry> {
-        let new = map::new_entry(&input);
-        self.create_new_entry(new, card)
-    }
-
-    fn create_entry_at(&self, input: EntryInput, start: DateTime<Utc>, end: DateTime<Utc>) -> Result<Entry> {
+        self.gate(Action::Write)?;
+        let repo = self.repo();
         let mut new = map::new_entry(&input);
-        (new.start_time, new.end_time) = (Some(start), Some(end));
-        // Kilden kender varigheden; den regnes ikke af klokkeslættene.
-        new.hours = map::minutes_to_hours(input.minutes);
-        self.create_new_entry(new, CardChoice::Auto)
+        let mut auto = false;
+        match card {
+            CardChoice::Card(id) => new.prepaid_package_id = Some(id),
+            // Intet kort: sagt udtrykkeligt til web (`noPrepaid`), så serveren
+            // heller ikke selv vælger et.
+            CardChoice::None => new.no_prepaid = true,
+            CardChoice::Auto => {
+                // Som web's auto-select: udløb vurderes mod i dag, ikke mod postens
+                // dato. Ellers valgte en bagudrettet post et kort, der siden er
+                // udløbet, og web afviste trækket.
+                new.prepaid_package_id = self.auto_card(&*repo, &input.customer_id, self.today());
+                auto = new.prepaid_package_id.is_some();
+                // Også når posten ligger i køen: afviser web kortet, gemmes den uden.
+                new.prepaid_auto = auto;
+            }
+        }
+        let created = match block_on(repo.create_entry(new.clone())) {
+            // Et automatisk valgt kort uden saldo nok må ikke koste posten.
+            Err(td::DataError::Validation(_)) if auto => {
+                new.prepaid_package_id = None;
+                self.run("Posten", repo.create_entry(new))?
+            }
+            other => other.map_err(|e| map::error(e, "Posten"))?,
+        };
+        Ok(map::entry(&created.entry))
     }
 
     /// Cloud: web's historik (`klippekort.get` → `usageHistory`). Lokalt
@@ -2169,28 +2121,13 @@ impl Backend for RepoBackend {
             }
             return Ok(from_counts(&local_report.counts, 0, local_report.warnings));
         };
-        let result = self.run("Importen", cloud.import_bundle(&bundle, dry_run));
-        // Stopper den undervejs, kan noget være flyttet. Et nyt forsøg fortsætter.
-        let result = result.map_err(|e| match e {
-            BackendError::Unauthorized => e,
-            _ if dry_run => e,
-            _ => {
-                let reason = match e {
-                    BackendError::Offline => "Der er ingen forbindelse".into(),
-                    BackendError::Other(m) => m,
-                    e => e.to_string(),
-                };
-                BackendError::Other(format!(
-                    "Flytningen stoppede, før den var færdig. {reason}. Noget kan allerede være flyttet eller rettet i web. Flyt dine data igen, så fortsætter den. Intet oprettes to gange"
-                ))
-            }
-        })?;
+        let result = self.run("Importen", cloud.import_bundle(&bundle, dry_run))?;
         let mut warnings = local_report.warnings;
         warnings.extend(result.warnings.iter().cloned());
         // Afviste elementer er ikke flyttet: importen er først færdig, når
         // alt er kommet med (et nyt forsøg opretter intet to gange).
         let failed = result.failed.total();
-        if !dry_run && failed == 0 && result.errors.is_empty() {
+        if !dry_run && failed == 0 {
             let _g = lock(&self.shared.files);
             let mut state = files::load_state(self.dir())?;
             state.imported_at = Some(Utc::now());
@@ -2200,7 +2137,6 @@ impl Backend for RepoBackend {
             failed: failed as u32,
             errors: result.errors.clone(),
             upgrade_url: result.upgrade_url.clone(),
-            kept: result.kept as u32,
             ..from_counts(&result.created, result.skipped.total(), warnings)
         })
     }

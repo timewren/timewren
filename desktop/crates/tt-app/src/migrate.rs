@@ -24,21 +24,18 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Datelike as _, Local, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use futures_lite::future::block_on;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use rust_decimal::Decimal;
-use rust_decimal::prelude::ToPrimitive as _;
 use serde::{Deserialize, Serialize};
 use tt_data::{
-    EntryFilter, LocalRepo, MatchingRule, NewClient, NewPrepaidPackage, NewProject,
-    NewTimeEntry, PrepaidPackage, ProjectStatus, Repository, RuleKind, RuleSource, money::round_money,
+    LocalRepo, MatchingRule, NewClient, NewInvoiceDraft, NewPrepaidPackage, NewProject,
+    NewTimeEntry, ProjectStatus, Repository, RuleKind, RuleSource,
 };
 
-use crate::backend::aktivitet::local_instants;
 use crate::backend::{AiMode, Appearance, Language, Settings};
-use crate::i18n::{t, tf, tf_n};
-use crate::ui::format::month;
+use crate::i18n::{t, tf};
 
 /// Den gamle apps bundle-id og datamappe.
 pub const OLD_IDENTIFIER: &str = "dk.timetrack.desktop";
@@ -48,29 +45,6 @@ pub const MARKER: &str = "migrering-0.2.json";
 const PENDING: &str = "migrering-0.2.paabegyndt";
 /// Logget ind: poster fra 0.2, der ikke nåede kontoen (semikolon-CSV).
 pub const UNSYNCED_CSV: &str = "ikke-synkroniseret-fra-0.2.csv";
-/// Poster, den nye app ikke kan gemme (samme format). De ligger også stadig i
-/// den gamle database.
-pub const NOT_MOVED_CSV: &str = "ikke-flyttet-fra-0.2.csv";
-/// Så mange starter i træk prøver den samme app på den samme gamle database.
-/// Derefter ventes, til en af dem er ændret.
-const MAX_ATTEMPTS: u32 = 5;
-
-/// Det, der blev liggende i 0.2, og som brugeren skal have at vide.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct NotMoved {
-    /// Antal poster, og de dage de ligger på.
-    pub entries: u32,
-    pub dates: Vec<String>,
-    /// `NOT_MOVED_CSV` med fuld sti.
-    pub file: Option<String>,
-    /// Klippekort, fakturaer og ulæselige rækker, én sætning pr. stk.
-    pub other: Vec<String>,
-    /// Flyttede fakturaer, hvis tal ikke kunne læses eller ikke passer sammen.
-    pub check_amount: Vec<String>,
-    /// Flyttede fakturaer med de registreringer, de måske også dækker.
-    pub check_billed: Vec<String>,
-}
 
 /// Resultatet, gemt i `MARKER`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -105,33 +79,15 @@ pub struct MigrationReport {
     pub local_only_rules: u32,
     /// 0.2's fakturaopsætning (afsender, bank, nummerering) er flyttet. // gendan
     pub invoice_profile: bool,
-    /// 0.2's standardtimepris i øre. Den nye app viser den ikke i
-    /// indstillingerne, så beskeden nævner den.
-    pub default_rate: Option<i64>,
-    pub not_moved: NotMoved,
-    /// Den nye database havde allerede data. Har brugeren selv tastet noget
-    /// ind igen, står det nu dobbelt.
-    pub merged: bool,
     /// Danske noter om det, der ikke kunne flyttes.
     pub skipped: Vec<String>,
     /// Fejl, der stoppede importen (den gamle mappe er urørt).
     pub error: Option<String>,
-    /// Fejlen er kommet så mange gange, at vi venter (se `MAX_ATTEMPTS`).
-    #[serde(skip)]
-    pub gave_up: bool,
 }
 
 impl MigrationReport {
-    /// Beskeden til brugeren, eller `None`, når der intet er at sige. Hvert emne
-    /// får sit eget afsnit. Det, der ikke kom med, står som en liste til sidst
-    /// i sit afsnit, så en lang liste kan læses.
+    /// Dansk besked til onboardingen, eller `None`, når der intet er at sige.
     pub fn notice(&self) -> Option<String> {
-        self.notice_for(false)
-    }
-
-    /// `cloud`: brugeren er logget ind og ser derfor ikke de flyttede data, som
-    /// ligger i den lokale database. Det står før listen, så det ses uden at rulle.
-    pub fn notice_for(&self, cloud: bool) -> Option<String> {
         if !self.found {
             return None;
         }
@@ -158,7 +114,7 @@ impl MigrationReport {
             ));
         }
         let moved = self.customers + self.projects + self.entries + self.punch_cards;
-        if moved > 0 && self.error.is_none() {
+        if moved > 0 {
             parts.push(tf(
                 "migrering.moved",
                 &[
@@ -168,32 +124,11 @@ impl MigrationReport {
                     ("cards", &self.punch_cards.to_string()),
                 ],
             ));
-            if self.merged && let Some(moved) = parts.last_mut() {
-                moved.push_str(". ");
-                moved.push_str(t("migrering.merged"));
-            }
         } else if self.settings && !self.was_logged_in {
             parts.push(t("migrering.settings").into());
         }
-        if let Some(rate) = self.default_rate.filter(|_| self.error.is_none()) {
-            parts.push(tf("migrering.default_rate", &[("rate", &crate::ui::format::money(rate))]));
-        }
-        let left = &self.not_moved;
-        if left.entries > 0 {
-            const SHOWN: usize = 10;
-            let mut dates = left.dates.iter().take(SHOWN).map(|d| day(d)).collect::<Vec<_>>().join(", ");
-            if left.dates.len() > SHOWN {
-                dates.push_str(", …");
-            }
-            let n = left.entries as usize;
-            parts.push(match &left.file {
-                Some(file) => tf_n("migrering.not_moved", n, &[("dates", &dates), ("file", file)]),
-                None => tf_n("migrering.not_moved_no_file", n, &[("dates", &dates)]),
-            });
-        }
         if let Some(start) = self.running_since {
-            let start = start.with_timezone(&Local);
-            let start = format!("{} {}", long_day(start.date_naive()), start.format("%H:%M"));
+            let start = start.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string();
             parts.push(tf("migrering.running", &[("start", &start)]));
         }
         if self.license_moved {
@@ -204,36 +139,8 @@ impl MigrationReport {
         if let Some(e) = &self.error {
             parts.push(tf("migrering.error", &[("error", e)]));
         }
-        if self.gave_up {
-            parts.push(t("migrering.gave_up").into());
-        }
-        if cloud && self.error.is_none() && self.customers + self.projects + self.entries > 0 {
-            parts.push(t("migrering.on_computer").into());
-        }
-        let mut parts: Vec<String> = parts.into_iter().map(|p| p + ".").collect();
-        if !left.check_amount.is_empty() {
-            let title = tf("migrering.check_amount", &[("mark", t("migrering.check_title"))]);
-            parts.push(format!("{title}:\n• {}", left.check_amount.join("\n• ")));
-        }
-        if !left.check_billed.is_empty() {
-            parts.push(format!("{}:\n• {}", t("migrering.check_billed"), left.check_billed.join("\n• ")));
-        }
-        if !left.other.is_empty() {
-            parts.push(format!("{}:\n• {}", t("migrering.left.title"), left.other.join("\n• ")));
-        }
-        (!parts.is_empty()).then(|| parts.join("\n\n"))
+        (!parts.is_empty()).then(|| parts.join(". ") + ".")
     }
-}
-
-/// En gemt dag (`2026-03-04`) på brugerens sprog: "4. marts 2026". Året er
-/// altid med, for gamle data kan gå flere år tilbage. En ulæselig dag vises,
-/// som den står.
-fn day(s: &str) -> String {
-    NaiveDate::parse_from_str(s, "%Y-%m-%d").map_or_else(|_| s.to_owned(), long_day)
-}
-
-fn long_day(d: NaiveDate) -> String {
-    format!("{}. {} {}", d.day(), month(d.month()), d.year())
 }
 
 /// Den gamle apps datamappe på denne maskine. `TT_OLD_DATA_DIR` overstyrer
@@ -274,7 +181,9 @@ fn pick_old_dir(roaming: Option<PathBuf>, local: Option<PathBuf>) -> Option<Path
 /// Kør importen én gang. Returnerer rapporten (også en gemt fra tidligere).
 pub fn run_once(old_dir: &Path, new_dir: &Path, device: tt_data::DeviceInfo) -> MigrationReport {
     let marker = new_dir.join(MARKER);
-    if let Some(r) = finished(new_dir) {
+    if let Ok(s) = std::fs::read_to_string(&marker)
+        && let Ok(r) = serde_json::from_str::<MigrationReport>(&s)
+    {
         return r;
     }
     let mut report = MigrationReport::default();
@@ -284,23 +193,11 @@ pub fn run_once(old_dir: &Path, new_dir: &Path, device: tt_data::DeviceInfo) -> 
         report.imported_at = Some(Utc::now());
         // `PENDING` ligger, indtil en import er lykkedes: findes den allerede,
         // er et tidligere forsøg fejlet eller blevet afbrudt.
-        let retry = new_dir.join(PENDING).exists();
-        let mut attempts = Attempts::so_far(old_dir, new_dir, &device);
-        if attempts.count >= MAX_ATTEMPTS {
-            report.gave_up = true;
-            report.error = Some(attempts.error.unwrap_or_else(|| t("migrering.interrupted").into()));
-            return report;
-        }
-        // Tælles før forsøget, så et forsøg, der lukker appen, også tæller.
-        attempts.count += 1;
-        attempts.error = None;
-        attempts.save(new_dir);
+        let pending = new_dir.join(PENDING);
+        let retry = pending.exists();
+        let _ = std::fs::create_dir_all(new_dir);
+        let _ = std::fs::write(&pending, "");
         if let Err(e) = import(old_dir, new_dir, device, retry, &mut report) {
-            report.gave_up = attempts.count >= MAX_ATTEMPTS;
-            attempts.error = Some(e.clone());
-            attempts.save(new_dir);
-            // Intet blev flyttet, så intet er blevet tilbage.
-            report.not_moved = NotMoved::default();
             report.error = Some(e);
         }
     }
@@ -320,70 +217,6 @@ pub fn run_once(old_dir: &Path, new_dir: &Path, device: tt_data::DeviceInfo) -> 
     report
 }
 
-/// Rapporten fra en afsluttet overgang.
-fn finished(new_dir: &Path) -> Option<MigrationReport> {
-    serde_json::from_str(&std::fs::read_to_string(new_dir.join(MARKER)).ok()?).ok()
-}
-
-/// Sproget, appen får efter overgangen. Beskederne om det, der ikke kunne
-/// flyttes, laves undervejs, så det skal sættes før `run_once`.
-pub fn language(old_dir: &Path, new_dir: &Path) -> Option<Language> {
-    if new_dir.join("settings.json").exists() {
-        return crate::backend::repo::files::load_settings(new_dir).ok().map(|s| s.language);
-    }
-    let copy = TempCopy::of(old_dir).ok()?;
-    let mut s = Settings::defaults();
-    apply_settings(&old_settings(&copy.open().ok()?), &mut s, &mut vec![]);
-    Some(s.language)
-}
-
-/// Vil `run_once` forsøge at flytte noget nu? Nej, når det er gjort, når der
-/// ingen gammel database er, og når de sidste forsøg er brugt.
-pub fn will_try(old_dir: &Path, new_dir: &Path, device: &tt_data::DeviceInfo) -> bool {
-    finished(new_dir).is_none()
-        && old_dir.join("timetrack.db").is_file()
-        && Attempts::so_far(old_dir, new_dir, device).count < MAX_ATTEMPTS
-}
-
-/// Mislykkede forsøg, gemt i `PENDING`. Før 0.2.36 var filen tom, og en fejl,
-/// der altid kom igen, blev prøvet forgæves ved hver start.
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Attempts {
-    count: u32,
-    /// Forsøgene gælder denne udgave af appen og den gamle database. Er en af
-    /// dem ændret, kan det lykkes nu, og der tælles forfra.
-    app_version: String,
-    old_db: String,
-    error: Option<String>,
-}
-
-impl Attempts {
-    fn so_far(old_dir: &Path, new_dir: &Path, device: &tt_data::DeviceInfo) -> Self {
-        let old_db = ["timetrack.db", "timetrack.db-wal"]
-            .map(|name| {
-                let m = std::fs::metadata(old_dir.join(name)).ok();
-                let changed = m
-                    .as_ref()
-                    .and_then(|m| m.modified().ok())
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map_or(0, |d| d.as_millis());
-                format!("{}:{changed}", m.map_or(0, |m| m.len()))
-            })
-            .join(" ");
-        std::fs::read_to_string(new_dir.join(PENDING))
-            .ok()
-            .and_then(|s| serde_json::from_str::<Attempts>(&s).ok())
-            .filter(|a| a.app_version == device.app_version && a.old_db == old_db)
-            .unwrap_or_else(|| Attempts { app_version: device.app_version.clone(), old_db, ..Default::default() })
-    }
-
-    fn save(&self, new_dir: &Path) {
-        let _ = std::fs::create_dir_all(new_dir);
-        let _ = std::fs::write(new_dir.join(PENDING), serde_json::to_string(self).unwrap_or_default());
-    }
-}
-
 fn import(
     old_dir: &Path,
     new_dir: &Path,
@@ -391,8 +224,19 @@ fn import(
     retry: bool,
     report: &mut MigrationReport,
 ) -> Result<(), String> {
-    let copy = TempCopy::of(old_dir)?;
-    let old = copy.open()?;
+    let copy = TempCopy::new()?;
+    for name in ["timetrack.db", "timetrack.db-wal"] {
+        let from = old_dir.join(name);
+        if from.is_file() {
+            std::fs::copy(&from, copy.0.join(name))
+                .map_err(|e| format!("kan ikke læse {name}: {e}"))?;
+        }
+    }
+    let old = Connection::open_with_flags(
+        copy.0.join("timetrack.db"),
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(|e| format!("den gamle database kan ikke åbnes: {e}"))?;
     let kv = old_settings(&old);
     report.had_license = old_dir.join("license.json").is_file();
     // Logget ind = en aktiv synk-konto. 0.2 rydder `sync_email` ved logud;
@@ -430,8 +274,6 @@ fn import(
     // aldrig køre to gange, heller ikke hvis markøren ikke blev skrevet.
     if target.exists() && imported_into(&target) {
         report.skipped.push(t("migrering.skip.already").into());
-        // Appen kan være lukket, før brugeren så beskeden.
-        report.not_moved = left_behind(&target);
         return Ok(());
     }
     if target.exists() && !retry {
@@ -456,46 +298,24 @@ fn import(
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", staging.display()));
         }
-        let _ = std::fs::remove_file(tt_data::local::upgrade_copy(&staging));
     };
     remove_staging();
     let result = (|| {
         if target.exists() {
-            // Kopien erstatter `target`, så gem den, som den var.
-            if let Err(e) = tt_data::local::copy_before_upgrade(&target) {
-                eprintln!("TT ingen kopi af databasen før opgraderingen: {e}");
-            }
             copy_database(&target, &staging)?;
         }
         let repo = LocalRepo::open(&staging, device)
             .map_err(|e| format!("den nye database kan ikke åbnes: {e}"))?;
-        report.merged = !block_on(repo.list_clients(true)).map_err(|e| e.to_string())?.is_empty()
-            || !block_on(repo.list_entries(EntryFilter::default())).map_err(|e| e.to_string())?.is_empty();
-        let left = import_data(&old, &repo, report)?;
+        import_data(&old, &repo, &staging, report)?;
         drop(repo);
-        if !left.is_empty() {
-            report.not_moved.entries = left.len() as u32;
-            report.not_moved.dates = left.iter().map(|r| r.date.clone()).collect();
-            report.not_moved.dates.sort();
-            report.not_moved.dates.dedup();
-            // Posterne ligger stadig i 0.2, så en fil, der ikke kan skrives,
-            // stopper ikke de gode.
-            let path = new_dir.join(NOT_MOVED_CSV);
-            if std::fs::write(&path, tt_data::unsynced_csv::write(&left)).is_ok() {
-                report.not_moved.file = Some(path.display().to_string());
-            }
-        }
-        let left = serde_json::to_string(&report.not_moved).map_err(|e| e.to_string())?;
         // Skriv WAL'en ind i selve filen, så kun én fil skal flyttes, og
         // markér importen i samme fil (flyttes på plads med den).
         let c = Connection::open(&staging).map_err(|e| e.to_string())?;
         c.execute_batch(&format!(
-            "CREATE TABLE IF NOT EXISTS {DONE_TABLE} (imported_at TEXT NOT NULL, not_moved TEXT);"
+            "CREATE TABLE IF NOT EXISTS {DONE_TABLE} (imported_at TEXT NOT NULL); \
+             INSERT INTO {DONE_TABLE} VALUES (datetime('now')); \
+             PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;"
         ))
-        .and_then(|()| {
-            c.execute(&format!("INSERT INTO {DONE_TABLE} (imported_at, not_moved) VALUES (datetime('now'), ?1)"), [&left])
-        })
-        .and_then(|_| c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;"))
         .map_err(|e| e.to_string())?;
         drop(c);
         // Den gamle databases WAL hører ikke til den nye fil.
@@ -504,7 +324,9 @@ fn import(
         }
         std::fs::rename(&staging, &target).map_err(|e| e.to_string())
     })();
-    remove_staging();
+    if result.is_err() {
+        remove_staging();
+    }
     result
 }
 
@@ -523,15 +345,6 @@ fn imported_into(db: &Path) -> bool {
             )
         })
         .is_ok_and(|n| n > 0)
-}
-
-/// Det, importen lod ligge. Før 0.2.36 blev det ikke gemt.
-fn left_behind(db: &Path) -> NotMoved {
-    Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .and_then(|c| c.query_row(&format!("SELECT not_moved FROM {DONE_TABLE}"), [], |r| r.get::<_, String>(0)))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
 }
 
 /// Konsistent kopi af en SQLite-fil (inkl. det, der endnu ligger i WAL'en).
@@ -654,27 +467,6 @@ impl TempCopy {
         ));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         Ok(TempCopy(dir))
-    }
-
-    /// En kopi af 0.2's database (med `-wal`).
-    fn of(old_dir: &Path) -> Result<Self, String> {
-        let copy = TempCopy::new()?;
-        for name in ["timetrack.db", "timetrack.db-wal"] {
-            let from = old_dir.join(name);
-            if from.is_file() {
-                std::fs::copy(&from, copy.0.join(name))
-                    .map_err(|e| format!("kan ikke læse {name}: {e}"))?;
-            }
-        }
-        Ok(copy)
-    }
-
-    fn open(&self) -> Result<Connection, String> {
-        Connection::open_with_flags(
-            self.0.join("timetrack.db"),
-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|e| format!("den gamle database kan ikke åbnes: {e}"))
     }
 }
 
@@ -805,50 +597,23 @@ fn dec(v: Option<f64>) -> Option<Decimal> {
 /// En tid fra den gamle `time_entries`-kolonne: UTC med offset eller lokal
 /// naiv væg-tid (se den gamle apps `tid.rs`).
 pub fn old_instant(s: &str) -> Option<DateTime<Utc>> {
-    old_instants(s).map(|(first, _)| first)
-}
-
-/// Det første og det sidste øjeblik, en gammel tid kan betyde: to i timen, der
-/// findes to gange, når vintertiden begynder, ellers det samme.
-fn old_instants(s: &str) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
     let s = s.trim();
     if let Ok(t) = DateTime::parse_from_rfc3339(s) {
-        let t = t.with_timezone(&Utc);
-        return Some((t, t));
+        return Some(t.with_timezone(&Utc));
     }
     for f in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
         if let Ok(n) = NaiveDateTime::parse_from_str(s, f) {
             // Et klokkeslæt i forårets sommertidshul findes ikke lokalt; brug
             // tiden en time senere (som uret viste efter springet).
-            return local_instants(n).or_else(|| local_instants(n + chrono::Duration::hours(1)));
+            let t = Local.from_local_datetime(&n).earliest().or_else(|| {
+                Local
+                    .from_local_datetime(&(n + chrono::Duration::hours(1)))
+                    .earliest()
+            });
+            return t.map(|t| t.with_timezone(&Utc));
         }
     }
     None
-}
-
-/// Start og slut på en gammel post. Kan et klokkeslæt betyde to øjeblikke,
-/// vælges dem, der passer med den gemte varighed (`secs`).
-fn old_range(start: &str, end: Option<&str>, secs: Option<i64>) -> Option<(DateTime<Utc>, Option<DateTime<Utc>>)> {
-    let (a, b) = old_instants(start)?;
-    let Some((c, d)) = end.and_then(old_instants) else {
-        return Some((a, None));
-    };
-    let off = |(s, e): &(DateTime<Utc>, DateTime<Utc>)| {
-        let real = (*e - *s).num_seconds();
-        (real <= 0, secs.map_or(0, |secs| (real - secs).abs()))
-    };
-    let (start, end) = [(a, c), (a, d), (b, c), (b, d)].into_iter().min_by_key(off)?;
-    Some((start, Some(end)))
-}
-
-/// `created_at` og `updated_at` i 0.2: UTC, med offset eller som SQLite's
-/// `datetime('now')`.
-fn old_utc(s: &str) -> Option<DateTime<Utc>> {
-    let s = s.trim();
-    DateTime::parse_from_rfc3339(s)
-        .map(|t| t.with_timezone(&Utc))
-        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").map(|t| t.and_utc()))
-        .ok()
 }
 
 fn old_date(s: &str) -> Option<NaiveDate> {
@@ -871,106 +636,23 @@ fn rows<T>(
     Ok(out)
 }
 
-/// Som `rows`, men en række med et felt, der ikke kan læses, stopper ikke
-/// resten. For den gives teksten i kolonnen `label`.
-fn rows_lossy<T>(
-    c: &Connection,
-    sql: &str,
-    label: usize,
-    mut f: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
-) -> Result<(Rows<T>, Vec<String>), String> {
-    use rusqlite::Error::{FromSqlConversionFailure, IntegralValueOutOfRange, InvalidColumnType};
-    let all = rows(c, sql, |r| match f(r) {
-        Ok(v) => Ok(Ok(v)),
-        Err(FromSqlConversionFailure(..) | IntegralValueOutOfRange(..) | InvalidColumnType(..)) => {
-            Ok(Err(r.get::<_, String>(label).unwrap_or_default()))
-        }
-        Err(e) => Err(e),
-    })?;
-    let (mut good, mut bad) = (vec![], vec![]);
-    for row in all {
-        match row {
-            Ok(v) => good.push(v),
-            Err(text) => bad.push(text),
-        }
-    }
-    Ok((good, bad))
-}
-
-/// `Ok(Err(grund))`: den nye app afviser selve rækken, så kun den springes
-/// over. Andre fejl (disk, database) stopper stadig importen, så intet bliver
-/// halvt flyttet.
-fn accepted<T>(r: tt_data::Result<T>) -> Result<Result<T, String>, String> {
-    match r {
-        Ok(v) => Ok(Ok(v)),
-        Err(tt_data::DataError::Validation(why)) => Ok(Err(why)),
-        Err(e) => Err(e.to_string()),
-    }
-}
-
-/// En post, der bliver i 0.2, som en række i `NOT_MOVED_CSV`.
-fn left_row(start: &str, end: Option<&str>, secs: Option<i64>) -> tt_data::unsynced_csv::Row {
-    let local = |s: &str| old_instant(s).map(|t| t.with_timezone(&Local));
-    let clock = |s: &str| local(s).map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
-    tt_data::unsynced_csv::Row {
-        date: local(start).map_or_else(|| start.trim().to_owned(), |t| t.format("%Y-%m-%d").to_string()),
-        start: clock(start),
-        end: end.map(clock).unwrap_or_default(),
-        hours: secs.map(tt_data::unsynced_csv::hours_from_secs).unwrap_or_default(),
-        ..Default::default()
-    }
-}
-
-/// Et flyttet klippekort med forbruget fra 0.2 og de poster, der er trukket.
-struct OldCard {
-    card: PrepaidPackage,
-    used: Decimal,
-    entries: Vec<(String, Decimal)>,
-}
-
 fn has_column(c: &Connection, table: &str, col: &str) -> bool {
     c.prepare(&format!("SELECT {col} FROM {table} LIMIT 0")).is_ok()
 }
 
-/// Noter rækker, der ikke kunne læses.
-fn unreadable(report: &mut MigrationReport, table: &str, bad: Vec<String>) {
-    if !bad.is_empty() {
-        // En faktura, der mangler, efterlader sine poster som ufakturerede.
-        let key = if table == "invoice_drafts" { "migrering.left.bad_invoices" } else { "migrering.left.bad_rows" };
-        report.not_moved.other.push(tf_n(key, bad.len(), &[]));
-        report.skipped.push(format!("{} rækker i tabellen {table} kunne ikke læses", bad.len()));
-    }
-}
-
-/// Flytter alt, den nye app kan gemme, og giver de poster, der må blive
-/// liggende. En række, den nye app afviser, stopper aldrig de andre.
 fn import_data(
     old: &Connection,
     repo: &LocalRepo,
+    db: &Path,
     report: &mut MigrationReport,
-) -> Result<Vec<tt_data::unsynced_csv::Row>, String> {
+) -> Result<(), String> {
     let e = |e: tt_data::DataError| e.to_string();
-    let named = |name: String, fallback: &str| if name.trim().is_empty() { t(fallback).to_string() } else { name };
-    // Standardtimeprisen gjaldt i 0.2, når hverken projekt eller kunde havde
-    // en. Den nye app har samme regel og samme plads til den.
-    let kv = old_settings(old);
-    let default_rate = kv
-        .get("default_hourly_rate")
-        .and_then(|v| v.trim().replace(',', ".").parse::<Decimal>().ok())
-        .filter(|r| *r > Decimal::ZERO)
-        .map(round_money);
-    if let Some(rate) = default_rate {
-        repo.set_setting("defaultHourlyRate", &rate.to_string()).map_err(e)?;
-        report.default_rate = (rate * Decimal::ONE_HUNDRED).to_i64();
-    }
     // Kunder.
     let mut clients: HashMap<String, String> = HashMap::new();
-    let mut client_names: HashMap<String, String> = HashMap::new();
     let mut archived_clients = vec![];
-    let (list, bad) = rows_lossy(
+    for (id, name, email, phone, company, cvr, rate, notes, archived) in rows(
         old,
         "SELECT id, name, email, phone, company, cvr, hourly_rate, notes, is_archived FROM clients ORDER BY created_at",
-        1,
         |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -984,14 +666,7 @@ fn import_data(
                 r.get::<_, i64>(8)? != 0,
             ))
         },
-    )?;
-    unreadable(report, "clients", bad);
-    for (id, name, email, phone, company, cvr, rate, notes, archived) in list {
-        let name = match company.as_deref().or(email.as_deref()) {
-            Some(other) if name.trim().is_empty() && !other.trim().is_empty() => other.to_owned(),
-            _ => named(name, "migrering.unnamed_client"),
-        };
-        client_names.insert(id.clone(), name.clone());
+    )? {
         let c = block_on(repo.create_client(NewClient {
             name,
             email,
@@ -1013,12 +688,10 @@ fn import_data(
     // Projekter.
     let mut projects: HashMap<String, String> = HashMap::new();
     let mut project_client: HashMap<String, String> = HashMap::new();
-    let mut project_names: HashMap<String, String> = HashMap::new();
     let est = if has_column(old, "projects", "estimated_hours") { "estimated_hours" } else { "NULL" };
-    let (list, bad) = rows_lossy(
+    for (id, client, name, rate, budget, archived) in rows(
         old,
         &format!("SELECT id, client_id, name, hourly_rate, {est}, is_archived FROM projects ORDER BY created_at"),
-        2,
         |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -1029,12 +702,8 @@ fn import_data(
                 r.get::<_, i64>(5)? != 0,
             ))
         },
-    )?;
-    unreadable(report, "projects", bad);
-    for (id, client, name, rate, budget, archived) in list {
+    )? {
         let client_id = client.and_then(|c| clients.get(&c).cloned());
-        let name = named(name, "migrering.unnamed_project");
-        project_names.insert(id.clone(), name.clone());
         let p = block_on(repo.create_project(NewProject {
             name,
             client_id: client_id.clone(),
@@ -1054,15 +723,14 @@ fn import_data(
     }
 
     // Klippekort (kun med kunde; web kræver det).
-    let mut cards: HashMap<String, OldCard> = HashMap::new();
+    let mut cards: HashMap<String, String> = HashMap::new();
     let mut inactive_cards = vec![];
     let auto = if has_column(old, "klippekort", "auto_deduct") { "auto_deduct" } else { "1" };
-    let (list, bad) = rows_lossy(
+    for (id, client, project, name, total, rate, status, expires, created, auto_deduct) in rows(
         old,
         &format!(
-            "SELECT id, client_id, project_id, name, total_hours, hourly_rate, status, expires_at, created_at, {auto}, used_hours FROM klippekort ORDER BY created_at"
+            "SELECT id, client_id, project_id, name, total_hours, hourly_rate, status, expires_at, created_at, {auto} FROM klippekort ORDER BY created_at"
         ),
-        3,
         |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -1075,12 +743,9 @@ fn import_data(
                 r.get::<_, Option<String>>(7)?,
                 r.get::<_, String>(8)?,
                 r.get::<_, i64>(9)? != 0,
-                r.get::<_, f64>(10)?,
             ))
         },
-    )?;
-    unreadable(report, "klippekort", bad);
-    for (id, client, project, name, total, rate, status, expires, created, auto_deduct, used) in list {
+    )? {
         // Kortet kan høre til et projekt uden selv at have kunden.
         let client_id = client.and_then(|c| clients.get(&c).cloned()).or_else(|| {
             project
@@ -1088,19 +753,11 @@ fn import_data(
                 .and_then(|p| project_client.get(p).cloned())
         });
         let Some(client_id) = client_id else {
-            let note = tf("migrering.skip.card_no_client", &[("name", &name)]);
-            report.not_moved.other.push(note.clone());
-            report.skipped.push(note);
+            report.skipped.push(tf("migrering.skip.card_no_client", &[("name", &name)]));
             continue;
         };
-        // Den nye app kræver mindst to tegn.
-        let name = if name.trim().chars().count() < 2 {
-            tf("migrering.short_card_name", &[("name", name.trim())]).trim().to_owned()
-        } else {
-            name
-        };
-        let k = accepted(block_on(repo.create_klippekort(NewPrepaidPackage {
-            name: name.clone(),
+        let k = block_on(repo.create_klippekort(NewPrepaidPackage {
+            name,
             client_id,
             total_hours: dec(Some(total)).unwrap_or_default(),
             hourly_rate: dec(rate).unwrap_or_default(),
@@ -1108,32 +765,22 @@ fn import_data(
             expiry_date: expires.as_deref().and_then(old_date).map(|d| d.to_string()),
             auto_deduct: Some(auto_deduct),
             ..Default::default()
-        })))?;
-        let k = match k {
-            Ok(k) => k,
-            Err(why) => {
-                report.not_moved.other.push(tf("migrering.left.card", &[("name", &name), ("error", &why)]));
-                continue;
-            }
-        };
+        }))
+        .map_err(e)?;
         if status != "active" {
             inactive_cards.push(k.id.clone());
         }
-        let used = dec(Some(used)).unwrap_or_default().max(Decimal::ZERO);
-        cards.insert(id, OldCard { card: k, used, entries: vec![] });
+        cards.insert(id, k.id);
         report.punch_cards += 1;
     }
 
     // Poster (ikke en kørende timer).
-    let mut entries: Vec<fakturaer::MovedEntry> = vec![];
-    let deducted = if has_column(old, "time_entries", "klippekort_deducted_hours") { "klippekort_deducted_hours" } else { "0" };
-    let (list, bad) = rows_lossy(
+    let mut entries: HashMap<String, String> = HashMap::new();
+    let mut card_fallback = 0;
+    for (id, project, client, card, description, start, end, duration, billable) in rows(
         old,
-        &format!(
-            "SELECT id, project_id, client_id, klippekort_id, description, start_time, end_time, duration, is_billable, {deducted}, updated_at
-             FROM time_entries WHERE is_running = 0 ORDER BY start_time"
-        ),
-        5,
+        "SELECT id, project_id, client_id, klippekort_id, description, start_time, end_time, duration, is_billable
+         FROM time_entries WHERE is_running = 0 ORDER BY start_time",
         |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -1145,84 +792,48 @@ fn import_data(
                 r.get::<_, Option<String>>(6)?,
                 r.get::<_, Option<i64>>(7)?,
                 r.get::<_, i64>(8)? != 0,
-                r.get::<_, f64>(9)?,
-                r.get::<_, Option<String>>(10)?,
             ))
         },
-    )?;
-    let mut left: Vec<_> = bad.iter().map(|start| left_row(start, None, None)).collect();
-    for (id, project, client, card, description, start, end, duration, billable, deducted, updated) in list {
-        let duration = duration.filter(|d| *d > 0);
-        // Til en post, der må blive liggende: med de gamle navne og den gamle tekst.
-        let project_name = project.as_ref().and_then(|p| project_names.get(p)).cloned();
-        let client_name = client.as_ref().and_then(|c| client_names.get(c)).cloned();
-        let stays = tt_data::unsynced_csv::Row {
-            client: client_name.clone().unwrap_or_default(),
-            project: project_name.clone().unwrap_or_default(),
-            description: description.clone().unwrap_or_default(),
-            ..left_row(&start, end.as_deref(), duration)
-        };
-        let Some((start_at, end_at)) = old_range(&start, end.as_deref(), duration) else {
+    )? {
+        let Some(start_at) = old_instant(&start) else {
             report.skipped.push(tf("migrering.skip.bad_start", &[("start", &start)]));
-            left.push(stays);
             continue;
         };
+        let end_at = end.as_deref().and_then(old_instant);
         let secs = duration
+            .filter(|d| *d > 0)
             .or_else(|| end_at.map(|e| (e - start_at).num_seconds()))
             .unwrap_or(0);
         if secs <= 0 {
-            left.push(stays);
             continue;
         }
         let project_id = project.and_then(|p| projects.get(&p).cloned());
         let client_id = client
-            .as_ref()
-            .and_then(|c| clients.get(c).cloned())
+            .and_then(|c| clients.get(&c).cloned())
             .or_else(|| project_id.as_ref().and_then(|p| project_client.get(p).cloned()));
-        // Kortets saldo læses fra 0.2 bagefter; et træk her ville regne den om.
-        let input = NewTimeEntry {
+        let mut input = NewTimeEntry {
             project_id,
             client_id,
-            // Teksten var valgfri i 0.2. Uden den bruges appens egen regel.
-            description: tt_core::beskrivelse::entry_description(
-                None,
-                description.as_deref(),
-                project_name.as_deref(),
-                client_name.as_deref(),
-            ),
-            // Appens mindste timetal, som når en timer stoppes. Start og slut
-            // er stadig de rigtige.
-            hours: (Decimal::from(secs) / Decimal::from(3600)).round_dp(4).max(Decimal::new(1, 2)),
+            description: description.unwrap_or_default(),
+            hours: (Decimal::from(secs) / Decimal::from(3600)).round_dp(4),
             date: start_at.with_timezone(&Local).date_naive(),
             start_time: Some(start_at),
             end_time: end_at,
             is_billable: Some(billable),
-            no_prepaid: true,
+            prepaid_package_id: card.and_then(|k| cards.get(&k).cloned()),
             ..Default::default()
         };
-        // Fx slutning før start: vi gætter ikke, hvad der er rigtigt.
-        let Ok(created) = accepted(block_on(repo.create_entry(input)))? else {
-            left.push(stays);
-            continue;
+        let created = match block_on(repo.create_entry(input.clone())) {
+            Ok(c) => c,
+            // Et udløbet eller opbrugt kort afviser posten. Gem den uden kort.
+            Err(_) if input.prepaid_package_id.is_some() => {
+                input.prepaid_package_id = None;
+                card_fallback += 1;
+                block_on(repo.create_entry(input)).map_err(e)?
+            }
+            Err(err) => return Err(err.to_string()),
         };
-        let entry = created.entry;
-        if let Some(card) = card.and_then(|k| cards.get_mut(&k)) {
-            let hours = dec(Some(deducted)).filter(|h| *h > Decimal::ZERO).unwrap_or(entry.hours);
-            card.entries.push((entry.id.clone(), hours));
-        }
-        entries.push(fakturaer::MovedEntry {
-            old_id: id,
-            new_id: entry.id,
-            client,
-            // Samme valg som 0.2's fakturaer.
-            label: description
-                .filter(|d| !d.is_empty())
-                .or(project_name)
-                .unwrap_or_else(|| "Konsulentarbejde".into()),
-            secs,
-            start: start_at,
-            changed: updated.as_deref().and_then(old_utc),
-        });
+        entries.insert(id, created.entry.id);
         report.entries += 1;
     }
     let running = count(old, "SELECT COUNT(*) FROM time_entries WHERE is_running = 1");
@@ -1231,31 +842,123 @@ fn import_data(
             t("migrering.skip.running").into(),
         );
     }
-    for card in cards.values() {
-        repo.set_old_card_usage(&card.card, card.used, &card.entries).map_err(e)?;
+    if card_fallback > 0 {
+        report.skipped.push(format!(
+            "{card_fallback} registreringer kunne ikke trækkes fra deres klippekort (udløbet eller opbrugt) og er gemt uden kort"
+        ));
     }
 
-    fakturaer::import(old, repo, &clients, &entries, report)?;
+    // Fakturaer: kladde med de samme poster, derefter sendt/betalt. Udstedte
+    // fakturaer beholder nummer og dato fra 0.2 (sat direkte i `invoices`
+    // bagefter), så et nummer, kunden har fået, aldrig skifter. tt-core
+    // fortsætter efter det højeste slutnummer, så intet genbruges.
+    // "exported" (sendt til Billy) tæller som sendt, så posterne ikke kan
+    // faktureres igen.
+    let number_col = if has_column(old, "invoice_drafts", "invoice_number") {
+        "d.invoice_number"
+    } else {
+        "NULL"
+    };
+    let title_col = if has_column(old, "invoice_drafts", "title") { "d.title" } else { "NULL" };
+    let mut keep_numbers: Vec<(String, String, String)> = vec![];
+    let mut titles: Vec<(String, String)> = vec![];
+    let invoices = rows(
+        old,
+        &format!(
+            "SELECT d.id, d.client_id, d.status, d.due_date, d.notes, {number_col}, d.created_at, {title_col} FROM invoice_drafts d ORDER BY d.created_at"
+        ),
+        |r| {
+            Ok((
+                (
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, Option<String>>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, Option<String>>(5)?,
+                    r.get::<_, String>(6)?,
+                ),
+                r.get::<_, Option<String>>(7)?,
+            ))
+        },
+    )?;
+    for ((id, client, status, due, notes, number, created), title) in invoices {
+        let Some(client_id) = clients.get(&client).cloned() else { continue };
+        let mut st = old
+            .prepare("SELECT time_entry_id FROM invoice_lines WHERE invoice_id = ?1 AND time_entry_id IS NOT NULL")
+            .map_err(|e| e.to_string())?;
+        let ids: Vec<String> = st
+            .query_map([&id], |r| r.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .filter_map(|old_id| entries.get(&old_id).cloned())
+            .collect();
+        if ids.is_empty() {
+            report.skipped.push(t("migrering.skip.invoice_empty").into());
+            continue;
+        }
+        let inv = match block_on(repo.create_invoice_draft(NewInvoiceDraft {
+            client_id,
+            time_entry_ids: ids,
+            notes,
+            due_date: due.as_deref().and_then(old_date),
+        })) {
+            Ok(i) => i,
+            Err(err) => {
+                report.skipped.push(tf("migrering.skip.invoice", &[("error", &err.to_string())]));
+                continue;
+            }
+        };
+        if matches!(status.as_str(), "sent" | "paid" | "exported") {
+            block_on(repo.send_invoice(&inv.id)).map_err(e)?;
+            if let Some(n) = number.filter(|n| !n.trim().is_empty()) {
+                let date = old_instant(&created).unwrap_or_else(Utc::now);
+                // Samme tekstform som tt-data selv gemmer (serde).
+                let date = serde_json::to_value(date).map_err(|e| e.to_string())?;
+                keep_numbers.push((inv.id.clone(), n, date.as_str().unwrap_or_default().to_string()));
+            }
+        }
+        if status == "paid" {
+            block_on(repo.mark_invoice_paid(&inv.id, None)).map_err(e)?;
+        }
+        if let Some(t) = title.filter(|t| !t.trim().is_empty()) {
+            titles.push((inv.id.clone(), t.trim().to_string()));
+        }
+        report.invoices += 1;
+    }
+    if !keep_numbers.is_empty() || !titles.is_empty() {
+        let c = Connection::open(db).map_err(|e| e.to_string())?;
+        c.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
+        for (id, number, date) in keep_numbers {
+            c.execute(
+                "UPDATE invoices SET invoice_number = ?2, issue_date = ?3 WHERE id = ?1",
+                rusqlite::params![id, number, date],
+            )
+            .map_err(|e| format!("fakturanummer {number}: {e}"))?;
+        }
+        for (id, title) in titles {
+            c.execute("UPDATE invoices SET title = ?2 WHERE id = ?1", rusqlite::params![id, title])
+                .map_err(|e| format!("fakturatitel: {e}"))?;
+        }
+    }
 
     // Fakturaopsætningen (gendan). Gemmes efter fakturaerne, så tælleren
-    // står, hvor 0.2 slap.
+    // står, hvor 0.2 slap (udstedelserne ovenfor må ikke tælle den op).
+    let kv = old_settings(old);
     if let Some(p) = invoice_profile_from_0_2(&kv, report.invoices > 0, &mut report.skipped) {
-        match accepted(repo.save_invoice_profile(p))? {
-            Ok(_) => report.invoice_profile = true,
-            Err(why) => report.skipped.push(why),
-        }
+        repo.save_invoice_profile(p).map_err(e)?;
+        report.invoice_profile = true;
     }
 
     // Regler.
     let mut rules = vec![];
     if has_column(old, "classification_rules", "condition_type") {
         let tc = if has_column(old, "classification_rules", "target_client_id") { "target_client_id" } else { "NULL" };
-        let (list, bad) = rows_lossy(
+        for (kind, op, value, project, client, active) in rows(
             old,
             &format!(
                 "SELECT condition_type, condition_op, condition_value, target_project_id, {tc}, is_active FROM classification_rules"
             ),
-            2,
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -1266,9 +969,7 @@ fn import_data(
                     r.get::<_, i64>(5)? != 0,
                 ))
             },
-        )?;
-        unreadable(report, "classification_rules", bad);
-        for (kind, op, value, project, client, active) in list {
+        )? {
             if !active {
                 continue;
             }
@@ -1282,10 +983,9 @@ fn import_data(
     }
     if has_column(old, "project_matchers", "kind") {
         let mc = if has_column(old, "project_matchers", "client_id") { "client_id" } else { "NULL" };
-        let (list, bad) = rows_lossy(
+        for (kind, value, project, client) in rows(
             old,
             &format!("SELECT kind, value, project_id, {mc} FROM project_matchers"),
-            1,
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -1294,9 +994,7 @@ fn import_data(
                     r.get::<_, Option<String>>(3)?,
                 ))
             },
-        )?;
-        unreadable(report, "project_matchers", bad);
-        for (kind, value, project, client) in list {
+        )? {
             let k = match kind.as_str() {
                 "domain" => RuleKind::Domain,
                 "git_repo" | "path" => RuleKind::Repo,
@@ -1313,7 +1011,7 @@ fn import_data(
             .and_then(|c| clients.get(&c).cloned())
             .or_else(|| project_id.as_ref().and_then(|p| project_client.get(p).cloned()));
         let not_work = project_id.is_none() && client_id.is_none();
-        let rule = accepted(block_on(repo.upsert_rule(MatchingRule {
+        block_on(repo.upsert_rule(MatchingRule {
             id: String::new(),
             kind,
             pattern,
@@ -1323,12 +1021,9 @@ fn import_data(
             confirmations: 0,
             not_work,
             updated_at: None,
-        })))?;
-        // En regel uden mønster gjorde heller intet i 0.2.
-        match rule {
-            Ok(_) => report.rules += 1,
-            Err(why) => report.skipped.push(why),
-        }
+        }))
+        .map_err(e)?;
+        report.rules += 1;
     }
 
     // Arkivér til sidst, så poster kunne bruge kunder og kort.
@@ -1346,7 +1041,7 @@ fn import_data(
     if pomodoro.unwrap_or(0) > 0 {
         report.skipped.push(t("migrering.skip.pomodoro").into());
     }
-    Ok(left)
+    Ok(())
 }
 
 /// Gammel regel (`condition_type`, `condition_op`, `condition_value`) → ny
@@ -1423,8 +1118,6 @@ pub fn rule_from_condition(kind: &str, op: &str, value: &str) -> Option<(RuleKin
     }
 }
 
-mod fakturaer;
-pub use fakturaer::title_without_mark;
 pub mod laering;
 
 #[cfg(test)]

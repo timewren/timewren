@@ -283,14 +283,7 @@
       "invalidManagerEmail": "Ungültige E-Mail der Führungskraft: „{value}“",
       "headerEntries": "Die Kopfzeile muss die Spalten „email“ (oder „medarbejder“), „dato“ und „timer“ enthalten",
       "invalidDate": "Ungültiges Datum: „{value}“ (verwende JJJJ-MM-TT)",
-      "invalidHours": "Ungültige Stundenzahl: „{value}“ (0-24)",
-      "hoursUnclear": "Ungültige Stunden: „{value}“",
-      "descriptionMissing": "Beschreibung fehlt",
-      "atLine": "Zeile {line}: {message}",
-      "wrongFieldCount": "{found} Felder, aber es gibt {expected} Spalten. Die Zeile wird ausgelassen.",
-      "openQuote": "Ein Anführungszeichen wird nicht geschlossen. Die Zeile wird ausgelassen.",
-      "openQuoteRest": "Ein Anführungszeichen wird nicht geschlossen. Die Zeile und der Rest der Datei werden ausgelassen.",
-      "textTooLong": "„{column}“ hat {length} Zeichen. Es ist Platz für {max}."
+      "invalidHours": "Ungültige Stundenzahl: „{value}“ (0-24)"
     },
     "period": {
       "pickBoth": "Wähle sowohl ein Von- als auch ein Bis-Datum",

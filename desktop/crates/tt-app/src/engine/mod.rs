@@ -40,7 +40,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
+use chrono::{Local, NaiveDate, NaiveTime, TimeZone};
 use tt_ai as tai;
 use tt_matcher as mm;
 use tt_tracker as tr;
@@ -659,7 +659,10 @@ fn unix_now() -> i64 {
 }
 
 fn local_ts(date: NaiveDate, time: NaiveTime) -> Option<i64> {
-    crate::backend::aktivitet::local_ts(date, time)
+    Local
+        .from_local_datetime(&date.and_time(time))
+        .earliest()
+        .map(|d| d.timestamp())
 }
 
 fn map_state(s: tr::PermissionState) -> PermissionState {
@@ -843,12 +846,6 @@ impl Detection for Engine {
             minutes: minutes as u32,
             billable: true,
         })
-    }
-
-    fn entry_times(&self, id: &str) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-        let (_, block) = self.cached(id).ok()?;
-        let at = |ts| DateTime::from_timestamp(ts, 0);
-        Some((at(block.start)?, at(block.end)?))
     }
 
     fn confirmed(&self, id: &str, correction: Option<&SuggestionCorrection>, _entry_id: &str) {
@@ -1078,7 +1075,16 @@ impl Detection for Engine {
         Some(self.idle_rx.clone())
     }
 
-    fn set_logged_spans(&self, date: NaiveDate, spans: Vec<(i64, i64)>) {
+    fn set_logged_spans(&self, date: NaiveDate, spans: Vec<(NaiveTime, NaiveTime)>) {
+        let spans: Vec<(i64, i64)> = spans
+            .into_iter()
+            .filter_map(|(a, b)| {
+                let start = local_ts(date, a)?;
+                // En post til midnat slutter 00:00.
+                let end = if b <= a { local_ts(date, NaiveTime::MIN)? + 86_400 } else { local_ts(date, b)? };
+                Some((start, end))
+            })
+            .collect();
         lock(&self.observer).logged.insert(date, spans);
     }
 

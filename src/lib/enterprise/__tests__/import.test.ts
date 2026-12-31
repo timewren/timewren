@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseEmployeeImport, parseTimeEntryImport, readCsv } from "../import";
+import { parseCsv, parseEmployeeImport, parseTimeEntryImport } from "../import";
 
-const parseCsv = (text: string) => readCsv(text).rows.map((row) => row.cells);
-
-describe("readCsv", () => {
+describe("parseCsv", () => {
   it("auto-detekterer semikolon", () => {
     expect(parseCsv("a;b\n1;2")).toEqual([
       ["a", "b"],
@@ -23,81 +21,6 @@ describe("readCsv", () => {
       ["navn", "note"],
       ["Jensen; Anne", 'Han sagde "hej"'],
     ]);
-  });
-
-  it("tager kun et citationstegn først i feltet som citat", () => {
-    expect(parseCsv('a;b\nSkærm 27";1\n "x;y" ;2')).toEqual([
-      ["a", "b"],
-      ['Skærm 27"', "1"],
-      ["x;y ", "2"],
-    ]);
-  });
-
-  it.each(["\n", "\r\n"])("kender linjen i filen med %j", (end) => {
-    const text = ["a;b", "", '"1', '2";3', "4;5"].join(end);
-    expect(readCsv(text).rows).toEqual([
-      { line: 1, cells: ["a", "b"] },
-      { line: 3, cells: [`1${end}2`, "3"] },
-      { line: 5, cells: ["4", "5"] },
-    ]);
-  });
-
-  it("vælger semikolon, når overskriften har et, også efter en tom linje", () => {
-    expect(parseCsv("Navn;Beløb, ekskl. moms, DKK\nEt;1,5")[1]).toEqual([
-      "Et",
-      "1,5",
-    ]);
-    expect(parseCsv("\na,b\n1,2")[1]).toEqual(["1", "2"]);
-    expect(parseCsv('"a;b",c\n1,2')[1]).toEqual(["1", "2"]);
-  });
-
-  describe("citationstegn uden afslutning", () => {
-    const read = (...lines: string[]) => {
-      const { rows, openQuote } = readCsv(["Titel;Tekst", ...lines].join("\n"));
-      return { titles: rows.slice(1).map((r) => r.cells[0]), openQuote };
-    };
-
-    it("springer linjen over og læser resten, når den er entydig", () => {
-      const openQuote = { line: 3, restRead: true };
-      expect(read("A;Et", 'B;"Møde', "C;Ring", 'D;"x;y"')).toEqual({
-        titles: ["A", "C", "D"],
-        openQuote,
-      });
-      // Tegnet, der lukker, er det, der åbner feltet på en senere linje
-      expect(read("A;Et", 'B;"Møde', 'C;"Ring"', "D;To")).toEqual({
-        titles: ["A", "C", "D"],
-        openQuote,
-      });
-      expect(read("A;Et", 'B;"Møde')).toEqual({ titles: ["A"], openQuote });
-    });
-
-    it.each([
-      ["et andet antal felter", ["mere tekst", "C;Ring"]],
-      ["et tegn til uden afslutning", ['C;"Ring', "D;To"]],
-      ["et citationstegn inde i teksten", ['C;Skærm 27" sort', "D;To"]],
-    ])("tager intet fra linjen, når resten har %s", (_, rest) => {
-      expect(read("A;Et", 'B;"Møde', ...rest)).toEqual({
-        titles: ["A"],
-        openQuote: { line: 3, restRead: false },
-      });
-    });
-
-    it("gætter ikke, når filen kun har én kolonne", () => {
-      const { rows, openQuote } = readCsv('Titel\nA\n"Møde\nRing');
-      expect(rows.map((r) => r.cells[0])).toEqual(["Titel", "A"]);
-      expect(openQuote).toEqual({ line: 3, restRead: false });
-    });
-
-    it("tager tekst efter et citat på samme linje med", () => {
-      expect(read('A;"Skærm" 27', "B;To")).toEqual({
-        titles: ["A", "B"],
-        openQuote: null,
-      });
-    });
-
-    it("melder linjen, hvor tegnet står", () => {
-      expect(read('A;"x\ny"', 'B;"x\ny";"z', "C;To").openQuote?.line).toBe(5);
-    });
   });
 
   it("springer tomme linjer over og håndterer CRLF", () => {
@@ -181,96 +104,6 @@ describe("parseEmployeeImport", () => {
       weeklyHours: 30.5,
       startDate: "2026-08-01",
     });
-  });
-});
-
-describe("linjer, der ikke passer til overskriften", () => {
-  it("afviser timer, hvor kommaet har delt feltet", () => {
-    const result = parseTimeEntryImport(
-      "email,dato,timer,beskrivelse\na@x.dk,2026-11-05,7,5,Møde\na@x.dk,2026-11-05,7,Møde\na@x.dk,2026-11-05,7",
-    );
-    expect(result.rows).toEqual([
-      expect.objectContaining({ hours: 7, description: "Møde" }),
-    ]);
-    expect(result.errors).toEqual([
-      { line: 2, message: expect.stringContaining("5 felter") },
-      { line: 4, message: expect.stringContaining("3 felter") },
-    ]);
-  });
-
-  it("afviser en medarbejder med et felt for meget eller for lidt", () => {
-    const result = parseEmployeeImport(
-      "navn,email,timer_pr_uge,afdeling\nAnne,a@x.dk,30,5,Drift\nBo,b@x.dk,37\nCarl,c@x.dk,37,Drift",
-    );
-    expect(result.rows.map((r) => r.name)).toEqual(["Carl"]);
-    expect(result.errors.map((e) => e.line)).toEqual([2, 3]);
-  });
-
-  it("melder linjen i filen efter en tom linje og en tekst på flere linjer", () => {
-    const time = parseTimeEntryImport(
-      'email;dato;timer;note\n\na@x.dk;2026-11-05;1;"en\nto"\na@x.dk;05/11/2026;1;\na@x.dk;2026-11-05;1',
-    );
-    expect(time.errors.map((e) => e.line)).toEqual([5, 6]);
-    const staff = parseEmployeeImport(
-      'navn;email;afdeling\n\nAnne;a@x.dk;"en\nto"\nBo;forkert;\nCarl;c@x.dk',
-    );
-    expect(staff.errors.map((e) => e.line)).toEqual([5, 6]);
-  });
-
-  it("melder et citationstegn uden afslutning", () => {
-    const result = parseTimeEntryImport(
-      'email;dato;timer;note\na@x.dk;2026-11-05;1;"en\na@x.dk;2026-11-05;2;to',
-    );
-    expect(result.rows.map((r) => r.hours)).toEqual([2]);
-    expect(result.errors).toEqual([
-      { line: 2, message: expect.stringContaining("citationstegn") },
-    ]);
-    // Står det i overskriften, er der ingen kolonner at læse efter
-    expect(parseEmployeeImport('navn;"email\nAnne;a@x.dk')).toEqual({
-      rows: [],
-      errors: [
-        { line: 1, message: expect.stringContaining("resten af filen") },
-      ],
-    });
-  });
-});
-
-describe("datoer og tal, der kan læses på flere måder", () => {
-  const employee = (date: string, hours = "37", locale: "da" | "en" = "da") =>
-    parseEmployeeImport(
-      `navn;email;timer_pr_uge;startdato\nAnne;a@x.dk;${hours};${date}`,
-      locale,
-    );
-  const entry = (date: string, hours = "7", locale: "da" | "en" = "da") =>
-    parseTimeEntryImport(`email;dato;timer\na@x.dk;${date};${hours}`, locale);
-
-  it("afviser 05/11/2026 og melder linjen", () => {
-    for (const result of [employee("05/11/2026"), entry("05/11/2026")]) {
-      expect(result.rows).toEqual([]);
-      expect(result.errors).toEqual([
-        { line: 2, message: expect.stringContaining("05/11/2026") },
-      ]);
-    }
-  });
-
-  it("tager kun dagen først på sprog, der skriver sådan", () => {
-    expect(employee("05-11-2026").rows[0].startDate).toBe("2026-11-05");
-    expect(entry("05-11-2026").rows[0].date).toBe("2026-11-05");
-    expect(employee("05-11-2026", "37", "en").rows).toEqual([]);
-    expect(entry("05-11-2026", "7", "en").rows).toEqual([]);
-  });
-
-  it("læser entydige datoer og timer", () => {
-    for (const date of ["2026-11-05", "05.11.2026", "2026/11/05"]) {
-      expect(employee(date).rows[0].startDate).toBe("2026-11-05");
-      expect(entry(date).rows[0].date).toBe("2026-11-05");
-    }
-    expect(employee("", "37.000").rows[0]).toMatchObject({
-      weeklyHours: 37,
-      startDate: null,
-    });
-    expect(entry("2026-11-05", "1.250").rows[0].hours).toBe(1.25);
-    expect(entry("2026-11-05", "1.234,5").rows).toEqual([]);
   });
 });
 

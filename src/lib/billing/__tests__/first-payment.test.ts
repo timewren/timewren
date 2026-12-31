@@ -3,10 +3,7 @@ import {
   __setAluntaRetryDelaysForTests,
   isAluntaUpstreamError,
 } from "@/lib/alunta";
-import {
-  readFirstPayment,
-  trialEndedBefore,
-} from "@/lib/billing/first-payment";
+import { readFirstPayment } from "@/lib/billing/first-payment";
 
 // Opdigtede svar i den form, Aluntas API-beskrivelse viser.
 const SUB = "sub-1";
@@ -63,7 +60,7 @@ const upcoming = ({
 });
 
 const fetchMock = vi.fn();
-async function alunta(
+function alunta(
   sub: unknown,
   next: unknown = upcoming(),
   all: unknown = [subscription()],
@@ -79,7 +76,7 @@ async function alunta(
     if (data instanceof Response) return data.clone();
     return Response.json({ data }, { status: data === undefined ? 404 : 200 });
   });
-  return (await readFirstPayment(SUB, "2027-01-25")).payment;
+  return readFirstPayment(SUB);
 }
 
 describe("første betaling hos Alunta", () => {
@@ -144,7 +141,7 @@ describe("første betaling hos Alunta", () => {
     });
   });
 
-  // Pladserne kan fornyes en anden dag, og varslet har kun ét beløb og én dato.
+  // En opsigelse i appen stopper ikke pladserne, så varslet ville love for meget.
   it("Team med ekstra pladser i et særskilt abonnement varsles ikke", async () => {
     const team = line({ plan_uuid: "plan-team" });
     const seats = line({
@@ -187,92 +184,6 @@ describe("første betaling hos Alunta", () => {
     ).rejects.toThrow();
   });
 
-  it.each([
-    ["prøven sluttede i går", {}, true],
-    [
-      "prøven slutter i dag",
-      { trial: { end_date: "2027-02-01", is_active: true } },
-      false,
-    ],
-    [
-      "købt på den sidste dag, efter prøven",
-      { trial: null, start_date: "2027-01-31T00:00:00.000000Z" },
-      false,
-    ],
-    [
-      "prøven vises ikke mere",
-      { trial: null, start_date: "2027-01-02T00:00:00.000000Z" },
-      true,
-    ],
-    ["hverken prøve eller startdato", { trial: null }, true],
-    ["opsagt", { status: "under_cancellation" }, false],
-    [
-      "opsagt i prøven",
-      { status: "cancelled", end_date: "2027-01-31T22:59:59Z" },
-      false,
-    ],
-    [
-      "opsagt i prøven, som ikke vises mere",
-      { status: "cancelled", end_date: "2027-01-31T22:59:59Z", trial: null },
-      false,
-    ],
-    [
-      "opsagt efter betalingen",
-      { status: "under_cancellation", end_date: "2027-02-28T22:59:59Z" },
-      true,
-    ],
-    ["svaret kan ikke læses", { customer: undefined }, true],
-    [
-      "prøven er vist før, men ikke mere",
-      { trial: null, start_date: "2027-02-01T00:00:00.000000Z" },
-      true,
-      true,
-    ],
-  ])("er prøven slut før den 1. februar: %s", async (...row) => {
-    const [, over, ended, shownBefore = false] = row as [
-      string,
-      object,
-      boolean,
-      boolean?,
-    ];
-    fetchMock.mockImplementation(async () =>
-      Response.json({ data: subscription(over) }),
-    );
-    await expect(
-      trialEndedBefore(SUB, "2027-02-01", "2027-01-31", shownBefore),
-    ).resolves.toBe(ended);
-  });
-
-  // Prøvens dato må kun nævnes i en mail, når Alunta siger, at den løber.
-  it.each([
-    ["prøven løber", {}, "2027-01-31"],
-    ["resten af svaret kan ikke læses", { customer: undefined }, "2027-01-31"],
-    ["ukendt status", { status: "noget_nyt" }, "2027-01-31"],
-    ["ingen prøve", { trial: null }, null],
-    ["feltet mangler", { trial: undefined }, null],
-    [
-      "prøven er ikke aktiv",
-      { trial: { end_date: "2027-01-31", is_active: false } },
-      null,
-    ],
-    [
-      "aktiv, men datoen er passeret",
-      { trial: { end_date: "2027-01-24", is_active: true } },
-      null,
-    ],
-    [
-      "sidste dag",
-      { trial: { end_date: "2027-01-25", is_active: true } },
-      "2027-01-25",
-    ],
-  ])("prøvens dato, når %s", async (_name, over, trialEnd) => {
-    await alunta(subscription(over));
-    const reading = await readFirstPayment(SUB, "2027-01-25");
-    expect(reading.trialEnd).toBe(trialEnd);
-    // En grund i stedet for et beløb: intet varsel.
-    if (!trialEnd) expect(reading.payment).toBeTypeOf("string");
-  });
-
   it("en prøve, der slutter den 30. januar, har en hel periode i februar", async () => {
     await expect(
       alunta(
@@ -302,12 +213,7 @@ describe("første betaling hos Alunta", () => {
     ],
     ["opsagt, kun datoen", { end_date: "2027-01-31T22:59:59Z" }, "cancelled"],
     ["sluttet", { status: "cancelled" }, "cancelled"],
-    [
-      "under opsigelse uden dato",
-      { status: "under_cancellation" },
-      "cancelled",
-    ],
-    ["ukendt status", { status: "paused" }, "unreadable"],
+    ["ukendt status", { status: "paused" }, "cancelled"],
     ["ingen prøve", { trial: null }, "not_in_trial"],
     [
       "prøven er slut",

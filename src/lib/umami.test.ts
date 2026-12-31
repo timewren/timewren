@@ -3,7 +3,6 @@ import {
   getAggregateStats,
   getRealtimeVisitors,
   getTopPages,
-  getTrafficSources,
   getVisitorsBetween,
   getVisitorTimeseries,
   umamiSitesFor,
@@ -111,57 +110,6 @@ it("uses the v2 url dimension when path is unsupported", async () => {
     { page: "/pricing", visitors: 3 },
   ]);
   expect(String(mock.mock.calls[1][0])).toContain("type=url");
-});
-it("groups private pages", async () => {
-  setup();
-  const id = "Ab1".repeat(11);
-  mock.mockResolvedValueOnce(
-    Response.json([
-      { x: `/portal/t/${id}`, y: 9 },
-      { x: `/Portal/T/${id}a?x=1`, y: 1 },
-      { x: "/portal/t/abcdef", y: 1 },
-      { x: `/portal/timeseddel/${id}`, y: 5 },
-      { x: `/r/${id}`, y: 4 },
-      { x: `/rapport/${id}`, y: 2 },
-      { x: `/portal%2Ft%2F${id}`, y: 1 },
-      { x: "/portal/jens-hansen", y: 1 },
-      { x: "/Portal/jens/hansen", y: 2 },
-      { x: "/invite/jens", y: 1 },
-      { x: "/priser?plan=solo", y: 8 },
-      { x: "/blog/freelancer-timepris-2026", y: 6 },
-      { x: "/", y: 20 },
-    ]),
-  );
-  expect(await getTopPages(["a"], "all", 10)).toEqual([
-    { page: "/", visitors: 20 },
-    { page: "/portal/t/*", visitors: 11 },
-    { page: "/priser", visitors: 8 },
-    { page: "/blog/freelancer-timepris-2026", visitors: 6 },
-    { page: "/portal/timeseddel/*", visitors: 5 },
-    { page: "/r/*", visitors: 4 },
-    { page: "/*", visitors: 3 },
-    { page: "/portal/*", visitors: 3 },
-    { page: "/invite/*", visitors: 1 },
-  ]);
-});
-it("groups referring pages by domain", async () => {
-  setup();
-  mock.mockResolvedValueOnce(
-    Response.json([
-      { x: "https://timetrack.dk/portal/t/abc", y: 2 },
-      { x: "timetrack.dk/r/abc?x=1", y: 1 },
-      { x: "timetrack.dk\\r\\abc", y: 1 },
-      { x: "timetrack.dk%2Fr%2Fabc", y: 1 },
-      { x: "google.com", y: 5 },
-      { x: null, y: 4 },
-    ]),
-  );
-  expect(await getTrafficSources(["a"], "all", 10)).toEqual([
-    { source: "google.com", visitors: 5 },
-    { source: "Direkte", visitors: 4 },
-    { source: "timetrack.dk", visitors: 3 },
-    { source: "*", visitors: 2 },
-  ]);
 });
 it("shares one login and sends its bearer token to each website", async () => {
   setup();

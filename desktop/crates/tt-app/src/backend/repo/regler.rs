@@ -8,7 +8,7 @@
 use tt_data as td;
 
 use super::RepoBackend;
-use super::aktivitet::entry_input;
+use super::aktivitet::{entry_input, registered_spans};
 use super::licens::Action;
 use crate::backend::regler::{RECENT_DAYS, recent_days};
 use crate::backend::*;
@@ -95,15 +95,18 @@ impl RepoBackend {
             if runs.is_empty() {
                 continue;
             }
-            let registered = self.tracked_spans(date)?;
+            let registered: Vec<(i64, i64)> = registered_spans(&self.entries(DateRange::day(date))?)
+                .iter()
+                .map(|r| (r.start, r.end))
+                .collect();
             let free = subtract_spans(&runs, &registered);
             let mut done = Vec::new();
             for &(a, b) in &free {
-                let Some((mut input, from, to)) = entry_input(date, a, b, &template) else {
+                let Some(mut input) = entry_input(date, a, b, &template) else {
                     continue;
                 };
                 self.fill_description(&mut input);
-                let e = self.create_entry_at(input, from, to)?;
+                let e = self.create_entry(input)?;
                 out.entries += 1;
                 out.minutes += e.minutes;
                 done.push((a, b));

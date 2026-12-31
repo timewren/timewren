@@ -21,7 +21,8 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use crate::backend::Language;
 
 /// Sprogene i samme rækkefølge som filerne i [`FILES`].
-pub const LANGS: [Language; 6] = [
+#[cfg(test)]
+const LANGS: [Language; 6] = [
     Language::Da,
     Language::En,
     Language::De,

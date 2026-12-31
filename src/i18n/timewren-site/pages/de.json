@@ -214,13 +214,13 @@
       ],
       [
         "Wo liegen Datenbank, Dateien und Sicherungskopien?",
-        "Die Cloud-Datenbank liegt bei Hetzner in Deutschland. Dort werden unter anderem Zeiteinträge und Kundendaten gespeichert. Dateien und Sicherungskopien liegen ebenfalls bei Hetzner, in Helsinki in Finnland.",
-        "Für Fehlermeldungen betreibt Mahope den eigenen Dienst Fejlspor auf eigenen Servern bei Hetzner in der EU. Ein Fehlerbericht kann eine Benutzer-ID, eine URL und technische Angaben enthalten. Fejlspor verwendet das Sentry-Protokoll. Berichte von der Website und dem Server gehen an den Server von Mahope und gelangen nicht in die Cloud von Sentry."
+        "Die Cloud-Datenbank liegt bei Hetzner in Nürnberg. Dort werden unter anderem Zeiteinträge und Kundendaten gespeichert. Dateien und Sicherungskopien liegen ebenfalls bei Hetzner, in Helsinki in Finnland.",
+        "Für Fehlermeldungen betreibt Mahope den eigenen Dienst Fejlspor auf eigenen Servern bei Hetzner in der EU. Ein Fehlerbericht kann eine Benutzer-ID, eine URL und technische Angaben enthalten. Fejlspor verwendet das Sentry-Protokoll. Die Berichte gehen an den Server von Mahope und gelangen nicht in die Cloud von Sentry."
       ],
       [
         "Welche US-Unternehmen sind beteiligt?",
-        "Resend (Plus Five Five, Inc.) versendet Anmeldelinks und Erinnerungen aus Irland und empfängt weitergeleitete E-Mails. Die E-Mails einschließlich ihres Inhalts und Protokolle speichert Resend in den USA. Discord, Inc. erhält interne Betriebsnachrichten. Wir fügen keine Namen, E-Mail-Adressen oder Texte aus Rückmeldungen ein. Wenn du Push-Mitteilungen auf dem Smartphone aktivierst, laufen diese über Expo in den USA und weiter an Apple oder Google.",
-        "Stripe Payments Europe in Irland wickelt Zahlungen für kostenpflichtige Tarife ab. Zahlungsdaten können auch an Stripe, Inc. in den USA übermittelt werden. Abonnements, die in der TimeWren-App gekauft werden, laufen über RevenueCat, Inc. in den USA. Die Datenschutzerklärung nennt für die dort aufgeführten Anbieter die jeweiligen Garantien, darunter das EU-US Data Privacy Framework und je nach Dienst die EU-Standardvertragsklauseln. Prüfe zusätzlich die Kalender-, KI- und Buchhaltungsdienste, die du selbst verbindest."
+        "Resend, Inc. verarbeitet Anmeldelinks, Erinnerungen und weitergeleitete E-Mails in der EU-Region Irland. Discord, Inc. erhält interne Betriebsnachrichten. Dazu gehören bei einer Registrierung Name und E-Mail-Adresse sowie bei Rückmeldungen die ersten Zeilen deines Textes. Wenn du Push-Mitteilungen auf dem Smartphone aktivierst, laufen diese über Expo in den USA und weiter an Apple oder Google.",
+        "Stripe Payments Europe in Irland wickelt Zahlungen für kostenpflichtige Tarife ab. Zahlungsdaten können auch an Stripe, Inc. in den USA übermittelt werden. Abonnements, die in der TimeWren-App gekauft werden, laufen über RevenueCat, Inc. in den USA. Die Datenschutzerklärung nennt für jeden Anbieter die jeweiligen Garantien, darunter das EU-US Data Privacy Framework und je nach Dienst die EU-Standardvertragsklauseln. Prüfe zusätzlich die Kalender-, KI- und Buchhaltungsdienste, die du selbst verbindest."
       ],
       [
         "Was steht auf deiner Cloud-Rechnung?",
@@ -273,7 +273,7 @@
       [
         "Ein Vormittag ohne Internetverbindung",
         "Die Desktop-App von TimeWren kann unter Windows und macOS auch offline Aktivitäten aufzeichnen und direkt auf dem Rechner zuordnen. Verbinde dich nach einer Zugfahrt wieder mit dem Internet und synchronisiere deine Zeiteinträge. Prüfe vor der Abrechnung, ob die Stunden beim richtigen Projekt stehen.",
-        "Beziehe auch den Speicherort in den Vergleich ein. Bei Clockify kannst du Deutschland als Region für den Arbeitsbereich wählen. Die Kontodaten sind davon ausgenommen. Bei TimeWren Cloud liegt die Datenbank in Deutschland, Dateien und Sicherungen liegen in Finnland. E-Mails laufen über das US-Unternehmen Resend, das sie in den USA speichert. Wenn eure Richtlinien auch lokale Kopien betreffen, berücksichtigt die Laptops im Team."
+        "Beziehe auch den Speicherort in den Vergleich ein. Bei Clockify kannst du Deutschland als Region für den Arbeitsbereich wählen. Die Kontodaten sind davon ausgenommen. Bei TimeWren Cloud liegt die Datenbank in Deutschland, Dateien und Sicherungen liegen in Finnland. Wenn eure Richtlinien auch lokale Kopien betreffen, berücksichtigt die Laptops im Team."
       ]
     ]
   },
@@ -572,7 +572,7 @@
       [
         "Was verlässt die Kanzlei?",
         "Lies die Rechnung aus Sicht der Person, die sie freigibt. Lassen sich Mandat, Leistung und Betrag ohne Zugriff auf den Schriftverkehr nachvollziehen? Entferne entbehrliche Namen und vertrauliche Details. Wenn du das Guthaben im Kundenportal zeigen möchtest, prüfe die Ansicht mit einem Testzugang, bevor du einen echten Mandanten einlädst.",
-        "Bei TimeWren Cloud liegt die Datenbank in Deutschland. Dateien und Sicherungen liegen in Finnland. E-Mails laufen über das US-Unternehmen Resend, das sie samt Inhalt in den USA speichert. Prüfe die Vertragsbedingungen, externe Dienste und Zugriffsrechte anhand der Vorgaben deiner Kanzlei. Die Open-Source-Software kannst du auch auf dem eigenen Server betreiben. Lege dann fest, wer Updates einspielt, Berechtigungen entzieht und die Wiederherstellung aus einer Sicherung ausprobiert."
+        "Bei TimeWren Cloud liegt die Datenbank in Deutschland. Dateien und Sicherungen liegen in Finnland. Prüfe die Vertragsbedingungen, externe Dienste und Zugriffsrechte anhand der Vorgaben deiner Kanzlei. Die Open-Source-Software kannst du auch auf dem eigenen Server betreiben. Lege dann fest, wer Updates einspielt, Berechtigungen entzieht und die Wiederherstellung aus einer Sicherung ausprobiert."
       ]
     ],
     "faq": [

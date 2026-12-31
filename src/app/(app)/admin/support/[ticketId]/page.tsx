@@ -356,7 +356,6 @@ export default function SupportTicketPage() {
                 className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-gray-50"
               >
                 <UserAvatar
-                  userId={ticket.user.id}
                   name={ticket.user.name}
                   image={ticket.user.image}
                   size="sm"

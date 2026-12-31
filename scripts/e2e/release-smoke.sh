@@ -7,10 +7,9 @@
 # Starts PostgreSQL 18 and the image with MIGRATE_ON_START=1 on an empty
 # database, checks that /api/health is healthy (and reports the expected
 # version and an up-to-date schema), then runs tests/e2e/core-flow.spec.ts in a
-# browser: sign-up, sign-in, client, project and time entry, and
-# check-in.spec.ts: attendance in two tabs. Needs Docker, npm ci and a Chromium
-# for Playwright. Uses free ports, no secrets and no external services, and
-# removes its containers on exit.
+# browser: sign-up, sign-in, client, project and time entry. Needs Docker,
+# npm ci and a Chromium for Playwright. Uses free ports, no secrets and no
+# external services, and removes its containers on exit.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -80,4 +79,4 @@ SCHEMA=$(node -e 'fetch(process.argv[1]).then((r)=>r.json()).then((b)=>console.l
 [ "$SCHEMA" = ok ] || { echo "checks.schema is \"$SCHEMA\", expected \"ok\"" >&2; exit 1; }
 
 export DATABASE_URL="postgresql://postgres@127.0.0.1:$DB_PORT/timetrack_e2e"
-npx playwright test core-flow.spec.ts check-in.spec.ts "$@"
+npx playwright test core-flow.spec.ts "$@"

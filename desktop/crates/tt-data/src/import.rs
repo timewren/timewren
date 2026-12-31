@@ -18,7 +18,7 @@
 // Fakturaer har deres linjer med (`lines`), og arkiverede klippekort
 // `isArchived` (kun i sidste kald). Se [`server_batches`].
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
@@ -51,9 +51,6 @@ pub struct ExportedInvoice {
     #[serde(flatten)]
     pub invoice: Invoice,
     pub lines: Vec<InvoiceLine>,
-    /// Flyttet fra 0.2 med tal, der ikke er sikre ("Tjek beløbet"). Bliver i appen.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub check: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -120,8 +117,6 @@ impl DryRunReport {
 pub struct ImportResult {
     pub dry_run: bool,
     pub created: ImportCounts,
-    /// Fakturaer, der bliver i appen; se `warnings`.
-    pub kept: usize,
     /// Allerede importeret i et tidligere kald.
     pub skipped: ImportCounts,
     /// Afvist af web (fx planens grænser); se `errors`.
@@ -193,7 +188,6 @@ pub fn export_local(repo: &LocalRepo, device_id: &str, now: DateTime<Utc>) -> Re
         let entries: Vec<TimeEntry> = ENTRIES.query(c, "ORDER BY date, start_time, created_at, id", vec![])?;
         let invoices: Vec<Invoice> = INVOICES.query(c, "ORDER BY created_at, id", vec![])?;
         let rules: Vec<MatchingRule> = RULES.query(c, "ORDER BY updated_at, id", vec![])?;
-        let unsure = crate::local::invoices_to_check(c)?;
         let mut exported_invoices = Vec::with_capacity(invoices.len());
         for inv in invoices {
             let lines: Vec<InvoiceLine> = INVOICE_LINES.query(
@@ -202,7 +196,7 @@ pub fn export_local(repo: &LocalRepo, device_id: &str, now: DateTime<Utc>) -> Re
                 vec![crate::local::sql::text(inv.id.clone())],
             )?;
             let id = inv.id.clone();
-            exported_invoices.push(keyed(device_id, "invoice", &id, ExportedInvoice { check: unsure.contains(&id), invoice: inv, lines }));
+            exported_invoices.push(keyed(device_id, "invoice", &id, ExportedInvoice { invoice: inv, lines }));
         }
         Ok(ExportBundle {
             format: EXPORT_FORMAT.into(),
@@ -240,7 +234,7 @@ pub fn dry_run(bundle: &ExportBundle) -> DryRunReport {
             klippekort: bundle.klippekort.len(),
             tasks: bundle.tasks.len(),
             time_entries: bundle.time_entries.len(),
-            invoices: bundle.invoices.iter().filter(|k| importable(&k.item)).count(),
+            invoices: bundle.invoices.len(),
             rules: bundle.rules.len(),
         },
         ..DryRunReport::default()
@@ -338,30 +332,6 @@ pub fn dry_run(bundle: &ExportBundle) -> DryRunReport {
     }
     if bundle.invoices.iter().any(|i| i.item.invoice.status != InvoiceStatus::Draft) {
         r.warnings.push("Fakturanumre tildeles af web, så udstedte fakturaer kan få nye numre".into());
-    }
-    let names = |pick: &dyn Fn(&ExportedInvoice) -> bool| -> Vec<String> {
-        bundle.invoices.iter().filter(|k| pick(&k.item)).map(|k| invoice_name(&k.item.invoice)).collect()
-    };
-    let check = names(&|i| i.check);
-    if !check.is_empty() {
-        r.warnings.push(format!(
-            "Disse fakturaer sendes ikke til web, fordi tallene fra den gamle app skal tjekkes: {}. {KEPT}",
-            check.join(", ")
-        ));
-    }
-    let not_positive = names(&|i| !i.check && i.invoice.amount <= Decimal::ZERO);
-    if !not_positive.is_empty() {
-        r.warnings.push(format!(
-            "Disse fakturaer sendes ikke til web, som kun tager imod beløb over 0 kr.: {}. {KEPT}",
-            not_positive.join(", ")
-        ));
-    }
-    let undated = names(&|i| importable(i) && i.invoice.status == InvoiceStatus::Paid && i.invoice.paid_date.is_none());
-    if !undated.is_empty() {
-        r.warnings.push(format!(
-            "Disse fakturaer er betalt, men appen kender ikke datoen. Web skriver den dag, du flytter dem, som betalingsdato: {}",
-            undated.join(", ")
-        ));
     }
     r
 }
@@ -534,200 +504,13 @@ fn line_item(l: &InvoiceLine) -> Value {
     Value::Object(m)
 }
 
-/// Kan web tage imod fakturaen? Ikke kreditnotaer og 0 kr., og ikke en
-/// flyttet faktura med usikre tal.
-fn importable(i: &ExportedInvoice) -> bool {
-    i.invoice.amount > Decimal::ZERO && !i.check
-}
-
-fn issued(inv: &Invoice) -> bool {
-    inv.status != InvoiceStatus::Draft
-}
-
-const KEPT: &str = "De bliver i appen og kan ikke flyttes senere";
-
-/// Nummeret, og datoen når der ikke er et (kladder hedder alle det samme).
-fn invoice_name(inv: &Invoice) -> String {
-    match inv.issue_date.or(inv.created_at) {
-        Some(at) if !inv.invoice_number.contains(|c: char| c.is_ascii_digit()) => {
-            format!("{} fra {}", inv.invoice_number, at.with_timezone(&chrono::Local).format("%d.%m.%Y"))
-        }
-        _ => inv.invoice_number.clone(),
-    }
-}
-
-/// Med linjer skal beløbet være linjernes sum (web tjekker det).
-fn sent_amount(i: &ExportedInvoice) -> Decimal {
-    if i.lines.is_empty() { round_money(i.invoice.amount) } else { i.lines.iter().map(|l| round_money(l.amount)).sum() }
-}
-
-fn with_vat(amount: Decimal, rate: Decimal) -> Decimal {
-    amount + round_money(amount * rate / Decimal::ONE_HUNDRED)
-}
-
-/// Totalen, som appen og PDF'en viser den. Uden egen sats er momsen 25 %.
-fn total_in_app(i: &ExportedInvoice) -> Decimal {
-    let amount = sent_amount(i);
-    match i.invoice.vat_amount {
-        Some(vat) => amount + round_money(vat),
-        None => with_vat(amount, i.invoice.vat_rate.unwrap_or(Decimal::from(25))),
-    }
-}
-
-fn kr(d: Decimal) -> String {
-    format!("{:.2} kr.", d).replacen('.', ",", 1)
-}
-
-/// Tag fakturaerne ud. Deres poster må ikke kunne faktureres igen i web.
-fn take_out(bundle: &mut ExportBundle, ids: &HashSet<String>) {
-    let mut entries: HashSet<String> = HashSet::new();
-    bundle.invoices.retain(|k| {
-        let out = ids.contains(&k.item.invoice.id);
-        if out {
-            entries.extend(k.item.lines.iter().filter_map(|l| l.time_entry_id.clone()));
-        }
-        !out
-    });
-    for k in &mut bundle.time_entries {
-        if entries.contains(&k.item.id) || k.item.invoice_id.as_ref().is_some_and(|i| ids.contains(i)) {
-            k.item.is_billed = Some(true);
-        }
-    }
-}
-
-/// Importen kan ikke sende momsen med, for web regner den selv ud. En sendt
-/// eller betalt faktura må ikke stå i web med en anden total end i appen, så
-/// den tages ud. `web_rate` er web's sats i procent (0 uden momsregistrering)
-/// og `None`, når appen ikke kender den. `stop`: tag alle sendte ud. Giver
-/// antallet, der bliver, beskederne til brugeren og de fakturaer, der blev
-/// flyttet ved en tidligere import (`known`): dem er det for sent at holde
-/// tilbage, så deres total skal efterses i web.
-fn hold_back(
-    bundle: &mut ExportBundle,
-    web_rate: Option<Decimal>,
-    known: &HashMap<String, String>,
-    stop: bool,
-) -> (usize, Vec<String>, Vec<ExportedInvoice>) {
-    let mut out: HashSet<String> = HashSet::new();
-    let (mut kept, mut drafts, mut moved) = (vec![], vec![], vec![]);
-    for k in &bundle.invoices {
-        let (i, name) = (&k.item, invoice_name(&k.item.invoice));
-        if !importable(i) {
-            if known.contains_key(&i.invoice.id) {
-                moved.push(i.clone());
-            }
-            out.insert(i.invoice.id.clone());
-            continue;
-        }
-        let app = total_in_app(i);
-        let web = web_rate.filter(|_| !(stop && issued(&i.invoice))).map(|r| with_vat(sent_amount(i), r));
-        if web == Some(app) {
-            continue;
-        }
-        if !issued(&i.invoice) {
-            drafts.push(name);
-            continue;
-        }
-        if known.contains_key(&i.invoice.id) {
-            moved.push(i.clone());
-            out.insert(i.invoice.id.clone());
-            continue;
-        }
-        kept.push(match web {
-            Some(web) => format!("{name} ({} i appen, {} i web)", kr(app), kr(web)),
-            None => format!("{name} ({})", kr(app)),
-        });
-        out.insert(i.invoice.id.clone());
-    }
-    take_out(bundle, &out);
-    let mut warnings = vec![];
-    if !kept.is_empty() {
-        let why = match web_rate.filter(|_| !stop) {
-            None => "fordi appen ikke kan se, om web regner den samme moms",
-            Some(_) => "fordi web regner momsen selv, og totalen ville blive en anden",
-        };
-        warnings.push(format!("Disse sendte fakturaer flyttes ikke til web, {why}: {}. {KEPT}", kept.join(", ")));
-        if web_rate == Some(Decimal::ZERO) && !stop {
-            warnings.push(
-                "I web står din virksomhed ikke som momsregistreret. Er den det, så stop her, slå \"Jeg er momsregistreret\" til under Virksomhedsprofil i web, og prøv igen. Det skal ske, før du flytter dine data".into(),
-            );
-        }
-    }
-    if !drafts.is_empty() {
-        warnings.push(format!(
-            "Disse kladder får den moms, web regner ud. Tjek totalen i web, før du sender dem: {}",
-            drafts.join(", ")
-        ));
-    }
-    (out.len() - moved.len(), warnings, moved)
-}
-
-/// Antal og timer til en besked.
-fn count(entries: &[&TimeEntry]) -> String {
-    let hours: Decimal = entries.iter().map(|e| e.hours).sum();
-    format!("{} registreringer ({} timer)", entries.len(), format!("{hours:.2}").replace('.', ","))
-}
-
-/// Posternes kunder og datoer, så brugeren kan finde dem i web.
-fn where_to_find(bundle: &ExportBundle, entries: &[&TimeEntry]) -> String {
-    const MAX: usize = 40;
-    let mut by_client: BTreeMap<&str, Vec<chrono::NaiveDate>> = BTreeMap::new();
-    for e in &entries[..entries.len().min(MAX)] {
-        let project = bundle.projects.iter().find(|p| Some(&p.item.id) == e.project_id.as_ref());
-        let id = e.client_id.as_ref().or(project.and_then(|p| p.item.client_id.as_ref()));
-        let name = bundle.clients.iter().find(|c| Some(&c.item.id) == id).map_or("Uden kunde", |c| &c.item.name);
-        by_client.entry(name).or_default().push(e.date);
-    }
-    let mut out: Vec<String> = by_client
-        .into_iter()
-        .map(|(name, mut dates)| {
-            dates.sort();
-            dates.dedup();
-            let dates: Vec<String> = dates.iter().map(|d| d.format("%d.%m.%Y").to_string()).collect();
-            format!("{name} {}", dates.join(", "))
-        })
-        .collect();
-    if entries.len() > MAX {
-        out.push(format!("og {} mere", entries.len() - MAX));
-    }
-    out.join("; ")
-}
-
-/// Web kan ikke svare, heller ikke næste gang. Alle andre fejl går over (for
-/// mange kald, 5xx, intet net): så stopper importen, og brugeren prøver igen.
-fn never_answers(e: &DataError) -> bool {
-    matches!(e, DataError::MissingProcedure(_)) || e.is_definite_rejection()
-}
-
-/// Web sætter de to tider ens, når posten oprettes, og kun `updated_at`, hver
-/// gang den ændres. Mangler en af dem, er det ikke til at vide.
-pub(crate) fn untouched(web: &TimeEntry) -> bool {
-    web.created_at.is_some() && web.created_at == web.updated_at
-}
-
-/// Lokalt id → id i web fra importens svar.
-fn id_pairs(ids: &Value) -> impl Iterator<Item = (&str, &str)> {
-    ids.as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.as_str(), v.as_str()?)))
-}
-
-/// Web's momssats fra `extension.company.get`, som `loadIssuedVatValues` i web.
-fn web_vat_rate(company: &Value) -> Option<Decimal> {
-    if company["companyProfile"]["vatRegistered"] != true {
-        return Some(Decimal::ZERO);
-    }
-    match &company["defaultInvoiceTemplate"]["vatRate"] {
-        Value::Null => Some(Decimal::from(25)),
-        Value::String(s) => s.parse().ok(),
-        other => other.to_string().parse().ok(),
-    }
-}
-
 fn invoice_item(i: &ExportedInvoice) -> Value {
     let inv = &i.invoice;
     let mut entry_ids: Vec<&str> = i.lines.iter().filter_map(|l| l.time_entry_id.as_deref()).collect();
     entry_ids.dedup();
     let mut d = Map::new();
-    let amount = sent_amount(i);
+    // Med linjer skal beløbet være linjernes sum (web tjekker det).
+    let amount = if i.lines.is_empty() { inv.amount } else { i.lines.iter().map(|l| round_money(l.amount)).sum() };
     d.insert("amount".into(), json!(crate::serde_util::money_string(amount)));
     d.insert("issueDate".into(), day(inv.issue_date.or(inv.created_at)).unwrap_or_else(|| json!("2026-01-01")));
     let status = match inv.status {
@@ -764,16 +547,7 @@ pub const MAX_INVOICES_PER_CALL: usize = 500;
 /// sine poster; resten af posterne i bidder á [`ENTRIES_PER_CALL`].
 /// Arkiverede klippekort får `isArchived` i sidste kald (web arkiverer efter
 /// kaldets poster, og et arkiveret kort kan ikke trækkes på).
-/// Den første sendte faktura er alene i første kald, så dens total kan
-/// kontrolleres, før de andre sendes.
 pub fn server_batches(bundle: &ExportBundle, dry_run: bool) -> Result<Vec<Value>> {
-    batches(bundle, dry_run, 1, &HashMap::new())
-}
-
-/// Som `server_batches`, men de første `alone` sendte fakturaer har hver sit
-/// kald. De kald er de samme, uanset hvor stor `alone` er. Fakturaer, web har i
-/// forvejen (`known`), siger intet om de nye og sendes samlet før dem.
-fn batches(bundle: &ExportBundle, dry_run: bool, alone: usize, known: &HashMap<String, String>) -> Result<Vec<Value>> {
     if bundle.clients.len() > MAX_CLIENTS
         || bundle.projects.len() > MAX_PROJECTS
         || bundle.klippekort.len() > MAX_PREPAID
@@ -808,13 +582,7 @@ fn batches(bundle: &ExportBundle, dry_run: bool, alone: usize, known: &HashMap<S
     let mut chunks: Vec<(Vec<Value>, Vec<Value>)> = Vec::new();
     let mut placed: HashSet<&str> = HashSet::new();
     let mut cur: (Vec<Value>, Vec<Value>) = (Vec::new(), Vec::new());
-    let (first, second): (Vec<_>, Vec<_>) =
-        bundle.invoices.iter().filter(|k| importable(&k.item)).partition(|k| issued(&k.item.invoice));
-    let (old, new): (Vec<_>, Vec<_>) = first.into_iter().partition(|k| known.contains_key(&k.item.invoice.id));
-    let new_from = old.len();
-    // Er der en ny, sendt faktura i kaldet, og hvor mange har haft deres eget.
-    let (mut has_new, mut singles) = (false, 0);
-    for (n, k) in old.into_iter().chain(new).chain(second).enumerate() {
+    for k in bundle.invoices.iter().filter(|k| k.item.invoice.amount > Decimal::ZERO) {
         let mine: Vec<&TimeEntry> = k
             .item
             .lines
@@ -824,16 +592,10 @@ fn batches(bundle: &ExportBundle, dry_run: bool, alone: usize, known: &HashMap<S
             .filter_map(|id| entry_by_id.get(id).copied())
             .collect();
         if !cur.1.is_empty()
-            && (cur.0.len() + mine.len() > ENTRIES_PER_CALL
-                || cur.1.len() >= MAX_INVOICES_PER_CALL
-                || (has_new && singles < alone)
-                || n == new_from)
+            && (cur.0.len() + mine.len() > ENTRIES_PER_CALL || cur.1.len() >= MAX_INVOICES_PER_CALL)
         {
             chunks.push(std::mem::take(&mut cur));
-            singles += usize::from(has_new);
-            has_new = false;
         }
-        has_new |= n >= new_from && issued(&k.item.invoice);
         cur.0.extend(mine.into_iter().map(entry_item));
         cur.1.push(invoice_item(&k.item));
     }
@@ -849,12 +611,9 @@ fn batches(bundle: &ExportBundle, dry_run: bool, alone: usize, known: &HashMap<S
                 let mut v = entry_item(&k.item);
                 // Faktureret, men ikke på en faktura, der importeres (fx en
                 // kreditnota eller markeret manuelt): ellers ville web vise
-                // posten som ufaktureret, og den kunne faktureres igen. Web's
-                // import ser bort fra `isBilled`, så det er `isBillable`, der
-                // holder den ude af næste faktura.
+                // posten som ufaktureret, og den kunne faktureres igen.
                 if k.item.is_billed == Some(true) {
                     v["data"]["isBilled"] = json!(true);
-                    v["data"]["isBillable"] = json!(false);
                 }
                 v
             })
@@ -912,6 +671,12 @@ pub fn merge_results(bundle: &ExportBundle, dry_run: bool, results: &[ServerImpo
             }
         }
     }
+    let skipped_invoices = bundle.invoices.iter().filter(|k| k.item.invoice.amount <= Decimal::ZERO).count();
+    if skipped_invoices > 0 {
+        out.warnings.push(format!(
+            "{skipped_invoices} fakturaer uden positivt beløb (fx kreditnotaer) kan ikke importeres til web"
+        ));
+    }
     let subtasks = bundle.tasks.iter().filter(|k| k.item.parent_task_id.is_some()).count();
     if subtasks > 0 {
         out.warnings.push(format!("{subtasks} underopgaver importeres som almindelige opgaver"));
@@ -930,250 +695,12 @@ impl CloudRepo {
         if !local.can_import() {
             return Err(DataError::Validation(local.errors.join("; ")));
         }
-        let web_rate = match self.company().await {
-            Ok(company) => web_vat_rate(&company),
-            Err(e) if never_answers(&e) => None,
-            Err(e) => return Err(e),
-        };
-        let mut bundle = bundle.clone();
-        let known = self.moved_invoices(&bundle).await?;
-        let (mut kept, mut warnings, mut moved) = hold_back(&mut bundle, web_rate, &known, false);
-        let mut errors = Vec::new();
         let mut results = Vec::new();
-        let mut alone = 1;
-        let mut calls: VecDeque<Value> = batches(&bundle, dry_run, alone, &known)?.into();
-        let mut done: HashSet<String> = HashSet::new();
-        let mut invoiced: HashSet<String> = HashSet::new();
-        let (mut stopped, mut compared) = (dry_run, dry_run);
-        while let Some(body) = calls.pop_front() {
-            let sent: Vec<String> =
-                body["invoices"].as_array().into_iter().flatten().filter_map(|i| i["localId"].as_str().map(str::to_owned)).collect();
-            let result = self.import_call(body).await?;
-            // Fakturaer fra en tidligere import siger intet om de nye: web kan have
-            // haft en anden sats dengang. De efterses for sig til sidst.
-            let (old, new): (Vec<String>, Vec<String>) = sent.iter().cloned().partition(|id| known.contains_key(id));
-            let find = |id: &String| bundle.invoices.iter().map(|k| &k.item).find(|i| i.invoice.id == *id && issued(&i.invoice));
-            moved.extend(old.iter().filter_map(find).cloned());
-            let first_new = new.iter().any(|id| find(id).is_some());
-            let (right, wrong) =
-                if dry_run { (0, vec![]) } else { self.compare_totals(&bundle, &new, &result.ids).await? };
-            results.push(result);
-            invoiced.extend(
-                bundle
-                    .invoices
-                    .iter()
-                    .filter(|k| sent.contains(&k.item.invoice.id))
-                    .flat_map(|k| k.item.lines.iter().filter_map(|l| l.time_entry_id.clone())),
-            );
-            done.extend(sent);
-            if !wrong.is_empty() && !stopped {
-                // Send ikke flere: de sendte fakturaer, der er tilbage, bliver i appen.
-                stopped = true;
-                take_out(&mut bundle, &done);
-                let (n, more, found) = hold_back(&mut bundle, web_rate, &known, true);
-                kept += n;
-                moved.extend(found);
-                warnings.extend(more.into_iter().filter(|w| !warnings.contains(w)).collect::<Vec<_>>());
-                calls = batches(&bundle, false, 1, &known)?.into();
-            } else if !stopped && !compared && first_new && right == 0 {
-                // Web afviste den første, så den næste sendes også alene.
-                alone += 1;
-                calls = batches(&bundle, false, alone, &known)?.into_iter().skip(results.len()).collect();
-            }
-            compared |= right > 0;
-            errors.extend(wrong);
+        for body in server_batches(bundle, dry_run)? {
+            results.push(self.import_call(body).await?);
         }
-        warnings.extend(self.moved_totals(&moved, &known).await?);
-        invoiced.extend(moved.iter().flat_map(|i| i.lines.iter().filter_map(|l| l.time_entry_id.clone())));
-        warnings.extend(self.close_billed(&bundle, &results, &invoiced, dry_run).await?);
-        let mut out = merge_results(&bundle, dry_run, &results);
-        out.warnings.splice(0..0, warnings);
-        out.errors.extend(errors);
-        out.kept = kept;
+        let mut out = merge_results(bundle, dry_run, &results);
         out.upgrade_url = self.own_server_link(out.upgrade_url.as_deref());
         Ok(out)
-    }
-
-    /// Fakturaer, web har fra en tidligere import: lokalt id → id i web.
-    async fn moved_invoices(&self, bundle: &ExportBundle) -> Result<HashMap<String, String>> {
-        let all: Vec<Value> =
-            bundle.invoices.iter().filter(|k| k.item.invoice.amount > Decimal::ZERO).map(|k| invoice_item(&k.item)).collect();
-        let mut out = HashMap::new();
-        for part in all.chunks(MAX_INVOICES_PER_CALL) {
-            // Uden kunder og poster afviser web de nye og svarer med id på dem, den har.
-            let mut body = json!({ "dryRun": true, "invoices": part });
-            for k in ["clients", "projects", "prepaidPackages", "tasks", "entries", "rules"] {
-                body[k] = json!([]);
-            }
-            let ids = self.import_call(body).await?.ids;
-            out.extend(id_pairs(&ids["invoices"]).map(|(k, v)| (k.to_owned(), v.to_owned())));
-        }
-        Ok(out)
-    }
-
-    /// Fakturaer fra en tidligere import, der ikke har samme total i web, eller
-    /// som appen ikke er sikker på.
-    async fn moved_totals(&self, moved: &[ExportedInvoice], known: &HashMap<String, String>) -> Result<Option<String>> {
-        let mut list = vec![];
-        for i in moved {
-            let (name, app) = (invoice_name(&i.invoice), total_in_app(i));
-            let web = match self.invoice_totals(&known[&i.invoice.id]).await {
-                Ok(web) if round_money(web.total) == app && importable(i) => continue,
-                Ok(web) => kr(round_money(web.total)),
-                Err(e) if never_answers(&e) => "ukendt".into(),
-                Err(e) => return Err(e),
-            };
-            list.push(format!("{name} ({} i appen, {web} i web)", kr(app)));
-        }
-        Ok((!list.is_empty()).then(|| {
-            format!(
-                "Disse fakturaer blev flyttet ved en tidligere import og står allerede i web: {}. Importen ændrer dem ikke. Tjek dem i web",
-                list.join(", ")
-            )
-        }))
-    }
-
-    /// Poster, der er faktureret i appen, må ikke kunne faktureres igen i web.
-    /// Nye poster uden faktura er sendt som ikke-fakturerbare. Importen ændrer
-    /// aldrig en post, web har i forvejen, så dem fra en tidligere import
-    /// rettes her, og beskeden tæller kun det, web viser bagefter. Den lokale
-    /// database beholder `is_billed`, `is_billable` og `invoice_id`, og web
-    /// husker postens lokale id, så de kan rettes, når web kan tage imod det
-    /// (mahope/timetrack#1800).
-    ///
-    /// Brugerens valg i web vinder: kun en post, der er urørt siden den blev
-    /// oprettet, rettes. Resten nævnes.
-    ///
-    /// `invoiced`: posterne på de fakturaer, der er sendt nu eller tidligere.
-    /// Kom fakturaen ikke med, kan den komme ved næste forsøg. Så rettes
-    /// posterne ikke, men de nævnes.
-    async fn close_billed(
-        &self,
-        bundle: &ExportBundle,
-        results: &[ServerImportResult],
-        invoiced: &HashSet<String>,
-        dry_run: bool,
-    ) -> Result<Vec<String>> {
-        let ids: HashMap<&str, &str> = results.iter().flat_map(|r| id_pairs(&r.ids["entries"])).collect();
-        let failed: HashSet<(&str, &str)> =
-            results.iter().flat_map(|r| &r.errors).map(|e| (e.entity.as_str(), e.local_id.as_str())).collect();
-        let rejected: HashSet<&str> = bundle
-            .invoices
-            .iter()
-            .filter(|k| failed.contains(&("invoice", k.item.invoice.id.as_str())))
-            .flat_map(|k| k.item.lines.iter().filter_map(|l| l.time_entry_id.as_deref()))
-            .collect();
-        let mine: Vec<&TimeEntry> = bundle
-            .time_entries
-            .iter()
-            .map(|k| &k.item)
-            .filter(|e| e.is_billable != Some(false) && (e.is_billed == Some(true) || invoiced.contains(&e.id)))
-            .collect();
-        let web: HashMap<String, TimeEntry> = if mine.iter().any(|e| ids.contains_key(e.id.as_str())) {
-            self.unbilled_entries().await?.into_iter().map(|e| (e.id.clone(), e)).collect()
-        } else {
-            HashMap::new()
-        };
-        // Ikke-fakturerbare i web, rettet nu, og stadig ufakturerede.
-        let (mut closed, mut fix, mut open, mut touched) = (vec![], vec![], vec![], vec![]);
-        for e in mine {
-            let on_invoice = invoiced.contains(&e.id);
-            let Some(id) = ids.get(e.id.as_str()) else {
-                // Ved prøven er den ny; ellers afviste web den.
-                if dry_run && !failed.contains(&("entry", e.id.as_str())) {
-                    if !on_invoice {
-                        closed.push(e);
-                    } else if rejected.contains(e.id.as_str()) {
-                        open.push(e);
-                    }
-                }
-                continue;
-            };
-            // Findes den ikke her, er den faktureret eller slettet i web.
-            let Some(w) = web.get(*id).filter(|w| w.is_prepaid != Some(true)) else { continue };
-            match (on_invoice, w.is_billable == Some(false)) {
-                (false, true) => closed.push(e),
-                (false, false) if untouched(w) => fix.push((e, w)),
-                (false, false) => touched.push(e),
-                (true, false) if !dry_run || rejected.contains(e.id.as_str()) => open.push(e),
-                (true, _) => {}
-            }
-        }
-        // Web tager 120 ændringer i minuttet fra en enhed.
-        let pause = std::time::Duration::from_millis(if fix.len() > 100 { 600 } else { 0 });
-        let mut fixed = vec![];
-        for (e, w) in fix {
-            let answer = if dry_run { Ok(true) } else { self.close_entry(w, pause).await };
-            match answer {
-                Ok(true) => fixed.push(e),
-                Ok(false) => touched.push(e),
-                Err(err) if never_answers(&err) => open.push(e),
-                Err(err) => return Err(err),
-            }
-        }
-        closed.extend(&fixed);
-        let mut out = vec![];
-        if !closed.is_empty() {
-            out.push(format!(
-                "{} er faktureret i appen, men følger ikke med på en faktura. De kommer til at stå som ikke-fakturerbare i web, også i rapporterne, så de ikke kan faktureres igen",
-                count(&closed)
-            ));
-        }
-        if !fixed.is_empty() {
-            out.push(if dry_run {
-                format!("{} af dem ligger allerede i web og står som ufakturerede. De rettes til ikke-fakturerbare, når du flytter dine data", count(&fixed))
-            } else {
-                format!("{} af dem lå allerede i web som ufakturerede. De er rettet til ikke-fakturerbare", count(&fixed))
-            });
-        }
-        if !touched.is_empty() {
-            touched.sort_by_key(|e| e.date);
-            out.push(format!(
-                "{} er faktureret i appen, men er ændret i web, siden de blev flyttet, og kan stadig faktureres dér: {}. Appen ændrer dem ikke. Skal de ikke faktureres, så åbn dem i web og slå \"Fakturerbar\" fra",
-                count(&touched),
-                where_to_find(bundle, &touched)
-            ));
-        }
-        if !open.is_empty() {
-            open.sort_by_key(|e| e.date);
-            out.push(format!(
-                "{} er faktureret i appen, men {} som ufakturerede i web: {}. Kom fakturaen ikke med, så ret fejlen og prøv igen. Ellers åbn registreringerne i web og slå \"Fakturerbar\" fra, så de ikke bliver faktureret igen",
-                count(&open),
-                if dry_run { "kommer til at stå" } else { "står" },
-                where_to_find(bundle, &open)
-            ));
-        }
-        Ok(out)
-    }
-
-    /// Antallet af sendte fakturaer med samme total i web, og en besked om hver
-    /// af dem, der ikke har det eller ikke kunne kontrolleres. Falder forbindelsen ud, stopper
-    /// importen; næste forsøg finder fakturaen igen og kontrollerer den.
-    async fn compare_totals(
-        &self,
-        bundle: &ExportBundle,
-        sent: &[String],
-        ids: &Value,
-    ) -> Result<(usize, Vec<String>)> {
-        let (mut right, mut out) = (0, vec![]);
-        for k in bundle.invoices.iter().filter(|k| issued(&k.item.invoice) && sent.contains(&k.item.invoice.id)) {
-            // Uden id er den afvist og står allerede blandt fejlene.
-            let Some(id) = ids["invoices"][&k.item.invoice.id].as_str() else { continue };
-            let (name, app) = (invoice_name(&k.item.invoice), total_in_app(&k.item));
-            match self.invoice_totals(id).await {
-                Ok(web) if round_money(web.total) == app => right += 1,
-                Ok(web) => out.push(format!(
-                    "Faktura {name} står i web med {}, men er på {} i appen. Ret den i web",
-                    kr(round_money(web.total)),
-                    kr(app)
-                )),
-                Err(e) if never_answers(&e) => out.push(format!(
-                    "Faktura {name} er flyttet, men totalen i web kunne ikke kontrolleres ({e}). Den skal være {}",
-                    kr(app)
-                )),
-                Err(e) => return Err(e),
-            }
-        }
-        Ok((right, out))
     }
 }

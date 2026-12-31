@@ -235,8 +235,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Referrer-Policy",
-            // Never the path, also to our own pages: scripts can read it there.
-            value: "strict-origin",
+            value: "origin-when-cross-origin",
           },
           {
             key: "Strict-Transport-Security",
@@ -261,17 +260,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Pages opened from a personal link keep this rule even if the one for
-      // all pages is relaxed. The last match wins.
+      // Pages opened from a personal link send only the origin as referrer,
+      // also to our own pages. The last match wins.
       ...PERSONAL_LINK_PATHS.map((source) => ({
         source,
         headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
       })),
       {
-        // Next keeps a header that is set here over the one a route sends.
-        // Profile pictures are left out: that route sets its own rule, so the
-        // browser may keep a picture but never a 404.
-        source: "/api/:path((?!users/[^/]+/avatar$).*)",
+        source: "/api/:path*",
         headers: [
           {
             key: "Cache-Control",

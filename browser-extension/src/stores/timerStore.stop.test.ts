@@ -152,29 +152,6 @@ describe("stopTimer — timeout må aldrig give dobbelte poster", () => {
     expect((all[confirmIdx] as { group?: string }).group).toBe(usedKey);
   });
 
-  it.each([
-    [new ApiError("Projektet Opdigtet", "http", 503), "http 503"],
-    [
-      new ApiError("Projektet Opdigtet", "invalid_response"),
-      "invalid_response",
-    ],
-    [new RangeError("Projektet Opdigtet"), "RangeError"],
-  ])(
-    "ubekræftet gem meldes med type og status: %s",
-    async (error, reported) => {
-      vi.mocked(Sentry.captureMessage).mockClear();
-      api.createTimeEntry.mockRejectedValue(error);
-
-      await stopWithFakeTimers();
-
-      expect(useTimerStore.getState().lastStopResult?.pendingSave).toBe(true);
-      expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
-      const [, context] = vi.mocked(Sentry.captureMessage).mock.calls[0];
-      expect(context).toMatchObject({ extra: { error: reported } });
-      expect(JSON.stringify(context)).not.toContain("Opdigtet");
-    },
-  );
-
   it("sikker afvisning (4xx): stoppet annulleres og timeren kører videre", async () => {
     api.createTimeEntry.mockRejectedValue(
       new ApiError("Projekt ikke fundet", "http", 404),

@@ -40,7 +40,6 @@ import {
 } from "react";
 import { supportEmailOf, useBrand } from "@/components/BrandContext";
 import { goToShortcuts, PageHeader } from "@/components/dashboard-nav";
-import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { extensionStoreUrl } from "@/lib/app-stores";
 import { brand as buildBrand } from "@/lib/brand";
 import { toastError } from "@/lib/trpc/error-toast";
@@ -55,8 +54,6 @@ interface HelpItem {
   idx?: number;
   screenshot?: string; // path relative to /help/screenshots/
   video?: string; // path relative to /help/videos/ (mp4 preferred, webm fallback)
-  /** Gælder kun, når abonnementet betales hos Alunta (TimeTrack). */
-  aluntaOnly?: boolean;
 }
 
 interface HelpTopic {
@@ -358,10 +355,6 @@ const helpTopics: HelpTopic[] = [
       {
         question: "Hvad er virksomhedsprofilen?",
       },
-      {
-        question: "Hvad sker der, når jeg opsiger mit abonnement?",
-        aluntaOnly: true,
-      },
     ],
   },
 ];
@@ -372,11 +365,6 @@ for (const topic of helpTopics) {
     item.idx = idx;
   });
 }
-
-const withoutAlunta = helpTopics.map((topic) => ({
-  ...topic,
-  items: topic.items.filter((item) => !item.aluntaOnly),
-}));
 
 // Curated popular questions shown at top
 const popularQuestions = [
@@ -443,9 +431,6 @@ function HelpPageContent() {
   const t = useTranslations("help");
   const tf = useTranslations("common.actionFailed");
   const tNav = useTranslations("nav");
-  // Kun sand, når serveren har svaret, at der betales hos Alunta.
-  const { showOnboardingPrices: paysAlunta } = useBillingEnabled();
-  const topics = paysAlunta ? helpTopics : withoutAlunta;
   const shortcuts = goToShortcuts
     .map(
       (s) =>
@@ -544,7 +529,7 @@ function HelpPageContent() {
       updateUrl(activeTopicId, query);
       if (query.trim()) {
         const allKeys = new Set<string>();
-        for (const topic of topics) {
+        for (const topic of helpTopics) {
           for (const item of topic.items) {
             allKeys.add(makeQuestionKey(topic.id, item.question));
           }
@@ -554,7 +539,7 @@ function HelpPageContent() {
         setExpandedItems(new Set());
       }
     },
-    [activeTopicId, topics, updateUrl],
+    [activeTopicId, updateUrl],
   );
 
   const toggleItem = useCallback((key: string) => {
@@ -593,7 +578,7 @@ function HelpPageContent() {
   const filteredTopics = useMemo(
     () =>
       isSearching
-        ? topics
+        ? helpTopics
             .map((topic) => ({
               ...topic,
               items: topic.items.filter(
@@ -607,13 +592,13 @@ function HelpPageContent() {
               ),
             }))
             .filter((topic) => topic.items.length > 0)
-        : topics,
-    [isSearching, searchQuery, t, tNav, topics],
+        : helpTopics,
+    [isSearching, searchQuery, t, tNav],
   );
 
   const activeTopic = isSearching
     ? null
-    : topics.find((t) => t.id === activeTopicId);
+    : helpTopics.find((t) => t.id === activeTopicId);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tekstopslagene (questionText, answerText, topicTitle) følger t og tNav
   const searchResults = useMemo(() => {
@@ -699,7 +684,7 @@ function HelpPageContent() {
                 </h2>
               </div>
               <nav className="max-h-[calc(100vh-12rem)] overflow-y-auto p-2">
-                {(isSearching ? filteredTopics : topics).map((topic) => (
+                {(isSearching ? filteredTopics : helpTopics).map((topic) => (
                   <button
                     key={topic.id}
                     type="button"

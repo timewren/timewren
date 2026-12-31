@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { toIntlLocale } from "@/i18n/format-locale";
@@ -28,10 +28,7 @@ import {
   sendPaymentFailedEmail,
   sendTrialEndingEmail,
 } from "@/lib/email/billing";
-import {
-  LicenseMailError,
-  sendLicenseKeyEmail,
-} from "@/lib/email/desktop-license";
+import { sendLicenseKeyEmail } from "@/lib/email/desktop-license";
 import { mailBrandFor } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { notifyAdmin } from "@/lib/notifications/admin";
@@ -70,8 +67,7 @@ function getStripe(): Stripe {
   if (!key) {
     throw new Error("STRIPE_SECRET_KEY is not configured");
   }
-  // Stripe waits for our answer, so a slow lookup must end.
-  return createStripe(key, { timeout: 10_000, maxNetworkRetries: 1 });
+  return createStripe(key);
 }
 
 /**
@@ -100,27 +96,6 @@ async function recordWebhookEvent(
         processedAt: new Date(),
       },
     });
-}
-
-/** Saved on the event when we have been told, so we are told once per purchase. */
-const LICENSE_MAIL_TOLD = "The license key email was not sent; admin told";
-
-/**
- * The first failed license mail is only recorded, since the next attempt
- * usually succeeds. We are told when a second attempt fails too. If that
- * message fails, the event is not marked, so the next failure tells us.
- */
-async function recordLicenseMailFailure(
-  event: Stripe.Event,
-  error: LicenseMailError,
-  earlierError: string | null | undefined,
-): Promise<string> {
-  if (earlierError === LICENSE_MAIL_TOLD) return LICENSE_MAIL_TOLD;
-  if (earlierError !== error.message) return error.message;
-  const told = await notifyAdmin("webhook_rejected", {
-    reason: `Stripe: ${event.type} (${event.id}): mailen med licensnøglen er fejlet to gange. Licensen findes, men køberen kan mangle nøglen. Stripe prøver igen i op til tre dage. Går det stadig ikke, skal nøglen sendes i hånden.`,
-  });
-  return told ? LICENSE_MAIL_TOLD : error.message;
 }
 
 export async function POST(request: Request) {
@@ -154,19 +129,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  // TimeWren Cloud-abonnementer (metadata.brand). Events uden brand er
-  // desktop-licensens.
-  const brand = eventBrand(event);
-
-  // Læses før kravet, som rydder fejlen fra sidste forsøg.
-  const earlier =
-    brand === null
-      ? await db.query.webhookEvents.findFirst({
-          where: eq(webhookEvents.eventId, event.id),
-          columns: { errorMessage: true },
-        })
-      : undefined;
-
   // Kravet er idempotenstjekket: kun en afsluttet række kvitteres med 200. En
   // 'processing'-række, der endnu ikke er forældet, svares med 409, så Stripe
   // prøver igen: udfaldet er ukendt, og dør handleren, overtager et senere
@@ -188,6 +150,9 @@ export async function POST(request: Request) {
     );
   }
 
+  // TimeWren Cloud-abonnementer (metadata.brand). Events uden brand er
+  // desktop-licensens.
+  const brand = eventBrand(event);
   if (brand !== null) return handleBrandedEvent(stripe, event, brand);
 
   try {
@@ -219,7 +184,6 @@ export async function POST(request: Request) {
 
       case "customer.subscription.updated":
         await handleSubscriptionUpdated(
-          stripe,
           event.data.object as Stripe.Subscription,
         );
         break;
@@ -249,11 +213,7 @@ export async function POST(request: Request) {
     await recordWebhookEvent(
       event,
       "error",
-      error instanceof LicenseMailError
-        ? await recordLicenseMailFailure(event, error, earlier?.errorMessage)
-        : error instanceof Error
-          ? error.message
-          : "Unknown error",
+      error instanceof Error ? error.message : "Unknown error",
     );
 
     captureRouteError(error, {
@@ -299,13 +259,12 @@ function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
     retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
     cancelSubscription: (id) => cancelTimewrenSubscription(stripe, id),
     retrieveInvoice: (id) => stripe.invoices.retrieve(id),
-    notifyStoreOverlap: async (userId) => {
-      await notifyAdmin("subscription_duplicate", {
+    notifyStoreOverlap: (userId) =>
+      notifyAdmin("subscription_duplicate", {
         userId,
         reason:
           "Kontoen opkræves både af Stripe og af App Store/Google Play. Intet er opsagt. Aftal med kunden, hvilket abonnement der skal opsiges.",
-      });
-    },
+      }),
     sendPaymentFailed: (args) => sendPaymentFailedEmail(args),
     sendCancellation: async ({ endDate, ...args }) => {
       const locale = await getRecipientLocale({
@@ -382,43 +341,6 @@ async function handleBrandedEvent(
   }
 }
 
-/** Holds the licence only while Stripe says the subscription runs. */
-function isRunning(subscription: Stripe.Subscription): boolean {
-  return subscription.status === "active" || subscription.status === "trialing";
-}
-
-/**
- * Events can arrive late or in another order: has the purchase been refunded
- * in full, or has its subscription ended, since the checkout was completed?
- * If Stripe cannot tell, the buyer keeps what was paid for.
- */
-async function purchaseHasEnded(
-  stripe: Stripe,
-  paymentIntentId: string | null,
-  subscriptionId: string | null,
-): Promise<boolean> {
-  try {
-    if (subscriptionId) {
-      const { status } = await stripe.subscriptions.retrieve(subscriptionId);
-      return status === "canceled" || status === "incomplete_expired";
-    }
-    if (paymentIntentId) {
-      const { latest_charge: charge } = await stripe.paymentIntents.retrieve(
-        paymentIntentId,
-        { expand: ["latest_charge"] },
-      );
-      return typeof charge === "object" && charge?.refunded === true;
-    }
-  } catch (error) {
-    captureRouteError(error, {
-      route: "/api/webhooks/stripe",
-      type: "webhook",
-      extra: { step: "purchase-status" },
-    });
-  }
-  return false;
-}
-
 /**
  * Handle checkout.session.completed
  * - Look up or note customer email
@@ -490,23 +412,9 @@ async function handleCheckoutCompleted(
       ? await db.query.desktopLicenses.findFirst({
           where: eq(desktopLicenses.stripeSubscriptionId, subscriptionId),
         })
-      : customerId // Nothing to pay. Every checkout creates its own customer.
-        ? await db.query.desktopLicenses.findFirst({
-            where: and(
-              eq(desktopLicenses.stripeCustomerId, customerId),
-              isNull(desktopLicenses.stripePaymentIntentId),
-              isNull(desktopLicenses.stripeSubscriptionId),
-            ),
-          })
-        : null;
-
-  const idempotencyKey = `desktop-license/${session.id}`;
+      : null;
 
   if (existingLicense) {
-    if (await purchaseHasEnded(stripe, paymentIntentId, subscriptionId)) {
-      await endLicense(existingLicense.id);
-      return;
-    }
     await sendLicenseKeyEmail({
       to: customerEmail,
       licenseKey: existingLicense.licenseKey,
@@ -514,7 +422,6 @@ async function handleCheckoutCompleted(
       name: user?.name,
       maxDevices: existingLicense.maxDevices,
       locale: session.metadata?.locale,
-      idempotencyKey,
     });
     console.warn(
       `[Stripe Webhook] License already existed for session ${session.id}; key email re-sent`,
@@ -550,28 +457,19 @@ async function handleCheckoutCompleted(
   }
 
   // Store the license
-  const [license] = await db
-    .insert(desktopLicenses)
-    .values({
-      userId: user?.id || null,
-      licenseKey,
-      email: customerEmail.toLowerCase(),
-      tier,
-      maxDevices,
-      isActive: true,
-      stripeCustomerId: customerId,
-      stripeSubscriptionId: subscriptionId,
-      stripePaymentIntentId: paymentIntentId,
-      amountPaidDkk,
-      expiresAt,
-    })
-    .returning({ id: desktopLicenses.id });
-
-  // Asked after the insert: a refund that arrives from now on finds the row.
-  if (await purchaseHasEnded(stripe, paymentIntentId, subscriptionId)) {
-    await endLicense(license.id);
-    return;
-  }
+  await db.insert(desktopLicenses).values({
+    userId: user?.id || null,
+    licenseKey,
+    email: customerEmail.toLowerCase(),
+    tier,
+    maxDevices,
+    isActive: true,
+    stripeCustomerId: customerId,
+    stripeSubscriptionId: subscriptionId,
+    stripePaymentIntentId: paymentIntentId,
+    amountPaidDkk,
+    expiresAt,
+  });
 
   // Send license key via email
   await sendLicenseKeyEmail({
@@ -581,21 +479,10 @@ async function handleCheckoutCompleted(
     name: user?.name,
     maxDevices,
     locale: session.metadata?.locale,
-    idempotencyKey,
   });
 
   console.warn(
     `[Stripe Webhook] License created (tier: ${tier}, devices: ${maxDevices})`,
-  );
-}
-
-async function endLicense(id: string) {
-  await db
-    .update(desktopLicenses)
-    .set({ isActive: false })
-    .where(eq(desktopLicenses.id, id));
-  console.warn(
-    `[Stripe Webhook] License ${id} is not active: the purchase was refunded or has ended`,
   );
 }
 
@@ -656,44 +543,27 @@ async function handleChargeRefunded(charge: Stripe.Charge) {
  * Handle customer.subscription.updated
  * - Update license expiration date when subscription renews
  * - Handle cancellation at period end
- *
- * The event only says that something changed. It can be older than what is
- * already saved, so the state is read from Stripe, and once more after an
- * active license is saved: the subscription may have ended in between.
  */
-async function handleSubscriptionUpdated(
-  stripe: Stripe,
-  { id }: Stripe.Subscription,
-) {
+async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
   const licenses = await db.query.desktopLicenses.findMany({
-    where: eq(desktopLicenses.stripeSubscriptionId, id),
+    where: eq(desktopLicenses.stripeSubscriptionId, subscription.id),
   });
 
   if (licenses.length === 0) {
     console.warn(
-      `[Stripe Webhook] No desktop license found for subscription ${id}`,
+      `[Stripe Webhook] No desktop license found for subscription ${subscription.id}`,
     );
     return;
   }
 
-  const subscription = await stripe.subscriptions.retrieve(id);
-  await saveSubscriptionState(licenses, subscription);
-  if (!isRunning(subscription)) return;
-  const now = await stripe.subscriptions.retrieve(id);
-  if (!isRunning(now)) await saveSubscriptionState(licenses, now);
-}
-
-async function saveSubscriptionState(
-  licenses: { id: string }[],
-  subscription: Stripe.Subscription,
-) {
   // Get current period end from the first subscription item
   // (Stripe API v2025+ moved current_period_end to SubscriptionItem)
   const firstItem = subscription.items?.data?.[0];
   const periodEnd = firstItem?.current_period_end;
 
   for (const license of licenses) {
-    const isActive = isRunning(subscription);
+    const isActive =
+      subscription.status === "active" || subscription.status === "trialing";
 
     const updateData: { isActive: boolean; expiresAt?: Date } = { isActive };
     if (periodEnd) {

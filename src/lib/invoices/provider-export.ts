@@ -4,7 +4,7 @@
  * place it, what a credit note credits, and the check of the finished draft.
  * The provider specific calls stay in the integrations router.
  */
-import { and, count, eq, inArray, or } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { activeLocale, tr } from "@/i18n/server-text";
 import type { db as dbType } from "@/lib/db";
@@ -19,7 +19,6 @@ import { countryToIso } from "@/lib/einvoice/country";
 import { round2 } from "@/lib/einvoice/model";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
 import { badRequest, notFound } from "@/lib/trpc/errors";
-import { CREATE_OPERATION } from "./create-draft";
 import { isDraftInvoiceNumber } from "./draft-number";
 import { type InvoicePdfTotals, invoicePdfTotals } from "./pdf-totals";
 import {
@@ -34,7 +33,6 @@ import {
   withoutSign,
 } from "./provider-check";
 import {
-  isDefiniteSendFailure,
   isProviderNotFound,
   type ProviderLogInvoice,
   providerInvoiceLogFilter,
@@ -52,6 +50,7 @@ import {
   readVatChoices,
   type VatOption,
 } from "./provider-vat";
+import { mayHaveSucceeded } from "./uncertain-export";
 import {
   inferSupplyType,
   parseSupplyType,
@@ -526,15 +525,12 @@ const afterBooking = (
 
 /**
  * Books the exported draft. When that fails, the draft is still linked and a
- * new export is refused, so the user is told where to finish it. Only the
- * system's own refusal means that it was not booked. A mail chosen with the
- * booking is sent after it, so it was not sent.
+ * new export is refused, so the user is told where to finish it.
  */
 export async function bookDraft<T>(
   provider: AccountingProviderId,
   invoice: ExportedInvoice,
   book: () => Promise<T>,
-  sendsEmail = false,
 ): Promise<T> {
   try {
     return await book();
@@ -542,13 +538,12 @@ export async function bookDraft<T>(
     throw badRequest(
       await tr(
         "serverErrors",
-        isDefiniteSendFailure(error)
-          ? "integrations.booking.failed"
-          : "integrations.booking.uncertain",
+        mayHaveSucceeded(error)
+          ? "integrations.booking.uncertain"
+          : "integrations.booking.failed",
         {
           provider: PROVIDER_NAMES[provider],
           next: afterBooking(provider, invoice),
-          mail: sendsEmail ? "unsent" : "none",
           message:
             error instanceof Error
               ? error.message
@@ -584,10 +579,7 @@ export async function alreadyExported(
 
 const REMOVED_OPERATION = "delete_invoice_draft";
 
-/**
- * How many drafts of the invoice are gone again: deleted by TimeTrack, or not
- * in the accounting system when the user looked.
- */
+/** How many drafts of the invoice TimeTrack has deleted again. */
 export async function countRemovedDrafts(
   db: Pick<Database, "select">,
   provider: AccountingProviderId,
@@ -597,15 +589,9 @@ export async function countRemovedDrafts(
     .select({ removed: count() })
     .from(integrationSyncLogs)
     .where(
-      or(
-        providerInvoiceLogFilter(provider, REMOVED_OPERATION, {
-          invoiceId: invoice.id,
-        }),
-        providerInvoiceLogFilter(provider, CREATE_OPERATION, {
-          invoiceId: invoice.id,
-          checkedByUser: true,
-        }),
-      ),
+      providerInvoiceLogFilter(provider, REMOVED_OPERATION, {
+        invoiceId: invoice.id,
+      }),
     );
   return row?.removed ?? 0;
 }

@@ -8,8 +8,7 @@
 
 // Only at the start of a line, so an ordinary "Missing params: id" is kept.
 const QUERY_PARAMS = /\s*(?:\n|\\n)params:[\s\S]*$/;
-const EMAIL =
-  /[^\s@"'<>(),;:=[\]{}]{1,64}@[\p{L}\p{N}.-]{1,190}\.\p{L}{2,24}/gu;
+const EMAIL = /[^\s@"'<>(),;:=[\]{}]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}/gi;
 // Postgres repeats the rejected value: invalid input syntax for type uuid: "…"
 const PG_REJECTED_VALUE =
   /(invalid input (?:syntax|value) for [^:]+: )"[^"]*"/g;

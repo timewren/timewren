@@ -238,7 +238,6 @@ export default function AuditLogPage() {
                     {/* Hvem */}
                     <div className="flex items-center gap-2">
                       <UserAvatar
-                        userId={log.actor?.id}
                         name={log.actor?.name}
                         image={log.actor?.image}
                         size="xs"

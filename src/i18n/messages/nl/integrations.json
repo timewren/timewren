@@ -87,7 +87,7 @@
     "instructionsTitle": "Zo exporteer je uit Clockify:",
     "step1": "Log in bij Clockify",
     "step2": "Ga naar \"Reports\" → \"Detailed Report\"",
-    "step4": "Klik op \"Export\" → \"CSV\". Hiervoor heb je een betaald Clockify-abonnement nodig. Met het gratis abonnement exporteer je rapporten alleen als pdf, en die kun je hier niet importeren.",
+    "step4": "Klik op \"Export\" → \"CSV\"",
     "fileLabel": "Clockify-CSV-bestand",
     "step3": "Kies de gewenste periode",
     "step5": "Upload het bestand hieronder"

@@ -1,3 +1,4 @@
+import dns from "node:dns";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import sharp from "sharp";
@@ -5,13 +6,6 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { InvoicePdfData } from "@/lib/invoice-pdf";
 
 const storage = vi.hoisted(() => ({ get: vi.fn() }));
-// Logokoden beholder navneopslaget fra sin import, så det erstattes før den.
-const names = vi.hoisted(() => ({ lookup: vi.fn() }));
-vi.mock("node:dns", async (original) => {
-  const actual = await original<typeof import("node:dns")>();
-  const { lookup } = names;
-  return { ...actual, lookup, default: { ...actual, lookup } };
-});
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/s3", () => ({
   getPublicUrl: (key: string) => `https://lager.eksempel.test/bucket/${key}`,
@@ -25,7 +19,7 @@ let server: http.Server;
 let base: string;
 let png: Buffer;
 let webp: Buffer;
-let connections = 0;
+let hits = 0;
 
 beforeAll(async () => {
   const image = sharp({
@@ -34,19 +28,16 @@ beforeAll(async () => {
   png = await image.clone().png().toBuffer();
   webp = await image.clone().webp().toBuffer();
   server = http.createServer((_req, res) => {
+    hits += 1;
     res.setHeader("content-type", "image/png");
     res.end(png);
-  });
-  // Connections, not requests: a TLS handshake never becomes a request here.
-  server.on("connection", () => {
-    connections += 1;
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => server.close());
 beforeEach(() => {
-  connections = 0;
+  hits = 0;
   storage.get.mockReset();
 });
 
@@ -56,15 +47,16 @@ const answer = (body: Buffer | string, init?: ResponseInit) =>
 it("henter aldrig et logo på en intern adresse", async () => {
   expect(await loadPdfLogo(`http://${base}/logo.png`)).toBeNull();
   expect(await loadPdfLogo(`https://${base}/logo.png`)).toBeNull();
-  // Et offentligt navn, der peger på en intern adresse.
-  names.lookup.mockImplementation(
-    (_h: string, _o: unknown, done: (...a: unknown[]) => void) =>
-      done(null, [{ address: "127.0.0.1", family: 4 }]),
-  );
-  const named = `https://logo.eksempel.test:${base.split(":")[1]}/a.png`;
-  expect(await loadPdfLogo(named)).toBeNull();
-  expect(names.lookup).toHaveBeenCalledOnce();
-  expect(connections).toBe(0);
+  const lookup = vi
+    .spyOn(dns, "lookup")
+    .mockImplementation(((
+      _h: string,
+      _o: unknown,
+      cb: (...a: unknown[]) => void,
+    ) => cb(null, [{ address: "127.0.0.1", family: 4 }])) as never);
+  expect(await loadPdfLogo("https://logo.eksempel.test/a.png")).toBeNull();
+  lookup.mockRestore();
+  expect(hits).toBe(0);
 });
 
 it("kræver https, også på en offentlig adresse", async () => {
@@ -139,7 +131,7 @@ it.each(["react-pdf", "takumi"])(
     } as unknown as InvoicePdfData["pdfProps"]);
     vi.unstubAllEnvs();
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-    expect(connections).toBe(0);
+    expect(hits).toBe(0);
   },
 );
 

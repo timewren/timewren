@@ -46,8 +46,7 @@
     "onInvoiceUnmark": "{count, plural, one {# de los registros de tiempo seleccionados está en una factura. Abona la factura o quita los registros del borrador antes de quitar la marca.} other {# de los registros de tiempo seleccionados están en una factura. Abona la factura o quita los registros del borrador antes de quitar la marca.}}",
     "invalidWeek": "Semana no válida",
     "importInvalidDate": "Fecha no válida: «{date}»",
-    "importNoProjectOrClient": "No se encontró el proyecto «{project}» ni el cliente «{client}»",
-    "importClientSeveral": "Varios clientes se llaman «{client}». Escribe un proyecto en el archivo o da a los clientes nombres distintos."
+    "importNoProjectOrClient": "No se encontró el proyecto «{project}» ni el cliente «{client}»"
   },
   "resourcePlan": {
     "needsOrg": "La planificación de recursos requiere una organización",
@@ -165,12 +164,7 @@
     "importClientNotFound": "{name}: Cliente «{client}» no encontrado",
     "importClientRequired": "{name}: El cliente es obligatorio",
     "importInvoiceClientNotFound": "Factura {number}: Cliente «{client}» no encontrado",
-    "importInvoiceError": "Factura {number}: {message}",
-    "importDateUnclear": "La fecha «{value}» no existe o no se ha podido leer con seguridad. Escríbela como 2026-11-05.",
-    "importNumberUnclear": "El número «{value}» no se ha podido leer con seguridad. Escríbelo como 1000.00.",
-    "importStatusUnknown": "El estado «{value}» no se puede importar. Usa draft, sent, paid u overdue.",
-    "importProjectSeveral": "Varios proyectos se llaman «{project}». Escribe el cliente del proyecto en el archivo o da a los proyectos nombres distintos.",
-    "importProjectOtherClient": "El proyecto «{project}» no pertenece al cliente «{client}»."
+    "importInvoiceError": "Factura {number}: {message}"
   },
   "dayOff": {
     "blockedDepartment": "Tu departamento ha elegido días libres y se aplican a ti. No puedes elegir tus propios días libres.",
@@ -287,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} está contabilizada en {provider}, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0."
     },
-    "paymentPriceMissing": "{provider} indica que {invoice} está pagada, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0. Después márcala tú como enviada y pagada.",
-    "booking": {
-      "failed": "La exportación está como borrador en {provider}, pero no se contabilizó. Contabilízala en {provider}.{next, select, sync { Después pulsa «Sincronizar ahora» en Ajustes → Integraciones en TimeTrack.} mark { Después marca tú la factura como enviada en TimeTrack.} other {}} No la exportes de nuevo.{mail, select, unsent { El correo al cliente no se envió.} other {}} Motivo: {message}",
-      "uncertain": "La exportación se creó en {provider}, pero TimeTrack no sabe si también se contabilizó. Compruébala en {provider} y contabilízala allí si todavía es un borrador.{next, select, sync { Después pulsa «Sincronizar ahora» en Ajustes → Integraciones en TimeTrack.} mark { Después marca tú la factura como enviada en TimeTrack.} other {}} No la exportes de nuevo.{mail, select, unsent { El correo al cliente no se envió.} other {}} Motivo: {message}"
-    }
+    "paymentPriceMissing": "{provider} indica que {invoice} está pagada, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0. Después márcala tú como enviada y pagada."
   },
   "invoices": {
     "companyProfileMissing": "Faltan los datos de la empresa. Deben aparecer en la factura, así que rellénalos en Ajustes → Perfil de empresa (o pídeselo a un administrador) antes de crear la primera factura.",
@@ -461,17 +451,15 @@
     "noOrganization": "Tu cuenta no tiene espacio de trabajo. Recarga la página e inténtalo de nuevo.",
     "organizationChanged": "La organización activa ha cambiado desde que abriste la página. Vuelve a cargar la página e inténtalo de nuevo.",
     "planInOtherOrganization": "Tu cuenta ya está vinculada a un plan de otra organización. Otra persona propietaria o administradora de esta organización puede elegir el plan, o escríbenos.",
-    "extraSeatsAlreadyBought": "Ya tienes ese número de plazas adicionales, así que no se ha iniciado una compra nueva. Elige otro número si quieres cambiarlo.",
     "extraSeatsPlanCancelled": "El plan está cancelado, así que no puedes comprar plazas adicionales. Reactiva primero el plan.",
     "seatsLookupFailed": "No hemos podido obtener tus plazas adicionales en este momento.",
-    "cancelNothingDone": "La cancelación no se ha realizado. No se han cancelado ni el plan ni las plazas adicionales. Puedes cancelar de nuevo en un momento o escribirnos.",
-    "cancelSeatsFailed": "La cancelación no está completa: no hemos recibido confirmación de que todas tus plazas adicionales estén canceladas y pueden seguir renovándose. Cancela de nuevo y terminaremos el resto, o escríbenos.",
-    "cancelPlanFailedSeatsStopped": "La cancelación no está completa: las plazas adicionales están canceladas, pero no hemos recibido confirmación del plan. Cancela de nuevo y terminaremos el resto, o escríbenos.",
-    "reactivateFailed": "No hemos recibido confirmación de que el plan esté reactivado. La página muestra el estado más reciente. Las plazas adicionales no se han cambiado. Puedes intentarlo de nuevo en un momento o escribirnos.",
-    "reactivateNotSaved": "No hemos podido guardar la reactivación, así que el plan sigue cancelado y no se ha cambiado nada. Puedes reactivarlo de nuevo en un momento o escribirnos.",
-    "reactivateSeatsFailed": "El plan continúa, pero no hemos recibido confirmación de las plazas adicionales. La página muestra el estado más reciente. Puedes intentarlo de nuevo con Conservar las plazas o escribirnos.",
-    "cancelPlanFailed": "No hemos recibido confirmación de que el plan esté cancelado. Da por hecho que sigue activo hasta que la página muestre una fecha de fin. Cancela de nuevo o escríbenos.",
-    "stopSeatsFailed": "No hemos recibido confirmación de que todas tus plazas adicionales estén detenidas y pueden seguir renovándose. Inténtalo de nuevo en un momento o escríbenos.",
+    "cancelNothingDone": "La cancelación no se ha realizado. No se han cancelado ni el plan ni las plazas adicionales. Hemos recibido el aviso. Puedes cancelar de nuevo en un momento o escribirnos.",
+    "cancelSeatsFailed": "La cancelación no está completa: no hemos recibido confirmación de que todas tus plazas adicionales estén canceladas y pueden seguir renovándose. Hemos recibido el aviso. Cancela de nuevo y terminaremos el resto, o escríbenos.",
+    "cancelPlanFailedSeatsStopped": "La cancelación no está completa: las plazas adicionales están canceladas, pero no hemos recibido confirmación del plan. Hemos recibido el aviso. Cancela de nuevo y terminaremos el resto, o escríbenos.",
+    "reactivateFailed": "No hemos recibido confirmación de que el plan esté reactivado. La página muestra el estado más reciente. Las plazas adicionales no se han cambiado. Hemos recibido el aviso. Puedes intentarlo de nuevo en un momento o escribirnos.",
+    "reactivateSeatsFailed": "El plan continúa, pero no hemos recibido confirmación de las plazas adicionales. La página muestra el estado más reciente. Hemos recibido el aviso. Puedes intentarlo de nuevo con Conservar las plazas o escribirnos.",
+    "cancelPlanFailed": "No hemos recibido confirmación de que el plan esté cancelado. Da por hecho que sigue activo hasta que la página muestre una fecha de fin. Hemos recibido el aviso. Cancela de nuevo o escríbenos.",
+    "stopSeatsFailed": "No hemos recibido confirmación de que todas tus plazas adicionales estén detenidas y pueden seguir renovándose. Hemos recibido el aviso. Inténtalo de nuevo en un momento o escríbenos.",
     "seatsNotResumable": "Las plazas no se pueden reanudar. Terminan en su fecha y hay que comprarlas de nuevo si quieres conservarlas."
   },
   "tags": {

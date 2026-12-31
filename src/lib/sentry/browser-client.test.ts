@@ -67,13 +67,7 @@ describe.each(["/", "/dashboard"])("browser errors on %s", (route) => {
       Sentry.getClient()
         ?.getOptions()
         .integrations.map((i) => i.name),
-    ).toEqual([
-      "GlobalHandlers",
-      "Dedupe",
-      "LinkedErrors",
-      "HttpContext",
-      "IdOnly",
-    ]);
+    ).toEqual(["GlobalHandlers", "Dedupe", "LinkedErrors", "HttpContext"]);
   });
 });
 
@@ -110,30 +104,6 @@ it("sends the page URL without query string or portal token (Fejlspor)", async (
   const body = JSON.stringify(envelopes);
   expect(envelopes).toHaveLength(1);
   expect(body).toContain("https://timetrack.dk/portal/t/[Filtered]");
-  expect(body).not.toContain(token);
-  expect(body).not.toContain("Hansens");
-});
-
-it("cleans feedback and errors without a stack, which skip beforeSend or carry the page as a frame", async () => {
-  vi.resetModules();
-  const token = "test-token-000000000000000000000";
-  const page = `https://timetrack.dk/Portal/t/${token}?q=Hansens%20VVS`;
-  window.location.href = page;
-  vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://public@example.com/1");
-  vi.stubEnv("NEXT_PUBLIC_SENTRY_BROWSER_ENABLED", "true");
-  await import("../../instrumentation-client");
-  const Sentry = await import("@sentry/browser");
-  Sentry.captureFeedback({ message: "Feedback ABC", url: page });
-  window.onerror?.("Uncaught afbrudt", page, 1, 1, "afbrudt" as never);
-  await Sentry.flush(2000);
-
-  const items = envelopes.flatMap(([, list]) => list.map(([header]) => header));
-  expect(items.map((header) => header.type).sort()).toEqual([
-    "event",
-    "feedback",
-  ]);
-  const body = JSON.stringify(envelopes);
-  expect(body).toContain("https://timetrack.dk/Portal/t/[Filtered]");
   expect(body).not.toContain(token);
   expect(body).not.toContain("Hansens");
 });

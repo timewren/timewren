@@ -20,15 +20,15 @@ const RECONNECT_INTERVAL = 30_000;
 
 // Kun uventede serverfejl sendes til crash-rapportering — tabt net og
 // brugerfejl (udløbet login, manglet adgang) ville bare fylde Sentry med støj.
-function reportQueryError(error: unknown, source: 'query' | 'mutation') {
+function reportQueryError(error: unknown) {
   if (!shouldReportError(error))
     return;
-  captureError(error, source);
+  captureError(error);
 }
 
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: error => reportQueryError(error, 'query') }),
-  mutationCache: new MutationCache({ onError: error => reportQueryError(error, 'mutation') }),
+  queryCache: new QueryCache({ onError: reportQueryError }),
+  mutationCache: new MutationCache({ onError: reportQueryError }),
   defaultOptions: {
     queries: {
       staleTime: FIVE_MINUTES,

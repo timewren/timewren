@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr/mies. bez VAT",
     "adjust": "Zmień liczbę miejsc",
     "buy": "Kup miejsca",
-    "note": "Płacisz za całą nową liczbę miejsc, a nie tylko za dodawane. Nowa liczba obowiązuje od razu i zastępuje obecne dodatkowe miejsca. Nie zostaną one odnowione, a zapłacona za nie kwota nie jest odliczana. Twój plan pozwala łącznie na maksymalnie {max} miejsc."
+    "note": "Obecny dodatek z miejscami zostanie zastąpiony nową liczbą. Dokonujesz nowego zakupu, a stary dodatek jest anulowany automatycznie. Twój plan pozwala łącznie na maksymalnie {max} miejsc."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Przejdź na wyższy plan",
     "blocked": "Masz {count, plural, one {# dodatkowe miejsce} few {# dodatkowe miejsca} many {# dodatkowych miejsc} other {# dodatkowego miejsca}}, których nie można jeszcze automatycznie przenieść do planu {plan}. Napisz do nas na support@timetrack.dk, a przeniesiemy cię bez utraty miejsc.",
     "to": "Przejdź na {plan}",
-    "note": "Nowy plan obowiązuje od razu i płacisz za cały plan. Obecna subskrypcja nie zostanie odnowiona, a zapłacona za nią kwota nie jest odliczana. Dodatkowe miejsca ponad te zawarte w nowym planie trzeba kupić ponownie. Jeśli korzystasz z bezpłatnego okresu próbnego, zapłacisz dopiero po jego zakończeniu."
+    "note": "Przechodząc na wyższy plan, dokonujesz nowego zakupu. Obecna subskrypcja zostanie anulowana automatycznie, gdy nowa stanie się aktywna."
   },
   "choose": {
     "title": "Wybierz swój plan",

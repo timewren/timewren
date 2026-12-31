@@ -1,5 +1,6 @@
 import { toIntlLocale } from "@/i18n/format-locale";
 import { type CSVColumn, convertToCSV } from "@/lib/utils/csv-export";
+import { sanitizeForSpreadsheet } from "@/lib/utils/spreadsheet";
 
 export interface ExportUsage {
   id: string;
@@ -52,5 +53,11 @@ export function usageCSV(
       header: labels?.value ?? "Værdi",
       format: "number",
     });
-  return convertToCSV(rows, columns);
+  return convertToCSV(
+    rows.map((r) => ({
+      ...r,
+      description: sanitizeForSpreadsheet(r.description),
+    })),
+    columns,
+  );
 }

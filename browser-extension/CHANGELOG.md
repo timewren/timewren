@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-**Fejlrapporter**
-- Fejlrapporter indeholder hverken klik, konsollinjer eller teksten fra serverens svar.
-
 **Stop af timeren**
 - Et stop bærer nu serverens id for netop det stop, så en forsinket bekræftelse
   eller annullering ikke kan ramme et nyere stop fra en anden fane eller enhed.

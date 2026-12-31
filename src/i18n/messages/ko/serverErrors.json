@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice}은(는) {provider}에 기록되었지만 TimeTrack에서 가격이 없는 항목이 있어요. 그래서 아직 초안이에요. 청구서를 열어 가격을 입력하거나 0인지 확인하세요."
     },
-    "paymentPriceMissing": "{provider}에서 {invoice}이(가) 결제되었다고 알려 왔지만 TimeTrack에서 가격이 없는 항목이 있어요. 그래서 아직 초안이에요. 청구서를 열어 가격을 입력하거나 0인지 확인하세요. 그런 다음 직접 보냄과 결제됨으로 표시하세요.",
-    "booking": {
-      "failed": "내보낸 항목이 {provider}에 초안으로 있지만 기장되지 않았어요. {provider}에서 기장하세요.{next, select, sync { 그런 다음 TimeTrack의 설정 → 연동에서 지금 동기화를 누르세요.} mark { 그런 다음 TimeTrack에서 청구서를 직접 발송됨으로 표시하세요.} other {}} 다시 내보내지 마세요.{mail, select, unsent { 클라이언트에게 이메일이 발송되지 않았어요.} other {}} 이유: {message}",
-      "uncertain": "내보낸 항목이 {provider}에 만들어졌지만 기장까지 되었는지는 TimeTrack에서 알 수 없어요. {provider}에서 확인하고 아직 초안이면 거기에서 기장하세요.{next, select, sync { 그런 다음 TimeTrack의 설정 → 연동에서 지금 동기화를 누르세요.} mark { 그런 다음 TimeTrack에서 청구서를 직접 발송됨으로 표시하세요.} other {}} 다시 내보내지 마세요.{mail, select, unsent { 클라이언트에게 이메일이 발송되지 않았어요.} other {}} 이유: {message}"
-    }
+    "paymentPriceMissing": "{provider}에서 {invoice}이(가) 결제되었다고 알려 왔지만 TimeTrack에서 가격이 없는 항목이 있어요. 그래서 아직 초안이에요. 청구서를 열어 가격을 입력하거나 0인지 확인하세요. 그런 다음 직접 보냄과 결제됨으로 표시하세요."
   },
   "invoices": {
     "companyProfileMissing": "회사 정보가 없어요. 청구서에 표시되어야 하므로 첫 청구서를 만들기 전에 설정 → 회사 프로필에서 입력하거나 관리자에게 요청하세요.",

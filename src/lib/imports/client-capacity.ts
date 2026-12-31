@@ -37,8 +37,6 @@ export interface ImportClientPreview {
   /** Clients in the file that are already in the organisation. */
   existingClients: number;
   capacity: ClientCapacity;
-  /** Rows in the file that cannot be read. A client with no other rows is not counted. */
-  errors?: string[];
 }
 
 /** The fields that can identify a client that is already there. */
@@ -50,8 +48,6 @@ export type ClientIdentity = Pick<
 export interface ImportCandidate {
   client: ImportClient;
   values: Omit<NewClient, "userId" | "organizationId">;
-  /** Why the row cannot be read. It is matched like the others, but never saved. */
-  error?: Error;
 }
 
 export interface MatchOptions {
@@ -186,13 +182,7 @@ async function matchClients(
       if (withinFile) for (const k of keys) inFile.set(k, rows);
     }
   }
-  const canBeSaved = (rows: ImportCandidate[]) => rows.some((r) => !r.error);
-  return {
-    existing,
-    fresh: fresh.filter(canBeSaved),
-    /** Rows of new clients without a single row that can be read. */
-    unreadable: fresh.filter((rows) => !canBeSaved(rows)).flat(),
-  };
+  return { existing, fresh };
 }
 
 /** What the file holds and what there is room for. Creates nothing. */
@@ -202,27 +192,11 @@ export async function previewImportClients(
   candidates: ImportCandidate[],
   match: MatchOptions,
 ): Promise<ImportClientPreview> {
-  const { existing, fresh, unreadable } = await matchClients(
-    db,
-    scope,
-    candidates,
-    match,
-  );
-  // The rows the import reports when every client is chosen
-  const errors = [
-    ...unreadable,
-    ...fresh.flatMap((rows) =>
-      rows.slice(
-        0,
-        rows.findIndex((r) => !r.error),
-      ),
-    ),
-  ].map(({ client, error }) => `${client.name}: ${error?.message}`);
+  const { existing, fresh } = await matchClients(db, scope, candidates, match);
   return {
     newClients: fresh.map(([first]) => first.client),
     existingClients: new Set(existing.values()).size,
     capacity: await clientCapacity(db, scope),
-    ...(errors.length > 0 && { errors }),
   };
 }
 
@@ -253,7 +227,7 @@ export async function createImportClients(
   return db.transaction(async (tx) => {
     const handle = tx as unknown as Db;
     await lockClientCapacity(handle, scope);
-    const { existing, fresh, unreadable } = await matchClients(
+    const { existing, fresh } = await matchClients(
       handle,
       scope,
       candidates,
@@ -271,17 +245,12 @@ export async function createImportClients(
       omitted: chosen
         ? fresh.map(([first]) => first.client).filter((c) => !chosen.has(c.key))
         : [],
-      // Such a client was never offered as a choice, so its rows are always reported
-      failed: unreadable.map(({ client, error }) => ({
-        key: client.key,
-        error,
-      })),
+      failed: [],
     };
     for (const rows of included) {
       // The first row that can be saved becomes the client
-      for (const { client, values, error: unread } of rows) {
+      for (const { client, values } of rows) {
         try {
-          if (unread) throw unread;
           // A savepoint, so one bad row does not undo the others
           const [saved] = await tx.transaction((sp) =>
             sp

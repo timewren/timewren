@@ -37,14 +37,6 @@ export function authBrandForHost(host: string | null | undefined): BrandKey {
   return resolveBrandByHost(host).key;
 }
 
-/** SMS-login via MessageBird: kun standardinstansen har phoneNumber-pluginet. */
-export function isPhoneAuthAvailable(host: string | null | undefined): boolean {
-  return (
-    authBrandForHost(host) === DEFAULT_BRAND_KEY &&
-    Boolean(process.env.MESSAGEBIRD_API_KEY)
-  );
-}
-
 export interface BrandAuthParams {
   key: BrandKey;
   /** better-auth appName, passkey rpName og TOTP-issuer. */

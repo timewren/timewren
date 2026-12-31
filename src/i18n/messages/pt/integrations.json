@@ -87,7 +87,7 @@
     "instructionsTitle": "Como exportar do Clockify:",
     "step1": "Inicia sessão no Clockify",
     "step2": "Vai a \"Reports\" → \"Detailed Report\"",
-    "step4": "Clica em \"Export\" → \"CSV\". É preciso um plano pago do Clockify. O plano gratuito só exporta relatórios em PDF, que não pode ser importado aqui.",
+    "step4": "Clica em \"Export\" → \"CSV\"",
     "fileLabel": "Ficheiro CSV do Clockify",
     "step3": "Escolhe o período pretendido",
     "step5": "Carrega o ficheiro abaixo"

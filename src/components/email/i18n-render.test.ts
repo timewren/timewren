@@ -177,16 +177,6 @@ const templates: Record<
       paidSeats: [{ count: 41, date: "17.09.2027" }],
       locale,
     }),
-  CancellationUnpaidEmail: (locale) =>
-    createElement(CancellationConfirmedEmail, {
-      userName: "Test",
-      endDate: "1. december 2026",
-      unpaid: {
-        canKeepAccess: true,
-        subscriptionUrl: "https://example.com/dashboard/settings/subscription",
-      },
-      locale,
-    }),
   PauseRequestedEmail: (locale) =>
     createElement(PauseRequestedEmail, {
       userName: "Test",
@@ -427,65 +417,6 @@ describe("betalte ekstra pladser i opsigelsesmailene (#1683)", () => {
         expect(text, locale).toContain("41");
         expect(text, locale).toContain("17.09.2027");
       }
-    },
-  );
-});
-
-describe("opsagt med en ubetalt faktura (#1763)", () => {
-  const url = "https://example.com/dashboard/settings/subscription";
-  const mail = async (
-    locale: string,
-    unpaid?: { canKeepAccess: boolean; subscriptionUrl: string },
-  ) =>
-    (
-      await render(
-        createElement(CancellationConfirmedEmail, {
-          userName: "Test",
-          endDate: "DATOEN",
-          unpaid,
-          locale,
-        }),
-        { plainText: true },
-      )
-    ).replace(/\s+/g, " ");
-
-  it.each([
-    [
-      "da",
-      "Du har adgang til alle funktioner indtil DATOEN.",
-      "går til Gratis, når opsigelsen er behandlet.",
-      "Er fakturaen betalt, inden opsigelsen er behandlet, har du i stedet adgang til alle funktioner indtil DATOEN.",
-      "Skiftet til Gratis sletter ingen data",
-    ],
-    [
-      "en",
-      "You have access to all features until DATOEN.",
-      "moves to Free when the cancellation has been processed.",
-      "If the invoice is paid before the cancellation has been processed, you have access to all features until DATOEN instead.",
-      "Moving to Free deletes no data",
-    ],
-  ])(
-    "%s: slutdatoen loves kun, når fakturaen er betalt",
-    async (locale, promise, free, keep, data) => {
-      const paid = await mail(locale);
-      expect(paid).toContain(promise);
-      expect(paid).not.toContain(free);
-
-      const unpaid = await mail(locale, {
-        canKeepAccess: true,
-        subscriptionUrl: url,
-      });
-      expect(unpaid).not.toContain(promise);
-      for (const said of [free, keep, data, url])
-        expect(unpaid).toContain(said);
-
-      const closed = await mail(locale, {
-        canKeepAccess: false,
-        subscriptionUrl: url,
-      });
-      expect(closed).toContain(free);
-      expect(closed).toContain(url);
-      expect(closed).not.toContain("DATOEN");
     },
   );
 });

@@ -1,6 +1,5 @@
 /**
- * Check-in and check-out at the same time as each other and as other changes
- * to the day, and a check-out whose unpaid break uses up an earlier entry.
+ * A check-out whose unpaid break uses up an earlier, short attendance entry.
  * Some databases refuse entries of 0 hours (check_positive_hours in
  * docs/legacy-migrations), and a new test database does not, so the stored
  * hours are checked here.
@@ -10,31 +9,21 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import {
-  absenceRequests,
-  absenceTypes,
   checkIns,
   desktopSyncTombstones,
   employeeProfiles,
-  flexEntries,
   orgAuditLogs,
   organizationModules,
   organizations,
-  orgPeriodLocks,
   prepaidPackages,
   prepaidUsage,
   timeEntries,
-  workPlanAssignments,
-  workPlans,
-  workPlanVersions,
 } from "@/lib/db/schema";
 import {
   seedClient,
   seedEntry,
   seedPackage,
-  seedProject,
 } from "@/lib/trpc/routers/__tests__/db-seed";
-import { withFailingAudit } from "@/lib/trpc/routers/__tests__/failing-audit";
-import { untilWaiting } from "@/lib/trpc/routers/__tests__/until-waiting";
 import {
   type Account,
   seedAccount,
@@ -97,20 +86,37 @@ async function storedHours(account: Account) {
   return Object.fromEntries(rows.map((row) => [row.id, Number(row.hours)]));
 }
 
-type Gate = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/**
+ * Waits until this many other sessions are queued for a lock this transaction
+ * holds, directly or behind each other.
+ */
+async function untilWaiting(tx: Pick<typeof db, "execute">, sessions = 1) {
+  for (let i = 0; i < 500; i++) {
+    const [row] = await tx.execute<{ waiting: number }>(
+      sql`WITH RECURSIVE queue(pid) AS (
+            SELECT pg_backend_pid()
+            UNION
+            SELECT l.pid FROM pg_locks l
+            JOIN queue ON queue.pid = ANY(pg_blocking_pids(l.pid))
+            WHERE NOT l.granted
+          )
+          SELECT count(*)::int - 1 AS waiting FROM queue`,
+    );
+    if (row.waiting >= sessions) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("Too few sessions waited for the lock");
+}
 
 /**
- * Runs `first` until it waits for what `hold` locks, then `second` until it
- * waits as well, and lets both finish.
+ * Runs `first` until it holds its locks, then `second` until it waits as well,
+ * and lets both finish. The row of the organization is held meanwhile: the
+ * first log row or new entry has to wait for it. `first` is a check-out.
  */
-async function inLine(
-  hold: (gate: Gate) => PromiseLike<unknown>,
+async function inOrder(
+  account: Account,
   first: () => Promise<unknown>,
   second: () => Promise<unknown>,
-  look: {
-    firstWaits?: (gate: Gate) => Promise<unknown>;
-    bothWait?: (gate: Gate) => Promise<unknown>;
-  } = {},
 ) {
   // Shows the error of a call that ends early, not just that none waited.
   const mustWait = (run: Promise<unknown>) =>
@@ -118,60 +124,36 @@ async function inLine(
       throw new Error("Finished without waiting for the lock");
     });
   const { both } = await db.transaction(async (gate) => {
-    await hold(gate);
+    await gate
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, account.orgId))
+      .for("update");
     const one = first();
     await Promise.race([untilWaiting(gate), mustWait(one)]);
-    await look.firstWaits?.(gate);
+    const free = await gate
+      .select({ id: checkIns.id })
+      .from(checkIns)
+      .where(
+        and(
+          eq(checkIns.organizationId, account.orgId),
+          isNull(checkIns.checkedOutAt),
+        ),
+      )
+      .for("update", { skipLocked: true });
+    if (free.length > 0) throw new Error("Waited before locking the check-in");
     const two = second();
     const both = Promise.allSettled([one, two]);
     await Promise.race([untilWaiting(gate, 2), mustWait(one), mustWait(two)]);
-    await look.bothWait?.(gate);
     return { both };
   });
   return both;
 }
 
-/**
- * In line for the row of the organization: the first log row, new entry or
- * new check-in has to wait for it. An open check-in must be locked by then.
- */
-function inOrder(
-  account: Account,
-  first: () => Promise<unknown>,
-  second: () => Promise<unknown>,
-) {
-  return inLine(
-    (gate) =>
-      gate
-        .select({ id: organizations.id })
-        .from(organizations)
-        .where(eq(organizations.id, account.orgId))
-        .for("update"),
-    first,
-    second,
-    {
-      firstWaits: async (gate) => {
-        const free = await gate
-          .select({ id: checkIns.id })
-          .from(checkIns)
-          .where(
-            and(
-              eq(checkIns.organizationId, account.orgId),
-              isNull(checkIns.checkedOutAt),
-            ),
-          )
-          .for("update", { skipLocked: true });
-        if (free.length > 0)
-          throw new Error("Waited before locking the check-in");
-      },
-    },
-  );
-}
-
 const loadCheckIn = (id: string) =>
   db.query.checkIns.findFirst({ where: eq(checkIns.id, id) });
 
-describe.skipIf(!enabled)("check-in and check-out", () => {
+describe.skipIf(!enabled)("unpaid break at check-out", () => {
   let account: Account;
 
   beforeEach(async () => {
@@ -255,55 +237,6 @@ describe.skipIf(!enabled)("check-in and check-out", () => {
     expect(await storedHours(account)).toEqual({
       [long.entry.id]: 5.6,
       [next.timeEntryId as string]: 1,
-    });
-  });
-
-  it("closes a check-in that is too old for a time entry, and records no hours", async () => {
-    const earlier = await seedSession(account, 1012, 1004, "7.50", {
-      date: new Date("2026-10-20T00:00:00Z"),
-    });
-    const open = await checkInAt(account, hoursAgo(1003));
-
-    const result = await webCaller(account).enterprise.checkOut();
-
-    expect(result).toMatchObject({
-      id: open.id,
-      hours: 0,
-      breakDeductedHours: 0,
-      hoursNotRecorded: true,
-    });
-    expect(await loadCheckIn(open.id)).toMatchObject({
-      checkedOutAt: NOW,
-      timeEntryId: null,
-    });
-    expect(await storedHours(account)).toEqual({ [earlier.entry.id]: 7.5 });
-    // They can check in again.
-    await webCaller(account).enterprise.checkIn();
-  });
-
-  it("closes such a check-in in a locked month as well", async () => {
-    const open = await checkInAt(account, hoursAgo(1003));
-    await db.insert(orgPeriodLocks).values({
-      organizationId: account.orgId,
-      lockedBefore: new Date("2026-11-01T00:00:00Z"),
-      lockedByUserId: account.userId,
-    });
-
-    const result = await webCaller(account).enterprise.checkOut();
-
-    expect(result.hoursNotRecorded).toBe(true);
-    expect((await loadCheckIn(open.id))?.checkedOutAt).toEqual(NOW);
-    expect(await storedHours(account)).toEqual({});
-  });
-
-  it("records the most hours a time entry can hold", async () => {
-    await checkInAt(account, hoursAgo(999.99));
-
-    const result = await webCaller(account).enterprise.checkOut();
-
-    expect(result.hoursNotRecorded).toBe(false);
-    expect(await storedHours(account)).toEqual({
-      [result.timeEntryId as string]: 999.49,
     });
   });
 
@@ -523,260 +456,5 @@ describe.skipIf(!enabled)("check-in and check-out", () => {
 
     expect(await storedHours(account)).toEqual({ [long.entry.id]: 5.6 });
     await expectUnused(oldCard, newCard);
-  });
-
-  it("saves nothing when the change cannot be logged", async () => {
-    const { oldCard, long, entry, open } = await seedCards();
-
-    // The entry is removed and the card has its hours back before the log.
-    await withFailingAudit(account.orgId, async () => {
-      await expect(
-        webCaller(account).enterprise.checkOut(),
-      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
-    });
-
-    expect(await loadCheckIn(open.id)).toEqual(open);
-    expect(await storedHours(account)).toEqual({
-      [long.entry.id]: 5.7,
-      [entry.id]: 0.2,
-    });
-    expect(
-      await db.query.prepaidPackages.findFirst({
-        where: eq(prepaidPackages.id, oldCard.id),
-      }),
-    ).toMatchObject(used);
-    expect(
-      await db.query.desktopSyncTombstones.findMany({
-        where: eq(desktopSyncTombstones.userId, account.userId),
-      }),
-    ).toEqual([]);
-  });
-
-  const openCheckIns = () =>
-    db.query.checkIns.findMany({
-      where: and(
-        eq(checkIns.userId, account.userId),
-        isNull(checkIns.checkedOutAt),
-      ),
-    });
-
-  it("one open check-in for two check-ins at once", async () => {
-    const { enterprise } = webCaller(account);
-
-    expect(
-      await inOrder(
-        account,
-        () => enterprise.checkIn(),
-        () => enterprise.checkIn(),
-      ),
-    ).toMatchObject([
-      { status: "fulfilled" },
-      { status: "rejected", reason: { code: "BAD_REQUEST" } },
-    ]);
-
-    expect(await openCheckIns()).toHaveLength(1);
-  });
-
-  it("a check-in waits for the check-out that came first", async () => {
-    const before = await checkInAt(account, hoursAgo(1));
-    const { enterprise } = webCaller(account);
-
-    expect(
-      await inOrder(
-        account,
-        () => enterprise.checkOut(),
-        () => enterprise.checkIn(),
-      ),
-    ).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
-
-    expect(await loadCheckIn(before.id)).toMatchObject({ checkedOutAt: NOW });
-    expect(await openCheckIns()).toMatchObject([{ checkedInAt: NOW }]);
-  });
-
-  it("a check-out waits for the check-in that came first", async () => {
-    const before = await checkInAt(account, hoursAgo(1));
-    const { enterprise } = webCaller(account);
-
-    expect(
-      await inLine(
-        (gate) =>
-          gate
-            .select({ id: checkIns.id })
-            .from(checkIns)
-            .where(eq(checkIns.id, before.id))
-            .for("update"),
-        () => enterprise.checkIn(),
-        () => enterprise.checkOut(),
-      ),
-    ).toMatchObject([
-      { status: "rejected", reason: { code: "BAD_REQUEST" } },
-      { status: "fulfilled" },
-    ]);
-
-    expect(await openCheckIns()).toEqual([]);
-  });
-
-  // Each of them saves the flex of the day the check-out saves it for.
-  const DAY = "2026-12-01";
-  type Enterprise = ReturnType<typeof webCaller>["enterprise"];
-  type Ids = { projectId: string; absenceTypeId: string; userId: string };
-  const others: {
-    name: string;
-    seed?: (ids: Ids) => PromiseLike<unknown>;
-    run: (enterprise: Enterprise, ids: Ids) => Promise<unknown>;
-    flex: { actualHours: string; expectedHours?: string };
-  }[] = [
-    {
-      name: "a timesheet cell",
-      run: (enterprise, { projectId }) =>
-        enterprise.setTimesheetCell({ projectId, date: DAY, hours: 2 }),
-      flex: { actualHours: "3.00" },
-    },
-    {
-      name: "an absence on the timesheet",
-      run: (enterprise, { absenceTypeId }) =>
-        enterprise.setAbsenceCell({ absenceTypeId, date: DAY, hours: 8 }),
-      flex: { actualHours: "1.00", expectedHours: "0.00" },
-    },
-    {
-      name: "a recalculation",
-      run: (enterprise, { userId }) =>
-        enterprise.recalculateDay({ userId, date: DAY }),
-      flex: { actualHours: "1.00" },
-    },
-    {
-      name: "a copied week",
-      seed: ({ projectId }) =>
-        seedEntry(account, {
-          projectId,
-          date: new Date("2026-11-24T00:00:00Z"),
-          hours: "2.00",
-        }),
-      run: (enterprise) =>
-        enterprise.copyTimesheetWeek({ weekStart: "2026-11-30" }),
-      flex: { actualHours: "3.00" },
-    },
-    {
-      name: "a change to the work plan",
-      seed: async ({ userId }) => {
-        const organizationId = account.orgId;
-        const validFrom = "2026-01-01";
-        const [plan] = await db
-          .insert(workPlans)
-          .values({ organizationId, name: "Plan" })
-          .returning();
-        await db.insert(workPlanVersions).values({
-          organizationId,
-          planId: plan.id,
-          validFrom,
-          weeks: [
-            [{ weekday: 2, start: "08:00", end: "15:30", breakMinutes: 0 }],
-          ],
-        });
-        await db
-          .insert(workPlanAssignments)
-          .values({ organizationId, planId: plan.id, userId, validFrom });
-      },
-      run: (enterprise) =>
-        enterprise.workPlanSetDeviation({
-          date: DAY,
-          kind: "worked",
-          startTime: "08:00",
-          endTime: "13:00",
-        }),
-      flex: { actualHours: "5.00", expectedHours: "7.50" },
-    },
-    {
-      name: "a return from sick leave",
-      seed: ({ userId, absenceTypeId }) =>
-        db.insert(absenceRequests).values({
-          userId,
-          organizationId: account.orgId,
-          absenceTypeId,
-          startDate: DAY,
-          status: "approved",
-        }),
-      run: async (enterprise, { userId }) => {
-        const [request] = await db
-          .select({ id: absenceRequests.id })
-          .from(absenceRequests)
-          .where(eq(absenceRequests.userId, userId));
-        return enterprise.reportWell({
-          requestId: request.id,
-          lastSickDate: DAY,
-        });
-      },
-      flex: { actualHours: "1.00", expectedHours: "0.00" },
-    },
-  ];
-
-  describe.each(others)("the flex of a day with $name", (other) => {
-    it.each([
-      { order: "first, new day", checkOutFirst: true, saved: false },
-      { order: "first, saved day", checkOutFirst: true, saved: true },
-      { order: "last, new day", checkOutFirst: false, saved: false },
-      { order: "last, saved day", checkOutFirst: false, saved: true },
-    ])("counts both, check-out $order", async ({ checkOutFirst, saved }) => {
-      const { userId, orgId } = account;
-      const client = await seedClient(account);
-      const project = await seedProject(account, client.id);
-      const [absenceType] = await db
-        .insert(absenceTypes)
-        .values({
-          organizationId: orgId,
-          name: "Omsorgsdag",
-          requiresApproval: false,
-        })
-        .returning();
-      const ids = {
-        projectId: project.id,
-        absenceTypeId: absenceType.id,
-        userId,
-      };
-      await other.seed?.(ids);
-      if (saved) {
-        await db.insert(flexEntries).values({
-          userId,
-          organizationId: orgId,
-          date: DAY,
-          expectedHours: "7.40",
-          delta: "-7.40",
-        });
-      }
-      await checkInAt(account, hoursAgo(1));
-      const { enterprise } = webCaller(account);
-      const checkOut = () => enterprise.checkOut();
-      const change = () => other.run(enterprise, ids);
-
-      // Reading flex is free, saving it waits: the first has done its sum.
-      let saving: number | undefined;
-      const results = await inLine(
-        (gate) => gate.execute(sql`LOCK TABLE flex_entries IN SHARE MODE`),
-        checkOutFirst ? checkOut : change,
-        checkOutFirst ? change : checkOut,
-        {
-          bothWait: async (gate) => {
-            const [row] = await gate.execute<{ saving: number }>(
-              sql`SELECT count(*)::int AS saving FROM pg_locks
-                  WHERE NOT granted AND relation = 'flex_entries'::regclass
-                    AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
-            );
-            saving = row.saving;
-          },
-        },
-      );
-
-      expect(results).toMatchObject([
-        { status: "fulfilled" },
-        { status: "fulfilled" },
-      ]);
-      expect(
-        await db.query.flexEntries.findMany({
-          where: eq(flexEntries.userId, userId),
-        }),
-      ).toMatchObject([other.flex]);
-      // The other one waits before it does its sum.
-      expect(saving).toBe(1);
-    });
   });
 });

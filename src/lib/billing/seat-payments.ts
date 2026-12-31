@@ -56,7 +56,7 @@ export async function loadSeatInvoices(
 }
 
 /** Dagen i Danmark, fx "2027-09-02". */
-export const danishDay = (date: Date) =>
+const danishDay = (date: Date) =>
   date.toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" });
 
 export type SeatPayment =

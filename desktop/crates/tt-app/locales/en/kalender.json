@@ -4,7 +4,6 @@
   "kalender.fejl.start": "Invalid time, e.g. 9:30",
   "kalender.fejl.slut": "Invalid time, e.g. 11:00",
   "kalender.fejl.slut_foer_start": "End must be after start",
-  "kalender.fejl.aendret_imens": "The entry's times have changed since you opened it. Close it and open it again to edit the new times",
   "kalender.periode.uge": "Week {uge} · {fra} - {til} {aar}",
   "kalender.ukendt_kunde": "Unknown customer",
   "kalender.valg.intet_projekt": "No project",

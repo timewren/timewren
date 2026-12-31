@@ -18,13 +18,9 @@ import {
   mrrByCurrency,
 } from "@/lib/admin/mrr-currency";
 import { type AluntaTransaction, alunta } from "@/lib/alunta";
-import { hasEnded, runsUntil } from "@/lib/billing/alunta-ending";
+import { runsUntil } from "@/lib/billing/alunta-ending";
 import { collectAluntaMembershipIds } from "@/lib/billing/alunta-membership-ids";
 import { CLEARED_CANCELLATION } from "@/lib/billing/cancellation";
-import {
-  createRowForUser,
-  type NoOrganizationReason,
-} from "@/lib/billing/new-row-organization";
 import { seatsPlanTier } from "@/lib/billing/seats";
 import { DEFAULT_BRAND_KEY } from "@/lib/brands/registry";
 import {
@@ -74,12 +70,6 @@ interface AluntaSubscriptionFull {
     external_customer_id?: string | null;
   };
   [key: string]: unknown;
-}
-
-/** Et løbende abonnement hos Alunta, som ikke fik en række. */
-interface NotCreated {
-  id: string;
-  reason: NoOrganizationReason;
 }
 
 function mapAluntaStatusSync(status: string): string {
@@ -1026,7 +1016,6 @@ export const adminFinanceRouter = router({
     let synced = 0;
     let created = 0;
     let skipped = 0;
-    const withoutOrganization: NotCreated[] = [];
     const errors: string[] = [];
 
     // Fetch all subscriptions from Alunta (paginated)
@@ -1118,48 +1107,26 @@ export const adminFinanceRouter = router({
           const billingCycle = guessBillingCycle(aSub);
           const status = mapAluntaStatusSync(aSub.status);
 
-          // Kun når det er entydigt, hvilken organisation rækken hører til.
-          const made = await createRowForUser(
-            ctx.db,
-            userId,
-            async (tx, organizationId) => {
-              const [row] = await tx
-                .insert(subscriptions)
-                .values({
-                  userId,
-                  organizationId,
-                  billingCycle,
-                  status,
-                  isTrial: status === "trialing",
-                  trialEndsAt: new Date(), // Already past trial if from Alunta
-                  aluntaSubscriptionId: aluntaSubId,
-                  aluntaCustomerId: aSub.customer?.uuid || null,
-                  aluntaPlanId: aSub.plan?.uuid || null,
-                  currentPeriodStart: aSub.start_date
-                    ? new Date(aSub.start_date)
-                    : null,
-                  currentPeriodEnd: aSub.end_date
-                    ? new Date(aSub.end_date)
-                    : null,
-                })
-                .returning();
-              return row;
-            },
-          );
-          if ("reason" in made) {
-            skipped++;
-            // Er abonnementet slut, er der intet at gøre, så det meldes ikke.
-            if (isLive(aSub) && !hasEnded(aSub)) {
-              withoutOrganization.push({
-                id: aluntaSubId,
-                reason: made.reason,
-              });
-            }
-            continue;
-          }
+          const [row] = await ctx.db
+            .insert(subscriptions)
+            .values({
+              userId,
+              billingCycle,
+              status,
+              isTrial: status === "trialing",
+              trialEndsAt: new Date(), // Already past trial if from Alunta
+              aluntaSubscriptionId: aluntaSubId,
+              aluntaCustomerId: aSub.customer?.uuid || null,
+              aluntaPlanId: aSub.plan?.uuid || null,
+              currentPeriodStart: aSub.start_date
+                ? new Date(aSub.start_date)
+                : null,
+              currentPeriodEnd: aSub.end_date ? new Date(aSub.end_date) : null,
+            })
+            .returning();
           // Kundens næste abonnement i listen skal finde rækken
-          subByAluntaId.set(aluntaSubId, made.row);
-          subByUserId.set(userId, made.row);
+          subByAluntaId.set(aluntaSubId, row);
+          subByUserId.set(userId, row);
           created++;
           continue;
         }
@@ -1228,7 +1195,6 @@ export const adminFinanceRouter = router({
       synced,
       created,
       skipped,
-      withoutOrganization,
       errors,
     };
   }),

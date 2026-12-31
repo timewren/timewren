@@ -1,23 +1,20 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq, gte, like, lt, or, sql } from "drizzle-orm";
+import { and, eq, gte, lt, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import {
   AluntaApiError,
-  type AluntaDiscountInput,
   type AluntaSubscription,
   alunta,
   resolveAluntaPlanTier,
 } from "@/lib/alunta";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import {
-  cancelUnlessEnding,
   futureEndDate,
   hasEnded,
   isUnderCancellation,
   runsUntil,
   runsWithoutEnd,
 } from "@/lib/billing/alunta-ending";
-import { automaticSeatStopsEnabled } from "@/lib/billing/automatic-seat-stops";
 import { isAluntaEnabled } from "@/lib/billing/billing-enabled";
 import {
   campaignDiscountEndForPayment,
@@ -31,59 +28,38 @@ import {
 } from "@/lib/billing/duplicate-subscriptions";
 import { trySyncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
 import {
-  loadPaymentState,
-  type PaymentState,
-} from "@/lib/billing/payment-state";
-import {
-  alarmPendingStop,
   alarmSeatAddOns,
-  finishPendingStop,
   loadSeatAddOns,
   paidExtraSeats,
-  paidSeatTotal,
-  replacedBy,
-  stopReplacedSeats,
 } from "@/lib/billing/seat-addons";
-import {
-  clearResumedSeatStop,
-  loadPendingStops,
-  retireSeatStops,
-} from "@/lib/billing/seat-stops";
+import { clearSeatStop } from "@/lib/billing/seat-stops";
 import {
   type AluntaSubSummary,
   baseCheckoutRelinkDecision,
   cancelSubscriptionsSafely,
-  ENDING_SEATS_KEY,
   expectedSeatsForSubscription,
   findObsoleteSeatsSubs,
   findObsoleteSubsOnUpgrade,
   isLiveAluntaStatus,
   parseReplacesUuids,
   resolveBaseEventSeatCount,
-  seatsPlanTier,
 } from "@/lib/billing/seats";
-import {
-  claimWebhookEvent,
-  isUnfinished,
-  isWebhookEventFinished,
-} from "@/lib/billing/webhook-claim";
+import { claimWebhookEvent } from "@/lib/billing/webhook-claim";
 import {
   FOUNDING_MEMBER,
   getAppUrl,
-  includedSeatsForTier,
   isAluntaSeatsPlan,
   maxSeatsForTier,
   resolveAluntaSeatCount,
 } from "@/lib/config";
 import { db } from "@/lib/db";
-import { isTemporaryDatabaseError } from "@/lib/db/pg-errors";
 import { members, subscriptions, users, webhookEvents } from "@/lib/db/schema";
 import {
   sendPaymentFailedEmail,
   sendTrialEndingEmail,
 } from "@/lib/email/billing";
 import { toLocalDateStr } from "@/lib/format";
-import { grantEnterpriseForTier } from "@/lib/modules/plan-grants";
+import { grantEnterpriseForTierSafe } from "@/lib/modules/plan-grants";
 import { notifyAdmin } from "@/lib/notifications/admin";
 import { storeProviderLabel } from "@/lib/store-billing/products";
 import { isStoreManaged } from "@/lib/store-billing/state";
@@ -166,79 +142,11 @@ interface AluntaWebhookPayload {
 type HandlerOutcome = { needsReview: string } | undefined;
 
 /**
- * Eventet er ikke gjort færdigt og skal leveres igen. Alunta prøver kun igen,
- * når svaret ikke er 2xx, så POST svarer 503 på denne fejl og på en
- * midlertidig databasefejl. Alunta giver op efter 8 forsøg på knap to døgn, og
- * eventet står som "error" imens.
+ * Intet er ændret, og eventet skal leveres igen. Alunta prøver kun igen, når
+ * svaret ikke er 2xx, så POST svarer 503 på denne fejl.
  */
 class RedeliverEventError extends Error {
   override name = "RedeliverEventError";
-}
-
-/** Alunta venter mindst et minut med at levere et event igen. */
-const REDELIVERED_AFTER_MS = 30_000;
-
-/** Alunta giver op efter 44 timer og 36 minutter. */
-const DELIVERY_WINDOW_MS = 48 * 60 * 60 * 1000;
-
-/** Leveringen af et event. */
-interface Delivery {
-  /**
-   * Et tidligere forsøg kan være afbrudt. Noget af arbejdet kan være gjort, og
-   * nyere events kan være behandlet siden, så eventets egne data kan være
-   * forældede.
-   */
-  retry: boolean;
-  /** Et tidligere forsøg er gemt, eller eventet er over 30 minutter gammelt. */
-  replayed: boolean;
-  /** Da Alunta sendte det første gang. */
-  sentAt: Date;
-  /**
-   * Mails og beskeder. De sendes, når udfaldet er gemt: så sendes de aldrig af
-   * et forsøg, der skal gøres om, og aldrig to gange.
-   */
-  afterwards: (() => unknown)[];
-}
-
-/** Et kort udfald i databasen må ikke koste skrivningen. */
-async function withRetries(write: () => Promise<void>): Promise<void> {
-  for (const wait of [100, 400]) {
-    try {
-      return await write();
-    } catch {
-      await new Promise((done) => setTimeout(done, wait));
-    }
-  }
-  return write();
-}
-
-/**
- * Pladser løber igen. Har et betalt køb erstattet dem, opsiges de. En fejl
- * vælter ikke beskeden: den daglige afstemning gør det samme.
- */
-async function stopSeatsReplacedByPurchase(
-  data: AluntaWebhookPayload["data"],
-  { afterwards }: Delivery,
-): Promise<void> {
-  try {
-    const customerUuid = eventCustomerUuid(data);
-    const sub =
-      (data.external_customer_id &&
-        (await findSubscriptionByExternalId(data.external_customer_id))) ||
-      (customerUuid && (await findSubscriptionByCustomerUuid(customerUuid)));
-    if (sub && !isStoreManaged(sub)) {
-      await stopReplacedSeats(db, sub, (...alarm) =>
-        afterwards.push(() => alarmSeatAddOns(...alarm)),
-      );
-    }
-  } catch (err) {
-    if (isTemporaryDatabaseError(err)) throw err;
-    captureRouteError(err, {
-      route: "/api/alunta/webhook",
-      type: "webhook",
-      extra: { phase: "replaced-seats" },
-    });
-  }
 }
 
 /** Abonnementet, som det er hos Alunta nu. Uden svar må intet ændres. */
@@ -254,47 +162,6 @@ async function currentAluntaSubscription(
   }
 }
 
-const isGone = (err: unknown) => {
-  const cause = err instanceof RedeliverEventError ? err.cause : err;
-  return cause instanceof AluntaApiError && cause.status === 404;
-};
-
-/**
- * Eventet ved en ny levering, med abonnementet, som det er hos Alunta nu. Et
- * gammelt event må ikke føre kontoen tilbage til en tilstand, som et nyere har
- * ændret. Er abonnementet slettet, gælder kun en opsigelse stadig.
- */
-async function withCurrentState(
-  data: AluntaWebhookPayload["data"],
-  { cancellation }: { cancellation: boolean },
-): Promise<AluntaWebhookPayload["data"]> {
-  const sub = data.subscription;
-  if (!sub?.uuid) return data;
-  try {
-    const now = await currentAluntaSubscription(sub.uuid);
-    return {
-      ...data,
-      subscription: {
-        ...sub,
-        status: now.status,
-        end_date: now.end_date,
-        end_reason: now.end_reason,
-        interval: now.interval ?? sub.interval,
-        quantity: now.quantity ?? sub.quantity,
-        metadata: now.metadata ?? sub.metadata,
-        trial: now.trial,
-        plan: now.plan ?? sub.plan,
-      },
-    };
-  } catch (err) {
-    if (!isGone(err)) throw err;
-    if (cancellation) return data;
-    throw new Error("The subscription no longer exists at Alunta", {
-      cause: err,
-    });
-  }
-}
-
 /**
  * Rækken er den, der blev læst. PostgreSQL gemmer finere end den Date, Drizzle
  * returnerer.
@@ -305,29 +172,6 @@ function unchangedSinceRead(sub: { id: string; updatedAt: Date }) {
     gte(subscriptions.updatedAt, sub.updatedAt),
     lt(subscriptions.updatedAt, new Date(sub.updatedAt.getTime() + 1)),
   );
-}
-
-/**
- * Skriv rækken. Ved en ny levering kan et nyere event have ændret den, siden
- * den blev læst. Så skrives intet, og beskeden leveres igen.
- */
-async function writeSubscription(
-  sub: { id: string; updatedAt: Date },
-  { retry }: Delivery,
-  values: Partial<typeof subscriptions.$inferInsert>,
-): Promise<void> {
-  const set = { ...values, updatedAt: new Date() };
-  const update = db.update(subscriptions).set(set);
-  if (!retry) {
-    await update.where(eq(subscriptions.id, sub.id));
-    return;
-  }
-  const [updated] = await update
-    .where(unchangedSinceRead(sub))
-    .returning({ id: subscriptions.id });
-  if (!updated) {
-    throw new RedeliverEventError("Subscription changed during replay");
-  }
 }
 
 /**
@@ -457,22 +301,21 @@ export async function POST(request: Request) {
     });
     // "processing" kan være et krav fra en handler, der døde; kravet nedenfor
     // afgør, om det er forældet.
-    const unfinished = isUnfinished(existing?.status);
+    const unfinished =
+      existing?.status === "error" || existing?.status === "processing";
     if (existing && !unfinished) {
       console.warn(`[Alunta Webhook] Duplicate event ${eventId}, skipping`);
       return NextResponse.json({ received: true, duplicate: true });
     }
 
-    // Alunta redelivers with the original timestamp. A signed delivery can
-    // bypass the age limit when its failure is recorded, or within Alunta's own
-    // delivery window: the database may have been down for the first attempts.
+    // Alunta can redeliver a failed event with its original timestamp.
+    // Only a signed delivery with a recorded failure can bypass the age limit.
     const skewMs = Date.now() - Date.parse(payload.timestamp);
     const isDelayed = skewMs > 30 * 60 * 1000;
     if (
       !Number.isFinite(skewMs) ||
       skewMs < -2 * 60 * 1000 ||
-      (isDelayed &&
-        !(signature && (unfinished || skewMs <= DELIVERY_WINDOW_MS)))
+      (isDelayed && !(signature && unfinished))
     ) {
       console.warn(
         `[Alunta Webhook] Event outside replay window: skew=${Math.round(skewMs / 1000)}s event=${eventType}`,
@@ -502,24 +345,9 @@ export async function POST(request: Request) {
         source: "alunta",
       }))
     ) {
-      if (await isWebhookEventFinished(db, eventId)) {
-        console.warn(`[Alunta Webhook] Duplicate event ${eventId}, skipping`);
-        return NextResponse.json({ received: true, duplicate: true });
-      }
-      console.warn(`[Alunta Webhook] Event ${eventId} is being processed`);
-      return NextResponse.json(
-        { error: "Event is being processed" },
-        { status: 503 },
-      );
+      console.warn(`[Alunta Webhook] Event ${eventId} is claimed, skipping`);
+      return NextResponse.json({ received: true, duplicate: true });
     }
-
-    const delivery: Delivery = {
-      // Nåede det første forsøg ikke at gemme noget, ses det kun på alderen.
-      retry: unfinished || skewMs > REDELIVERED_AFTER_MS,
-      replayed: unfinished || isDelayed,
-      sentAt: new Date(payload.timestamp),
-      afterwards: [],
-    };
 
     // Process event
     let processingError: string | null = null;
@@ -531,64 +359,25 @@ export async function POST(request: Request) {
         case "checkout.completed":
         case "subscription.started":
         case "subscription.created":
-          if (delivery.retry) {
-            payload.data = await withCurrentState(payload.data, {
-              cancellation: false,
-            });
-          }
           reviewNote =
-            (await handleCheckoutCompleted(payload.data, delivery))
-              ?.needsReview ?? null;
+            (await handleCheckoutCompleted(payload.data))?.needsReview ?? null;
           break;
 
         case "subscription.updated":
         case "subscription.renewed":
         case "subscription.resumed":
-          if (delivery.retry) {
-            payload.data = await withCurrentState(payload.data, {
-              cancellation: false,
-            });
-          }
           // Genoptages pladserne, også uden om appen, gælder kundens tidligere
           // stop ikke længere som bevis for at genoptage dem igen (#1683).
-          // Beskeden kan være forsinket eller komme to gange, og pladserne kan
-          // være stoppet igen siden.
           if (
             payload.event === "subscription.resumed" &&
             payload.data.subscription &&
             isAluntaSeatsPlan(payload.data.subscription.plan?.uuid)
           ) {
-            const before = new Date();
-            let seats = await currentAluntaSubscription(
-              payload.data.subscription.uuid,
-            );
-            if (!isUnderCancellation(seats) && !hasEnded(seats)) {
-              const [pending] = await loadPendingStops(db, [seats.uuid]);
-              if (pending) {
-                // Kunden stoppede dem, mens vi genoptog dem.
-                await finishPendingStop(db, pending, seats).catch((err) => {
-                  if (isTemporaryDatabaseError(err)) throw err;
-                  delivery.afterwards.push(() =>
-                    alarmPendingStop(pending, err),
-                  );
-                });
-              } else {
-                await clearResumedSeatStop(db, seats.uuid, before);
-              }
-              await stopSeatsReplacedByPurchase(payload.data, delivery);
-              // Er de lige opsagt igen, må deres antal ikke erstatte købets.
-              seats = await currentAluntaSubscription(seats.uuid);
-            }
-            // Pladserne, som de er nu, ikke som da beskeden blev sendt.
-            Object.assign(payload.data.subscription, {
-              status: seats.status,
-              end_date: seats.end_date,
-              quantity: seats.quantity,
-            });
+            await clearSeatStop(db, payload.data.subscription.uuid);
           }
           reviewNote =
             (
-              await handleSubscriptionUpdated(payload.data, delivery, {
+              await handleSubscriptionUpdated(payload.data, {
                 resumed: payload.event === "subscription.resumed",
               })
             )?.needsReview ?? null;
@@ -597,27 +386,21 @@ export async function POST(request: Request) {
         case "subscription.cancelled":
         case "subscription.canceled":
         case "subscription.ended":
-          if (delivery.retry) {
-            payload.data = await withCurrentState(payload.data, {
-              cancellation: true,
-            });
-          }
           reviewNote =
             (
-              await handleSubscriptionCancelled(payload.data, delivery, {
+              await handleSubscriptionCancelled(payload.data, {
                 ended: payload.event === "subscription.ended",
               })
             )?.needsReview ?? null;
           break;
 
         case "subscription.trial_ending":
-          await handleTrialEnding(payload.data, delivery);
+          await handleTrialEnding(payload.data);
           break;
 
         case "invoice.paid":
           reviewNote =
-            (await handleInvoicePaid(payload.data, delivery))?.needsReview ??
-            null;
+            (await handleInvoicePaid(payload.data))?.needsReview ?? null;
           break;
 
         case "invoice.created":
@@ -629,7 +412,7 @@ export async function POST(request: Request) {
 
         case "subscription.payment_failed":
           reviewNote =
-            (await handlePaymentFailed(payload.data, delivery))?.needsReview ??
+            (await handlePaymentFailed(payload.data, isDelayed))?.needsReview ??
             null;
           break;
 
@@ -647,8 +430,7 @@ export async function POST(request: Request) {
       }
     } catch (err) {
       processingError = err instanceof Error ? err.message : String(err);
-      redeliver =
-        err instanceof RedeliverEventError || isTemporaryDatabaseError(err);
+      redeliver = err instanceof RedeliverEventError;
       console.error(`[Alunta Webhook] Error processing ${eventType}:`, err);
       captureRouteError(err, {
         route: "/api/alunta/webhook",
@@ -667,30 +449,25 @@ export async function POST(request: Request) {
         : "success";
     const recordMessage = processingError ?? reviewNote;
     try {
-      await withRetries(async () => {
-        await db
-          .insert(webhookEvents)
-          .values({
-            eventId,
-            source: "alunta",
-            eventType,
+      await db
+        .insert(webhookEvents)
+        .values({
+          eventId,
+          source: "alunta",
+          eventType,
+          status: recordStatus,
+          errorMessage: recordMessage,
+        })
+        .onConflictDoUpdate({
+          target: webhookEvents.eventId,
+          set: {
             status: recordStatus,
             errorMessage: recordMessage,
-          })
-          .onConflictDoUpdate({
-            target: webhookEvents.eventId,
-            set: {
-              status: recordStatus,
-              errorMessage: recordMessage,
-              processedAt: new Date(),
-            },
-          });
-      });
+            processedAt: new Date(),
+          },
+        });
     } catch (insertErr) {
-      // Eventet står som i gang. Næste levering overtager det og gemmer
-      // udfaldet; ellers ville ingen kunne se det.
       console.error("[Alunta Webhook] Failed to record event:", insertErr);
-      redeliver = true;
     }
 
     if (redeliver) {
@@ -698,14 +475,6 @@ export async function POST(request: Request) {
         { error: "Temporarily unavailable" },
         { status: 503 },
       );
-    }
-
-    for (const send of delivery.afterwards) {
-      try {
-        await send();
-      } catch (sendErr) {
-        console.error("[Alunta Webhook] Failed to send message:", sendErr);
-      }
     }
 
     return NextResponse.json({ received: true });
@@ -795,14 +564,7 @@ async function cancelReplacedSubscriptions(
   activatedSubUuid: string,
   replacement:
     | { kind: "seats"; replacesUuids: string[] | null }
-    | {
-        kind: "upgrade";
-        newTier: string;
-        replacesUuids: string[] | null;
-        /** Opsagte pladser, der skal blive ved med at være det. */
-        endingSeats: string[];
-      },
-  { afterwards }: Delivery,
+    | { kind: "upgrade"; newTier: string; replacesUuids: string[] | null },
 ) {
   const alarm = (message: string, extra: Record<string, unknown> = {}) => {
     console.error(`[Alunta Webhook] ${message}`);
@@ -819,30 +581,6 @@ async function cancelReplacedSubscriptions(
     });
   };
 
-  const endingSeats =
-    replacement.kind === "upgrade" ? replacement.endingSeats : [];
-  // Før opslaget: en genoptagelse af de erstattede pladser kan være i gang.
-  const retired = [...(replacement.replacesUuids ?? []), ...endingSeats].filter(
-    (uuid) => uuid !== activatedSubUuid,
-  );
-  try {
-    await withRetries(() => retireSeatStops(db, retired));
-  } catch (err) {
-    // Løber de igen, opsiger eller melder stopReplacedSeats dem.
-    afterwards.push(() =>
-      alarmSeatAddOns(
-        { id: `se organisation ${externalId}` },
-        `Et køb har erstattet ekstra pladser, men det kunne ikke gemmes, at de ikke må fortsætte. ${
-          automaticSeatStopsEnabled()
-            ? "Løber de igen, opsiger den daglige afstemning dem."
-            : "Automatisk stop er slukket, så løber de igen, bliver de ikke opsagt."
-        } Tjek, at kunden ikke betaler for begge dele.`,
-        retired,
-        err,
-      ),
-    );
-  }
-
   try {
     let targets: AluntaSubSummary[] = [];
 
@@ -852,8 +590,9 @@ async function cancelReplacedSubscriptions(
         alarm(
           "Erstatnings-checkout uden udpegede subscriptions at annullere (replaces_subscription_uuids=[]). Verificér manuelt, at kunden ikke dobbeltbetaler.",
         );
+        return;
       }
-      for (const uuid of [...replacement.replacesUuids, ...endingSeats]) {
+      for (const uuid of replacement.replacesUuids) {
         if (uuid === activatedSubUuid) continue; // aldrig den nye selv
         try {
           const { data } = await alunta.subscriptions.get(uuid);
@@ -899,8 +638,7 @@ async function cancelReplacedSubscriptions(
 
     const result = await cancelSubscriptionsSafely(
       targets,
-      // En genoptagelse, der ser købet, kan have opsagt pladserne imens.
-      (uuid) => cancelUnlessEnding(uuid),
+      (uuid) => alunta.subscriptions.cancel(uuid),
       (uuid, err) => {
         alarm(
           `Annullering af erstattet sub ${uuid} FEJLEDE. Kunden risikerer dobbeltbetaling. Annullér manuelt i Alunta.`,
@@ -991,7 +729,6 @@ async function reviewForeignSubEvent(params: {
   eventSubEndDate?: string | null;
   eventSubCurrentPeriodEnd?: string | null;
   eventType: string;
-  delivery: Delivery;
 }): Promise<HandlerOutcome> {
   const { sub, eventSubUuid, eventType } = params;
   const linkedSubUuid = sub.aluntaSubscriptionId ?? null;
@@ -1058,453 +795,19 @@ async function reviewForeignSubEvent(params: {
     sub.organizationId ?? sub.userId,
     sub.userId,
   );
-  params.delivery.afterwards.push(() =>
-    notifyAdmin("subscription_duplicate", {
-      userName: user?.name ?? undefined,
-      userEmail: user?.email,
-      userId: sub.userId,
-      reason,
-    }),
-  );
+  await notifyAdmin("subscription_duplicate", {
+    userName: user?.name ?? undefined,
+    userEmail: user?.email,
+    userId: sub.userId,
+    reason,
+  });
   return { needsReview: reason };
 }
 
 // ── Event Handlers ──────────────────────────────────────────────────
 
-/**
- * Virksomhed-planen giver enterprise-modulet (aldrig fjernelse). En varig fejl
- * må ikke vælte et køb, men en midlertidig prøves igen: ellers mangler modulet.
- */
-async function grantEnterprise(
-  orgId: string | null,
-  tier: string,
-  source: string,
-): Promise<void> {
-  try {
-    if (await grantEnterpriseForTier(db, orgId, tier)) {
-      console.warn(
-        `[plan-grants] enterprise tildelt org ${orgId} (tier ${tier}, ${source})`,
-      );
-    }
-  } catch (err) {
-    if (isTemporaryDatabaseError(err)) throw err;
-    console.error(
-      `[plan-grants] kunne ikke tildele enterprise til org ${orgId} (tier ${tier}, ${source}):`,
-      err,
-    );
-  }
-}
-
-/** Købets egen række i `webhook_events`, se `finishPurchase`. */
-const purchaseEventId = (subUuid: string) => `alunta-purchase-${subUuid}`;
-
-const DISCOUNT_UNKNOWN =
-  "Kundens rabat kunne ikke bekræftes hos Alunta. Tjek rabatten på abonnementet, og tilføj den i hånden, hvis den mangler.";
-
-/**
- * Det, der kun må ske én gang pr. køb: rabatten hos Alunta og beskeden til
- * admin. Flere events melder samme køb, og hvert kan leveres igen, så købet får
- * sin egen række i `webhook_events`:
- * - `processing`: rabatten er ved at blive sat
- * - `error`: Alunta svarede ikke entydigt på, om den blev sat
- * - `success`: afgjort
- * - `needs_review`: et menneske skal se efter rabatten
- *
- * Aluntas liste viser kun rabatter, der ikke er brugt endnu. Står rabatten der,
- * er den sat. Står den der ikke, er det ikke et bevis for, at den mangler, så
- * den sættes aldrig igen, når udfaldet af et forsøg er ukendt.
- */
-async function finishPurchase({
-  sub,
-  subData,
-  data,
-  externalId,
-  delivery,
-}: {
-  sub: LocalSubRow;
-  subData: NonNullable<AluntaWebhookPayload["data"]["subscription"]>;
-  data: AluntaWebhookPayload["data"];
-  externalId: string;
-  delivery: Delivery;
-}): Promise<void> {
-  const user = await resolveUserByExternalId(externalId, sub.userId);
-  const percent = sub.discountPercent ?? 0;
-  const discount = purchaseDiscount(sub, percent, delivery.sentAt);
-  const purchaseId = purchaseEventId(subData.uuid);
-  const save = (status: string, errorMessage: string | null = null) =>
-    withRetries(async () => {
-      await db
-        .update(webhookEvents)
-        .set({ status, errorMessage, processedAt: new Date() })
-        .where(eq(webhookEvents.eventId, purchaseId));
-    });
-
-  const earlier = await db.query.webhookEvents.findFirst({
-    where: eq(webhookEvents.eventId, purchaseId),
-    columns: { status: true },
-  });
-  if (earlier && !isUnfinished(earlier.status)) return;
-  // En ny levering uden en række: forsøget kan være gjort, før rækken fandtes.
-  const pending =
-    !earlier && delivery.retry && percent > 0
-      ? await pendingDiscount(subData.uuid, discount)
-      : "none";
-  // Kun den, der får rækken, må gå videre: to events kan melde samme køb.
-  const claimed = earlier
-    ? await claimWebhookEvent(db, {
-        id: purchaseId,
-        type: "purchase",
-        source: "alunta",
-      })
-    : (
-        await db
-          .insert(webhookEvents)
-          .values({
-            eventId: purchaseId,
-            source: "alunta",
-            eventType: "purchase",
-            status: percent > 0 ? "processing" : "success",
-          })
-          .onConflictDoNothing()
-          .returning({ id: webhookEvents.id })
-      ).length > 0;
-  if (!claimed) {
-    if (await isWebhookEventFinished(db, purchaseId)) return;
-    throw new RedeliverEventError("The purchase is being handled");
-  }
-
-  let sure = true;
-  if (earlier) {
-    try {
-      sure = (await pendingDiscount(subData.uuid, discount)) === "ours";
-    } catch (err) {
-      await save("error");
-      throw err;
-    }
-  } else if (percent > 0) {
-    if (pending === "other") sure = false;
-    else if (pending === "none") {
-      try {
-        await alunta.subscriptions.addDiscount(subData.uuid, discount);
-      } catch (cause) {
-        console.error(
-          "[Alunta Webhook] Failed to sync discount to Alunta:",
-          cause,
-        );
-        const status = cause instanceof AluntaApiError ? cause.status : 500;
-        // Ved 429 er intet sket, så næste levering begynder forfra. Ellers
-        // afviste Alunta rabatten, og et nyt forsøg hjælper ikke.
-        if (status === 429 || status >= 500) {
-          if (status === 429) {
-            await db
-              .delete(webhookEvents)
-              .where(eq(webhookEvents.eventId, purchaseId));
-          } else {
-            await save("error");
-          }
-          throw new RedeliverEventError("The discount was not confirmed", {
-            cause,
-          });
-        }
-        sure = false;
-      }
-    }
-  }
-  if (!sure) {
-    await save(WEBHOOK_STATUS_NEEDS_REVIEW, DISCOUNT_UNKNOWN);
-    captureRouteError(new Error(DISCOUNT_UNKNOWN), {
-      route: "/api/alunta/webhook",
-      type: "webhook",
-      extra: { phase: "purchase-discount", subUuid: subData.uuid },
-    });
-  } else if (earlier || percent > 0) await save("success");
-
-  // Notify admin of new subscription
-  delivery.afterwards.push(
-    () =>
-      void notifyAdmin("subscription_started", {
-        userName: user?.name || data.customer?.name || "ukendt",
-        userEmail: user?.email || data.customer?.email,
-        userId: sub.userId,
-        planName: subData.plan?.name || data.plan?.name,
-      }),
-  );
-}
-
-/** Er rabatten på listen vores, en anden, eller er der ingen? */
-async function pendingDiscount(
-  subUuid: string,
-  ours: AluntaDiscountInput,
-): Promise<"ours" | "other" | "none"> {
-  try {
-    const { data } = await alunta.subscriptions.listDiscounts(subUuid);
-    if (data.length === 0) return "none";
-    return data.some(
-      (d) =>
-        d.discount_type === ours.discount_type &&
-        Number(d.discount_value) === ours.discount_value &&
-        d.discount_name === ours.discount_name,
-    )
-      ? "ours"
-      : "other";
-  } catch (cause) {
-    throw new RedeliverEventError("Alunta discount lookup failed", { cause });
-  }
-}
-
-/** Founding member, kampagne eller en rabat sat af admin. */
-function purchaseDiscount(
-  sub: LocalSubRow,
-  percent: number,
-  paidAt: Date,
-): AluntaDiscountInput {
-  const isFoundingMember = sub.foundingTier === "founding_member";
-  // Kampagnerabatten regnes fra betalingsdagen, så en kunde der betaler
-  // sent stadig får alle rabatmånederne.
-  const campaign = isFoundingMember ? null : findCampaignCode(sub.promoCode);
-  const discountEnd = campaign
-    ? campaignDiscountEndForPayment(campaign, paidAt, sub.discountExpiresAt)
-    : sub.discountExpiresAt;
-  return {
-    discount_name: isFoundingMember
-      ? `${FOUNDING_MEMBER.label} ${FOUNDING_MEMBER.discountPercent}%`
-      : campaign
-        ? `${campaign.label} ${percent}%`
-        : `Rabat ${percent}%`,
-    discount_type: "percent",
-    discount_value: percent,
-    from_date: copenhagenToday(),
-    to_date: discountEnd ? toLocalDateStr(discountEnd) : undefined,
-  };
-}
-
-/** Planen er højere end den, rækken står på. */
-const isHigherPlan = (sub: LocalSubRow, planUuid: string | null): boolean =>
-  baseCheckoutRelinkDecision({
-    hasUpgradeMetadata: false,
-    eventTier: resolveAluntaPlanTier(planUuid),
-    rowTier: sub.planTier,
-  }) === "relink";
-
-/**
- * Flere events melder samme køb, men admin skal kun have besked én gang. Rækken
- * er kun et mærke. Kan den ikke gemmes, er to beskeder bedre end ingen. Mærket
- * sættes før afsendelsen og fjernes kun, når den fejlede, så det næste event
- * kan prøve igen.
- */
-async function sendOncePerPurchase(
-  subUuid: string,
-  send: () => Promise<boolean>,
-): Promise<void> {
-  const eventId = `alunta-purchase-review-${subUuid}`;
-  let marked = false;
-  try {
-    const rows = await db
-      .insert(webhookEvents)
-      .values({
-        eventId,
-        source: "alunta",
-        eventType: "purchase",
-        status: "success",
-      })
-      .onConflictDoNothing()
-      .returning({ id: webhookEvents.id });
-    if (rows.length === 0) return;
-    marked = true;
-  } catch (err) {
-    console.error("[Alunta Webhook] Failed to mark the purchase:", err);
-  }
-  const sent = await send();
-  if (marked && sent === false) {
-    await db.delete(webhookEvents).where(eq(webhookEvents.eventId, eventId));
-  }
-}
-
-/** En sen besked anvendes ikke. Et menneske afgør, hvad kunden har ret til. */
-function reviewNotApplied(
-  sub: LocalSubRow,
-  subUuid: string,
-  what: string,
-  { afterwards }: Delivery,
-  { purchase = false }: { purchase?: boolean } = {},
-): HandlerOutcome {
-  const reason = `${what} Kontoen er ikke ændret. Tjek i Alunta, hvad kunden har betalt for. Alunta: ${subUuid}.`;
-  const send = () =>
-    notifyAdmin("subscription_duplicate", { userId: sub.userId, reason });
-  afterwards.push(() =>
-    purchase ? sendOncePerPurchase(subUuid, send) : send(),
-  );
-  return { needsReview: `${reason} Række ${sub.id}.` };
-}
-
-/**
- * Et køb, der først behandles ved en ny levering. Er det slut, eller er rækken
- * koblet til et andet løbende abonnement, som købet ikke selv nævner som
- * afløst, anvendes det ikke, og admin får besked: kunden har betalt, og begge
- * kan trække penge.
- */
-async function reviewLatePurchase(
-  sub: LocalSubRow,
-  subData: NonNullable<AluntaWebhookPayload["data"]["subscription"]>,
-  planUuid: string | null,
-  replacesUuids: string[] | null,
-  delivery: Delivery,
-): Promise<HandlerOutcome> {
-  const review = (why: string) =>
-    reviewNotApplied(
-      sub,
-      subData.uuid,
-      `Et betalt køb blev først behandlet ved en ny levering og er ikke anvendt, for ${why}.`,
-      delivery,
-      { purchase: true },
-    );
-  if (hasEnded(subData)) return review("det er slut");
-  const linked = sub.aluntaSubscriptionId;
-  if (
-    !linked ||
-    isAluntaSeatsPlan(planUuid) ||
-    replacesUuids?.includes(linked)
-  ) {
-    return;
-  }
-  // Fornyes det koblede ikke, kan en højere plan overtage: checkouten nævner
-  // ikke et opsagt abonnement som afløst.
-  const higher = isHigherPlan(sub, planUuid);
-  // En konto i restance får ingen erstatningsdata med i checkouten.
-  if (higher && replacesUuids === null && sub.status === "past_due") return;
-  // Er kontoen lukket, er der ingen betalt adgang at beskytte.
-  const linkedLive = await isLinkedSubStillLive(linked, {
-    countEnding: !higher && sub.status !== "canceled",
-  });
-  if (linkedLive === null) {
-    throw new RedeliverEventError("Linked subscription lookup failed");
-  }
-  if (linkedLive || (!higher && !isLiveAluntaStatus(subData.status))) {
-    return review("kontoen er koblet til et andet abonnement");
-  }
-}
-
-/**
- * Kundens abonnementer, som de er hos Alunta nu, uden andre organisationers
- * pladser. `unclear` er betalte pladser, der måske er en andens.
- */
-async function currentSubscriptions(sub: LocalSubRow): Promise<{
-  subs: AluntaSubscription[];
-  unclear: AluntaSubscription[];
-}> {
-  try {
-    const addOns = await loadSeatAddOns(db, sub);
-    const subs = addOns.all.filter(
-      (s) => !isAluntaSeatsPlan(s.plan?.uuid) || addOns.own.includes(s),
-    );
-    const unclear = [
-      ...addOns.unclear.filter((s) => isLiveAluntaStatus(s.status)),
-      ...addOns.unclearEnding,
-    ].filter((s) => !subs.includes(s));
-    return { subs, unclear };
-  } catch (cause) {
-    throw new RedeliverEventError("Alunta seats lookup failed", { cause });
-  }
-}
-
-/**
- * Det er uvist, hvis pladserne er. Et menneske afgør, om de skal tælle med. Er
- * der ingen, er der intet at melde.
- */
-function reviewUnclearSeats(
-  sub: LocalSubRow,
-  purchaseUuid: string,
-  unsure: AluntaSubscription[],
-  what: string,
-  { afterwards }: Delivery,
-): HandlerOutcome {
-  if (unsure.length === 0) return;
-  const seatUuids = unsure.map((s) => s.uuid);
-  const note = `Ekstra pladser hos Alunta er måske en anden organisations. ${what} Tjek, hvad kunden har betalt for, og om afløste pladser er opsagt.`;
-  afterwards.push(() =>
-    sendOncePerPurchase(purchaseUuid, () =>
-      alarmSeatAddOns(sub, note, seatUuids),
-    ),
-  );
-  return { needsReview: `${note} Alunta: ${seatUuids.join(", ")}.` };
-}
-
-/**
- * Pladserne i alt ved en ny levering, talt hos Alunta: beskeden kan være ældre
- * end et andet køb. Har et nyere pladskøb afløst dens pladser, ændres intet.
- * Har en plan, kan den være købt, før pladserne blev talt. Mangler der betalte
- * pladser, afgør et menneske det. Er det uvist, hvis andre pladser er, tælles
- * kundens egne, og antallet sænkes ikke. Uden `count` skrives intet.
- */
-async function seatCountNow(
-  sub: LocalSubRow,
-  tier: string,
-  seatUuid: string,
-  delivery: Delivery,
-): Promise<{ count?: number; review?: HandlerOutcome }> {
-  const { subs, unclear } = await currentSubscriptions(sub);
-  const replaced = replacedBy(subs, seatUuid);
-  if (replaced === "seats") return {};
-  // Dem, et af kundens egne køb har afløst, tælles aldrig.
-  const unsure = unclear.filter((s) => replacedBy(subs, s.uuid) !== "seats");
-  const review = (what: string) =>
-    reviewUnclearSeats(sub, seatUuid, unsure, what, delivery);
-  if (unsure.some((s) => s.uuid === seatUuid)) {
-    return { review: review("Antallet er ikke ændret.") };
-  }
-  if (replaced === "plan") {
-    const seats = subs.find((s) => s.uuid === seatUuid);
-    const paid =
-      includedSeatsForTier(seatsPlanTier(seats?.plan?.uuid) ?? tier) +
-      paidSeatTotal(subs, { beforePlan: true });
-    const has = sub.seatCount ?? 0;
-    if (has >= paid) return { review: review("Antallet er ikke ændret.") };
-    const note = `Et betalt køb af ekstra pladser blev først behandlet, efter at en ny plan havde afløst dem. Kunden har betalt for ${paid} pladser i alt frem til slutdatoen, men har ${has}. Antallet er ikke ændret.`;
-    delivery.afterwards.push(() => alarmSeatAddOns(sub, note, [seatUuid]));
-    return { review: { needsReview: `${note} Alunta: ${seatUuid}.` } };
-  }
-  const plan = subs.find((s) => s.uuid === sub.aluntaSubscriptionId);
-  const counted = expectedSeatsForSubscription({
-    tier,
-    baseMetaSeatCount: toPositiveInt(plan?.metadata?.seat_count),
-    liveSeatsQuantities: [paidSeatTotal(subs)],
-  });
-  if (unsure.length === 0) return { count: counted };
-  return {
-    count: Math.max(sub.seatCount ?? 0, counted),
-    review: review("Kun kontoens egne er talt med."),
-  };
-}
-
-/**
- * Pladserne i alt, når Alunta fortæller om ét tilkøb: der kan løbe flere, og
- * dem betaler kunden også for. Afløste pladser, der stadig løber, tælles med som
- * i den daglige afstemning. Er beskedens egne afløst, skrives intet antal.
- * Kan ejeren af nogle af dem ikke ses, eller mangler beskedens egne på listen,
- * sænkes antallet ikke.
- */
-async function seatCountWithOthers(
-  sub: LocalSubRow,
-  tier: string,
-  seatUuid: string,
-  announced: number,
-): Promise<number | undefined> {
-  const { subs, unclear } = await currentSubscriptions(sub);
-  if (replacedBy(subs, seatUuid) === "seats") return undefined;
-  const plan = subs.find((s) => s.uuid === sub.aluntaSubscriptionId);
-  const counted = expectedSeatsForSubscription({
-    tier,
-    baseMetaSeatCount: toPositiveInt(plan?.metadata?.seat_count),
-    liveSeatsQuantities: [paidExtraSeats(subs)],
-  });
-  return unclear.length === 0 && subs.some((s) => s.uuid === seatUuid)
-    ? counted
-    : Math.max(sub.seatCount ?? 0, announced, counted);
-}
-
 async function handleCheckoutCompleted(
   data: AluntaWebhookPayload["data"],
-  delivery: Delivery,
 ): Promise<HandlerOutcome> {
   const subData = data.subscription;
   const externalId = data.external_customer_id;
@@ -1543,7 +846,6 @@ async function handleCheckoutCompleted(
       eventSubEndDate: subData.end_date,
       eventSubCurrentPeriodEnd: subData.current_period_end,
       eventType: "checkout/subscription.started",
-      delivery,
     });
   }
 
@@ -1569,9 +871,6 @@ async function handleCheckoutCompleted(
     orgId = await resolveUserOrgId(sub.userId);
   }
 
-  const endingSeats =
-    parseReplacesUuids(subData.metadata?.[ENDING_SEATS_KEY]) ?? [];
-
   // If already linked to this Alunta subscription, skip the DB write — men
   // kør stadig erstat-og-annullér for replacement-markerede events: et replay
   // efter et crash mellem DB-skrivning og annullering må ikke efterlade de
@@ -1584,22 +883,8 @@ async function handleCheckoutCompleted(
     const linkedReplaces = parseReplacesUuids(
       subData.metadata?.replaces_subscription_uuids,
     );
-    const linkedPlanUuid = subData.plan?.uuid || data.plan?.uuid || null;
-    const linkedTier = resolveAluntaPlanTier(linkedPlanUuid);
-    const running = !hasEnded(subData);
-    // Koblingen kan være det eneste, et afbrudt forsøg nåede. Er købet gjort
-    // færdigt, kan et lavere abonnement være nyere og røres ikke.
-    const unfinishedUpgrade =
-      delivery.retry &&
-      running &&
-      !isAluntaSeatsPlan(linkedPlanUuid) &&
-      (linkedTier === "team" || linkedTier === "business") &&
-      !(await isWebhookEventFinished(db, purchaseEventId(subData.uuid)));
-    if (
-      linkedReplaces !== null ||
-      subData.metadata?.upgrade_from ||
-      unfinishedUpgrade
-    ) {
+    if (linkedReplaces !== null || subData.metadata?.upgrade_from) {
+      const linkedPlanUuid = subData.plan?.uuid || data.plan?.uuid || null;
       await cancelReplacedSubscriptions(
         externalId,
         subData.uuid,
@@ -1607,16 +892,11 @@ async function handleCheckoutCompleted(
           ? { kind: "seats", replacesUuids: linkedReplaces }
           : {
               kind: "upgrade",
-              newTier: linkedTier,
+              newTier: resolveAluntaPlanTier(linkedPlanUuid),
               replacesUuids: linkedReplaces,
-              endingSeats,
             },
-        delivery,
       );
     }
-    if (!delivery.retry || !running) return;
-    await grantEnterprise(orgId, linkedTier, "alunta.checkout_completed");
-    await finishPurchase({ sub, subData, data, externalId, delivery });
     return;
   }
 
@@ -1658,48 +938,37 @@ async function handleCheckoutCompleted(
   const isSeatsCheckout = isAluntaSeatsPlan(planUuid);
   const checkoutLinkedToDifferentSub =
     !!sub.aluntaSubscriptionId && sub.aluntaSubscriptionId !== subData.uuid;
-  if (delivery.retry && (checkoutLinkedToDifferentSub || hasEnded(subData))) {
-    // Et andet event om købet har gjort det færdigt, og kontoen er skiftet siden.
-    if (await isWebhookEventFinished(db, purchaseEventId(subData.uuid))) return;
-    const review = await reviewLatePurchase(
-      sub,
-      subData,
-      planUuid,
-      replacesUuids,
-      delivery,
-    );
-    if (review) return review;
-  }
   if (isSeatsCheckout && checkoutLinkedToDifferentSub) {
     // Basens tier styrer inkluderede pladser; fald kun tilbage til
     // seats-planens tier hvis rækken (usædvanligt) mangler en.
     const seatTier = sub.planTier ?? planTier;
-    const seatsNow = delivery.retry
-      ? await seatCountNow(sub, seatTier, subData.uuid, delivery)
-      : null;
-    if (seatsNow && seatsNow.count === undefined) return seatsNow.review;
-    const addonSeatCount =
-      seatsNow?.count ??
-      effectiveSeatCount(subData, planUuid, seatTier, sub.seatCount);
-    await writeSubscription(sub, delivery, {
-      seatCount: addonSeatCount,
-      maxSeats: addonSeatCount,
-    });
+    const addonSeatCount = effectiveSeatCount(
+      subData,
+      planUuid,
+      seatTier,
+      sub.seatCount,
+    );
+    await db
+      .update(subscriptions)
+      .set({
+        seatCount: addonSeatCount,
+        maxSeats: addonSeatCount,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.id, sub.id));
     console.warn(
       `[Alunta Webhook] Seats add-on activated for ${externalId}: sub ${subData.uuid}, total seats ${addonSeatCount} (base link kept: ${sub.aluntaSubscriptionId})`,
     );
-    await cancelReplacedSubscriptions(
-      externalId,
-      subData.uuid,
-      { kind: "seats", replacesUuids },
-      delivery,
-    );
+    await cancelReplacedSubscriptions(externalId, subData.uuid, {
+      kind: "seats",
+      replacesUuids,
+    });
     // Købet blev startet, før planen blev opsagt: pladserne fornyes nu bag en
     // plan, der slutter (#1683). Kun besked; kunden har lige betalt for dem.
     if (sub.cancelAtPeriodEnd || sub.status === "canceled") {
-      return reviewSeatsWithoutPlan(sub, [subData.uuid], delivery);
+      return reviewSeatsWithoutPlan(sub, [subData.uuid]);
     }
-    return seatsNow?.review;
+    return;
   }
 
   // BASE-checkout-event fra en ANDEN sub end den rækken er linket til (#424
@@ -1738,63 +1007,93 @@ async function handleCheckoutCompleted(
   // Base-checkoutens metadata.seat_count er et frossent øjebliksbillede og må
   // aldrig sænke pladser som et seats-add-on-køb har hævet (#424 fund 3) —
   // deraf max mod rækkens nuværende.
-  let seatCount = resolveBaseEventSeatCount(
+  const seatCount = resolveBaseEventSeatCount(
     planTier,
     effectiveSeatCount(subData, planUuid, planTier, sub.seatCount),
     sub.seatCount,
   );
-  // Et sent køb af en plan kender ikke pladser, der er købt imens. Dem, planen
-  // har afløst, er med i dens eget antal.
-  let review: HandlerOutcome;
-  if (
-    delivery.retry &&
-    !isSeatsCheckout &&
-    (planTier === "team" || planTier === "business")
-  ) {
-    const { subs, unclear } = await currentSubscriptions(sub);
-    const kept = subs.filter((s) => replacedBy(subs, s.uuid) === null);
-    const counted = expectedSeatsForSubscription({
-      tier: planTier,
-      baseMetaSeatCount: null,
-      liveSeatsQuantities: [paidExtraSeats(kept)],
-    });
-    seatCount = Math.max(seatCount, counted);
-    const unsure = unclear.filter((s) => replacedBy(subs, s.uuid) === null);
-    review = reviewUnclearSeats(
-      sub,
-      subData.uuid,
-      unsure,
-      "Den nye plan er anvendt, og de er ikke talt med.",
-      delivery,
-    );
-  }
 
-  await writeSubscription(sub, delivery, {
-    aluntaSubscriptionId: subData.uuid,
-    aluntaCustomerId: customerData?.uuid || null,
-    aluntaPlanId: planUuid,
-    billingCycle: detectedCycle,
-    status: keepTrial ? "trialing" : aluntaStatus,
-    isTrial: keepTrial ? true : aluntaStatus === "trialing",
-    // Preserve any known period when Alunta omits dates (parity with the
-    // update handler) — don't wipe it to null.
-    currentPeriodStart: subData.start_date
-      ? new Date(subData.start_date)
-      : undefined,
-    currentPeriodEnd: subData.end_date ? new Date(subData.end_date) : undefined,
-    ...(aluntaTrialEnd ? { trialEndsAt: aluntaTrialEnd } : {}),
-    // Backfill organizationId for pre-migration subscriptions
-    ...(orgId && !sub.organizationId ? { organizationId: orgId } : {}),
+  await db
+    .update(subscriptions)
+    .set({
+      aluntaSubscriptionId: subData.uuid,
+      aluntaCustomerId: customerData?.uuid || null,
+      aluntaPlanId: planUuid,
+      billingCycle: detectedCycle,
+      status: keepTrial ? "trialing" : aluntaStatus,
+      isTrial: keepTrial ? true : aluntaStatus === "trialing",
+      // Preserve any known period when Alunta omits dates (parity with the
+      // update handler) — don't wipe it to null.
+      currentPeriodStart: subData.start_date
+        ? new Date(subData.start_date)
+        : undefined,
+      currentPeriodEnd: subData.end_date
+        ? new Date(subData.end_date)
+        : undefined,
+      ...(aluntaTrialEnd ? { trialEndsAt: aluntaTrialEnd } : {}),
+      // Backfill organizationId for pre-migration subscriptions
+      ...(orgId && !sub.organizationId ? { organizationId: orgId } : {}),
+      planTier,
+      seatCount,
+      maxSeats: seatCount,
+      pastDueSince: null,
+      // Ny base-sub: en tidligere opsigelse hører til den gamle (#1298)
+      ...(aluntaStatus === "canceled" ? {} : CLEARED_CANCELLATION),
+      ...(runsUntil(subData)
+        ? { cancelAtPeriodEnd: true, canceledAt: new Date() }
+        : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(subscriptions.id, sub.id));
+
+  // Virksomhed-planen giver enterprise-modulet (best-effort, aldrig fjernelse).
+  await grantEnterpriseForTierSafe(
+    db,
+    orgId,
     planTier,
-    seatCount,
-    maxSeats: seatCount,
-    pastDueSince: null,
-    // Ny base-sub: en tidligere opsigelse hører til den gamle (#1298)
-    ...(aluntaStatus === "canceled" ? {} : CLEARED_CANCELLATION),
-    ...(runsUntil(subData)
-      ? { cancelAtPeriodEnd: true, canceledAt: new Date() }
-      : {}),
-  });
+    "alunta.checkout_completed",
+  );
+
+  // Sync any pending discount to Alunta (founding member or admin-set)
+  if (sub.discountPercent && sub.discountPercent > 0) {
+    try {
+      const isFoundingMember = sub.foundingTier === "founding_member";
+      // Kampagnerabatten regnes fra betalingsdagen, så en kunde der betaler
+      // sent stadig får alle rabatmånederne.
+      const campaign = isFoundingMember
+        ? null
+        : findCampaignCode(sub.promoCode);
+      const discountEnd = campaign
+        ? campaignDiscountEndForPayment(
+            campaign,
+            new Date(),
+            sub.discountExpiresAt,
+          )
+        : sub.discountExpiresAt;
+      const discountName = isFoundingMember
+        ? `${FOUNDING_MEMBER.label} ${FOUNDING_MEMBER.discountPercent}%`
+        : campaign
+          ? `${campaign.label} ${sub.discountPercent}%`
+          : `Rabat ${sub.discountPercent}%`;
+
+      const today = copenhagenToday();
+      await alunta.subscriptions.addDiscount(subData.uuid, {
+        discount_name: discountName,
+        discount_type: "percent",
+        discount_value: sub.discountPercent,
+        from_date: today,
+        to_date: discountEnd ? toLocalDateStr(discountEnd) : undefined,
+      });
+      console.warn(
+        `[Alunta Webhook] Synced ${sub.discountPercent}% discount to Alunta for sub ${subData.uuid}`,
+      );
+    } catch (discountErr) {
+      console.error(
+        "[Alunta Webhook] Failed to sync discount to Alunta:",
+        discountErr,
+      );
+    }
+  }
 
   // Erstat-og-annullér (#420):
   // - Seats-checkout der landede her (rækken var endnu ikke linket til en
@@ -1804,33 +1103,34 @@ async function handleCheckoutCompleted(
   //   dem. Idempotent og ufarlig for førstegangskøb (ingen gamle subs at
   //   finde). Solo-basen kan aldrig være en opgradering.
   if (isSeatsCheckout) {
-    await cancelReplacedSubscriptions(
-      externalId,
-      subData.uuid,
-      { kind: "seats", replacesUuids },
-      delivery,
-    );
+    await cancelReplacedSubscriptions(externalId, subData.uuid, {
+      kind: "seats",
+      replacesUuids,
+    });
   } else if (planTier === "team" || planTier === "business") {
-    await cancelReplacedSubscriptions(
-      externalId,
-      subData.uuid,
-      { kind: "upgrade", newTier: planTier, replacesUuids, endingSeats },
-      delivery,
-    );
+    await cancelReplacedSubscriptions(externalId, subData.uuid, {
+      kind: "upgrade",
+      newTier: planTier,
+      replacesUuids,
+    });
   }
 
   console.warn(
     `[Alunta Webhook] Checkout completed for external_customer_id ${externalId}, sub ${subData.uuid}, status kept as ${keepTrial ? "trialing" : aluntaStatus}`,
   );
 
-  await grantEnterprise(orgId, planTier, "alunta.checkout_completed");
-  await finishPurchase({ sub, subData, data, externalId, delivery });
-  return review;
+  // Notify admin of new subscription — resolve user from the subscription record
+  const user = await resolveUserByExternalId(externalId, sub.userId);
+  void notifyAdmin("subscription_started", {
+    userName: user?.name || customerData?.name || "ukendt",
+    userEmail: user?.email || customerData?.email,
+    userId: sub.userId,
+    planName: subData.plan?.name || data.plan?.name,
+  });
 }
 
 async function handleSubscriptionUpdated(
   data: AluntaWebhookPayload["data"],
-  delivery: Delivery,
   { resumed }: { resumed: boolean },
 ): Promise<HandlerOutcome> {
   const subData = data.subscription;
@@ -1862,7 +1162,6 @@ async function handleSubscriptionUpdated(
         eventSubEndDate: subData.end_date,
         eventSubCurrentPeriodEnd: subData.current_period_end,
         eventType: "subscription.updated",
-        delivery,
       });
     }
   }
@@ -1952,58 +1251,25 @@ async function handleSubscriptionUpdated(
       );
       return;
     }
-    // Det koblede er opsagt, men kan være betalt lidt endnu. Skiftede en sen
-    // besked til en plan, der ikke er højere, gik den betalte tid tabt.
-    if (
-      delivery.retry &&
-      sub.status !== "canceled" &&
-      !isHigherPlan(sub, updatedPlanUuid) &&
-      (await isLinkedSubStillLive(sub.aluntaSubscriptionId as string, {
-        countEnding: true,
-      })) !== false
-    ) {
-      return reviewNotApplied(
-        sub,
-        subUuid,
-        "Et andet abonnement løber, mens kontoens eget er opsagt og stadig betalt.",
-        delivery,
-      );
-    }
     console.warn(
       `[Alunta Webhook] Adopting sub ${subUuid} via update event — linked sub ${sub.aluntaSubscriptionId} is no longer live`,
     );
   }
 
-  // En ny levering fjerner ikke en restance: Aluntas status siger intet om
-  // betaling, og en betaling har sin egen besked.
-  const keepArrears =
-    delivery.retry &&
-    sub.status === "past_due" &&
-    newStatus === "active" &&
-    (seatsAddonOnly || !linkedToDifferentSub);
-
-  let review: HandlerOutcome;
   if (seatsAddonOnly) {
     // Et opsagt eller sluttet tilkøb ændrer ikke antallet: det kan være
     // erstattet, og `subscription.ended` sænker antallet til tiden.
     if (isUnderCancellation(subData) || hasEnded(subData)) return;
-    const tier = sub.planTier ?? updatedPlanTier;
-    const seatsNow = delivery.retry
-      ? await seatCountNow(sub, tier, subUuid, delivery)
-      : null;
-    if (seatsNow && seatsNow.count === undefined) return seatsNow.review;
-    const addonSeatCount = seatsNow
-      ? seatsNow.count
-      : await seatCountWithOthers(sub, tier, subUuid, updatedSeatCount);
-    review = seatsNow?.review;
-    await writeSubscription(sub, delivery, {
-      seatCount: addonSeatCount,
-      maxSeats: addonSeatCount,
-      pastDueSince:
-        !keepArrears && (newStatus === "active" || newStatus === "trialing")
-          ? null
-          : undefined,
-    });
+    await db
+      .update(subscriptions)
+      .set({
+        seatCount: updatedSeatCount,
+        maxSeats: updatedSeatCount,
+        pastDueSince:
+          newStatus === "active" || newStatus === "trialing" ? null : undefined,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.id, sub.id));
   } else {
     // Nyt link eller genoptaget abonnement: opsigelsen gælder ikke længere.
     // En almindelig opdatering af en opsagt, løbende sub rører den ikke.
@@ -2014,46 +1280,50 @@ async function handleSubscriptionUpdated(
         sub.status === "canceled" ||
         sub.aluntaSubscriptionId !== subUuid);
     if (!reactivated && sub.cancelAtPeriodEnd && runsWithoutEnd(subData)) {
-      sub = {
-        ...sub,
-        updatedAt: await clearStaleCancellation(sub, subUuid),
-      };
+      await clearStaleCancellation(sub, subUuid);
     }
-    await writeSubscription(sub, delivery, {
-      ...(reactivated ? CLEARED_CANCELLATION : {}),
-      ...(runsUntil(subData)
-        ? {
-            cancelAtPeriodEnd: true,
-            canceledAt: sub.canceledAt ?? new Date(),
-          }
-        : {}),
-      status: keepArrears ? undefined : newStatus,
-      isTrial: trialUpdate.isTrial ?? subData.status === "trialing",
-      aluntaSubscriptionId: subUuid,
-      aluntaPlanId: updatedPlanUuid || undefined,
-      billingCycle: detectedCycle,
-      currentPeriodStart: subData.start_date
-        ? new Date(subData.start_date)
-        : undefined,
-      currentPeriodEnd: subData.end_date
-        ? new Date(subData.end_date)
-        : undefined,
-      ...(trialUpdate.trialEndsAt
-        ? { trialEndsAt: trialUpdate.trialEndsAt }
-        : {}),
-      planTier: updatedPlanTier,
-      seatCount: guardedSeatCount,
-      maxSeats: guardedSeatCount,
-      pastDueSince:
-        !keepArrears && (newStatus === "active" || newStatus === "trialing")
-          ? null
+    await db
+      .update(subscriptions)
+      .set({
+        ...(reactivated ? CLEARED_CANCELLATION : {}),
+        ...(runsUntil(subData)
+          ? {
+              cancelAtPeriodEnd: true,
+              canceledAt: sub.canceledAt ?? new Date(),
+            }
+          : {}),
+        status: newStatus,
+        isTrial: trialUpdate.isTrial ?? subData.status === "trialing",
+        aluntaSubscriptionId: subUuid,
+        aluntaPlanId: updatedPlanUuid || undefined,
+        billingCycle: detectedCycle,
+        currentPeriodStart: subData.start_date
+          ? new Date(subData.start_date)
           : undefined,
-    });
+        currentPeriodEnd: subData.end_date
+          ? new Date(subData.end_date)
+          : undefined,
+        ...(trialUpdate.trialEndsAt
+          ? { trialEndsAt: trialUpdate.trialEndsAt }
+          : {}),
+        planTier: updatedPlanTier,
+        seatCount: guardedSeatCount,
+        maxSeats: guardedSeatCount,
+        pastDueSince:
+          newStatus === "active" || newStatus === "trialing" ? null : undefined,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.id, sub.id));
 
-    // Opgradering til Virksomhed via portalen giver enterprise-modulet.
+    // Opgradering til Virksomhed via portalen giver enterprise-modulet
+    // (best-effort, aldrig fjernelse ved nedgradering).
     if (updatedPlanTier === "business") {
-      await grantEnterprise(
-        sub.organizationId ?? (await resolveUserOrgId(sub.userId)),
+      const grantOrgId =
+        sub.organizationId ??
+        (await resolveUserOrgId(sub.userId).catch(() => null));
+      await grantEnterpriseForTierSafe(
+        db,
+        grantOrgId,
         updatedPlanTier,
         "alunta.subscription_updated",
       );
@@ -2063,7 +1333,6 @@ async function handleSubscriptionUpdated(
   console.warn(
     `[Alunta Webhook] Subscription updated: ${subUuid} → ${subData.status}${seatsAddonOnly ? " (seats add-on only)" : ""}${subData.trial?.is_active ? ` (trial ends ${subData.trial.end_date})` : ""}`,
   );
-  return review;
 }
 
 /**
@@ -2071,48 +1340,33 @@ async function handleSubscriptionUpdated(
  * slutdato. Eventet kan være sendt før en ny opsigelse, så flaget ryddes kun,
  * når Alunta siger det samme nu, og rækken ikke er ændret siden læsningen: en
  * opsigelse i appen skriver sin egen `updatedAt`. Fejler opslaget, bliver
- * flaget stående til næste event; alunta-duplicate-subs tæller det. Returnerer
- * den `updatedAt`, rækken har, hvis ingen andre har ændret den.
+ * flaget stående til næste event; alunta-duplicate-subs tæller det.
  */
 async function clearStaleCancellation(
   sub: { id: string; updatedAt: Date },
   subUuid: string,
-): Promise<Date> {
+) {
   try {
-    if (!runsWithoutEnd(await currentAluntaSubscription(subUuid))) {
-      return sub.updatedAt;
-    }
+    if (!runsWithoutEnd(await currentAluntaSubscription(subUuid))) return;
   } catch (err) {
     console.warn(
       `[Alunta Webhook] Keeping cancellation flag on ${subUuid}, lookup failed:`,
       err,
     );
-    return sub.updatedAt;
+    return;
   }
-  const updatedAt = new Date();
   await db
     .update(subscriptions)
-    .set({ ...CLEARED_CANCELLATION, updatedAt })
+    .set({ ...CLEARED_CANCELLATION, updatedAt: new Date() })
     .where(unchangedSinceRead(sub));
-  return updatedAt;
 }
 
 async function handleSubscriptionCancelled(
   data: AluntaWebhookPayload["data"],
-  delivery: Delivery,
-  { ended: endedEvent }: { ended: boolean },
+  { ended }: { ended: boolean },
 ): Promise<HandlerOutcome> {
   const subUuid = data.subscription?.uuid;
-  if (!data.subscription || !subUuid) return;
-  if (delivery.retry && data.subscription.status === "active") {
-    console.warn(
-      `[Alunta Webhook] Late cancellation of ${subUuid} skipped, it runs again`,
-    );
-    return;
-  }
-  // Opsagt igen med en ny slutdato imens: adgangen er betalt til da.
-  const ended =
-    endedEvent && !(delivery.retry && futureEndDate(data.subscription));
+  if (!subUuid) return;
 
   let sub = await db.query.subscriptions.findFirst({
     where: eq(subscriptions.aluntaSubscriptionId, subUuid),
@@ -2212,10 +1466,14 @@ async function handleSubscriptionCancelled(
         ]),
       ],
     });
-    await writeSubscription(sub, delivery, {
-      seatCount: reducedSeats,
-      maxSeats: reducedSeats,
-    });
+    await db
+      .update(subscriptions)
+      .set({
+        seatCount: reducedSeats,
+        maxSeats: reducedSeats,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.id, sub.id));
     console.warn(
       `[Alunta Webhook] Seats add-on cancelled for user ${sub.userId} — seats reduced to ${reducedSeats} (base metadata floor ${baseMetaSeatCount ?? "n/a"}), subscription kept active`,
     );
@@ -2253,30 +1511,38 @@ async function handleSubscriptionCancelled(
       ? null
       : futureEndDate(data.subscription);
   if (paidUntil && isLiveAluntaStatus(sub.status)) {
-    await writeSubscription(sub, delivery, {
-      cancelAtPeriodEnd: true,
-      canceledAt: sub.cancelAtPeriodEnd
-        ? (sub.canceledAt ?? new Date())
-        : new Date(),
-      currentPeriodEnd: paidUntil,
-    });
+    await db
+      .update(subscriptions)
+      .set({
+        cancelAtPeriodEnd: true,
+        canceledAt: sub.cancelAtPeriodEnd
+          ? (sub.canceledAt ?? new Date())
+          : new Date(),
+        currentPeriodEnd: paidUntil,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.id, sub.id));
     console.warn(
       `[Alunta Webhook] Subscription ${subUuid} cancelled, access kept until ${paidUntil.toISOString()}`,
     );
-    await notifyCancellation(sub.userId, delivery);
-    return reviewSeatsLeftBehind(sub, delivery);
+    await notifyCancellation(sub.userId);
+    return reviewSeatsLeftBehind(sub);
   }
 
-  await writeSubscription(sub, delivery, {
-    status: "canceled",
-    // Alunta melder samme opsigelse flere gange (cancelled, ended og
-    // gentagelser): dagen, kunden sagde op, må ikke flytte sig (#1298).
-    canceledAt:
-      sub.status === "canceled" || sub.cancelAtPeriodEnd
-        ? (sub.canceledAt ?? new Date())
-        : new Date(),
-    pastDueSince: null,
-  });
+  await db
+    .update(subscriptions)
+    .set({
+      status: "canceled",
+      // Alunta melder samme opsigelse flere gange (cancelled, ended og
+      // gentagelser): dagen, kunden sagde op, må ikke flytte sig (#1298).
+      canceledAt:
+        sub.status === "canceled" || sub.cancelAtPeriodEnd
+          ? (sub.canceledAt ?? new Date())
+          : new Date(),
+      pastDueSince: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(subscriptions.id, sub.id));
 
   console.warn(
     `[Alunta Webhook] Subscription cancelled for user ${sub.userId}`,
@@ -2284,9 +1550,9 @@ async function handleSubscriptionCancelled(
 
   // Slutter en opsigelse, der allerede er meldt, er den ikke ny.
   if (!ended || !(sub.cancelAtPeriodEnd || sub.status === "canceled")) {
-    await notifyCancellation(sub.userId, delivery);
+    await notifyCancellation(sub.userId);
   }
-  return reviewSeatsLeftBehind(sub, delivery);
+  return reviewSeatsLeftBehind(sub);
 }
 
 /**
@@ -2296,7 +1562,6 @@ async function handleSubscriptionCancelled(
  */
 async function reviewSeatsLeftBehind(
   sub: LocalSubRow,
-  delivery: Delivery,
 ): Promise<HandlerOutcome> {
   // Kun Team og Virksomhed kan have ekstra pladser.
   if (sub.planTier !== "team" && sub.planTier !== "business") return;
@@ -2313,13 +1578,11 @@ async function reviewSeatsLeftBehind(
     return reviewSeatsWithoutPlan(
       sub,
       left.map((s) => s.uuid),
-      delivery,
     );
   } catch (err) {
-    if (isTemporaryDatabaseError(err)) throw err;
     const note =
       "Planen er opsagt eller slut, men opslaget af ekstra pladser hos Alunta fejlede. Tjek manuelt, om de stadig fornyes.";
-    delivery.afterwards.push(() => alarmSeatAddOns(sub, note, [], err));
+    await alarmSeatAddOns(sub, note, [], err);
     return { needsReview: note };
   }
 }
@@ -2327,33 +1590,26 @@ async function reviewSeatsLeftBehind(
 async function reviewSeatsWithoutPlan(
   sub: LocalSubRow,
   seatUuids: string[],
-  { afterwards }: Delivery,
 ): Promise<HandlerOutcome> {
   const note =
     "Planen er opsagt eller slut, men ekstra pladser fornyes stadig hos Alunta. De er ikke opsagt automatisk.";
-  afterwards.push(() => alarmSeatAddOns(sub, note, seatUuids));
+  await alarmSeatAddOns(sub, note, seatUuids);
   return { needsReview: `${note} Alunta: ${seatUuids.join(", ")}.` };
 }
 
-async function notifyCancellation(userId: string, { afterwards }: Delivery) {
+async function notifyCancellation(userId: string) {
   const cancelledUser = await db.query.users.findFirst({
     where: eq(users.id, userId),
     columns: { name: true, email: true },
   });
-  afterwards.push(
-    () =>
-      void notifyAdmin("subscription_cancelled", {
-        userName: cancelledUser?.name || "ukendt",
-        userEmail: cancelledUser?.email,
-        userId,
-      }),
-  );
+  void notifyAdmin("subscription_cancelled", {
+    userName: cancelledUser?.name || "ukendt",
+    userEmail: cancelledUser?.email,
+    userId,
+  });
 }
 
-async function handleTrialEnding(
-  data: AluntaWebhookPayload["data"],
-  { retry, afterwards }: Delivery,
-) {
+async function handleTrialEnding(data: AluntaWebhookPayload["data"]) {
   const externalId = data.external_customer_id;
   if (!externalId) return;
 
@@ -2372,43 +1628,38 @@ async function handleTrialEnding(
   const trialEnd = data.subscription?.end_date
     ? new Date(data.subscription.end_date)
     : sub.trialEndsAt;
-  // Prøven er slut, mens beskeden ventede: mailen ville være forkert.
-  if (retry && trialEnd.getTime() <= Date.now()) return;
   const daysLeft = Math.max(
     0,
     Math.ceil((trialEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24)),
   );
 
-  afterwards.push(async () => {
-    try {
-      await sendTrialEndingEmail({
-        to: user.email,
-        userName: user.name || "bruger",
-        endsAt: trialEnd,
-        organizationId: sub.organizationId,
-        upgradeUrl: `${getAppUrl()}/dashboard/settings/subscription`,
-        userId: sub.userId,
-      });
-    } catch {
-      console.error("[Alunta Webhook] Failed to send trial ending email", {
-        userId: sub.userId,
-        organizationId: sub.organizationId,
-      });
-    }
-
-    // Notify admin (Discord only — trial_ending supportsEmail=false)
-    void notifyAdmin("trial_ending", {
-      userName: user.name || "ukendt",
-      userEmail: user.email,
+  try {
+    await sendTrialEndingEmail({
+      to: user.email,
+      userName: user.name || "bruger",
+      endsAt: trialEnd,
+      organizationId: sub.organizationId,
+      upgradeUrl: `${getAppUrl()}/dashboard/settings/subscription`,
       userId: sub.userId,
-      daysLeft,
     });
+  } catch {
+    console.error("[Alunta Webhook] Failed to send trial ending email", {
+      userId: sub.userId,
+      organizationId: sub.organizationId,
+    });
+  }
+
+  // Notify admin (Discord only — trial_ending supportsEmail=false)
+  void notifyAdmin("trial_ending", {
+    userName: user.name || "ukendt",
+    userEmail: user.email,
+    userId: sub.userId,
+    daysLeft,
   });
 }
 
 async function handleInvoicePaid(
   data: AluntaWebhookPayload["data"],
-  delivery: Delivery,
 ): Promise<HandlerOutcome> {
   // Invoice events only contain customer + invoice objects (no subscription).
   // Find subscription via customer UUID, or subscription UUID if present.
@@ -2451,7 +1702,6 @@ async function handleInvoicePaid(
       sub,
       eventSubUuid: subUuid,
       eventType: "invoice.paid",
-      delivery,
     });
   }
 
@@ -2461,23 +1711,7 @@ async function handleInvoicePaid(
     console.warn(
       `[Alunta Webhook] Invoice paid for canceled subscription ${sub.id}, not reactivating`,
     );
-    return reviewPaidWhileClosed(sub, delivery);
-  }
-
-  // En nyere betaling kan være fejlet, mens beskeden ventede. En restance
-  // fjernes kun, når fakturaerne viser, at der er betalt siden.
-  if (delivery.retry && sub.status === "past_due") {
-    const state = sub.aluntaSubscriptionId
-      ? await currentPaymentState(
-          sub,
-          sub.aluntaSubscriptionId,
-          sub.pastDueSince ?? delivery.sentAt,
-        )
-      : "unclear";
-    if (state === "owed") return;
-    if (state === "unclear") {
-      return reviewUnclearPayment(sub, "invoice.paid", delivery);
-    }
+    return reviewPaidWhileClosed(sub);
   }
 
   // A real (non-zero) charge means the trial converted — end it regardless of
@@ -2488,7 +1722,7 @@ async function handleInvoicePaid(
   const keepTrial =
     !isRealCharge && sub.status === "trialing" && sub.trialEndsAt > new Date();
 
-  const [updated] = await db
+  await db
     .update(subscriptions)
     .set({
       status: keepTrial ? "trialing" : "active",
@@ -2496,13 +1730,7 @@ async function handleInvoicePaid(
       pastDueSince: null,
       updatedAt: new Date(),
     })
-    .where(
-      delivery.retry ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id),
-    )
-    .returning({ id: subscriptions.id });
-  if (delivery.retry && !updated) {
-    throw new RedeliverEventError("Subscription changed during payment replay");
-  }
+    .where(eq(subscriptions.id, sub.id));
 
   console.warn(
     `[Alunta Webhook] Invoice paid for subscription ${subUuid || sub.aluntaSubscriptionId}${keepTrial ? " (trial preserved)" : ""}`,
@@ -2515,68 +1743,36 @@ async function handleInvoicePaid(
  * Den gemmer ikke, hvorfor den blev lukket, og `invoice.paid` kommer også for
  * en krediteret faktura og efter en vundet indsigelse. Et menneske afgør det.
  */
-async function reviewPaidWhileClosed(
-  sub: {
-    id: string;
-    userId: string;
-    aluntaSubscriptionId: string | null;
-  },
-  { afterwards }: Delivery,
-): Promise<HandlerOutcome> {
+async function reviewPaidWhileClosed(sub: {
+  id: string;
+  userId: string;
+  aluntaSubscriptionId: string | null;
+}): Promise<HandlerOutcome> {
   if (!sub.aluntaSubscriptionId) return;
   let current: AluntaSubscription;
   try {
     current = await currentAluntaSubscription(sub.aluntaSubscriptionId);
   } catch (err) {
     // Slettet hos Alunta: der er ingen periode, der løber.
-    if (isGone(err)) return;
+    const { cause } = err as RedeliverEventError;
+    if (cause instanceof AluntaApiError && cause.status === 404) return;
     throw err;
   }
   if (!runsUntil(current) && !runsWithoutEnd(current)) return;
-  afterwards.push(() =>
-    notifyAdmin("seat_drift", {
-      userId: sub.userId,
-      reason:
-        "En lukket konto har betalt en faktura, og abonnementet løber stadig hos Alunta. Adgangen er ikke åbnet. Tjek i Alunta, at fakturaen dækker perioden og ikke er refunderet eller krediteret, før kontoen åbnes i hånden.",
-    }),
-  );
+  await notifyAdmin("seat_drift", {
+    userId: sub.userId,
+    reason:
+      "En lukket konto har betalt en faktura, og abonnementet løber stadig hos Alunta. Adgangen er ikke åbnet. Tjek i Alunta, at fakturaen dækker perioden og ikke er refunderet eller krediteret, før kontoen åbnes i hånden.",
+  });
   return {
     needsReview: `Rækken ${sub.id} er lukket, men har betalt en faktura, og abonnementet løber stadig hos Alunta. Adgangen er ikke åbnet.`,
   };
 }
 
-/** Fakturaerne hos Alunta nu. Uden svar må intet ændres. */
-async function currentPaymentState(
-  sub: LocalSubRow,
-  subUuid: string,
-  since: Date,
-): Promise<PaymentState> {
-  try {
-    return await loadPaymentState(sub.aluntaCustomerId, subUuid, since);
-  } catch (cause) {
-    throw new RedeliverEventError("Alunta invoice lookup failed", { cause });
-  }
-}
-
-/** En besked om betaling, som fakturaerne hverken kan be- eller afkræfte. */
-function reviewUnclearPayment(
-  sub: LocalSubRow,
-  eventType: string,
-  { afterwards }: Delivery,
-): HandlerOutcome {
-  const note = `En ny levering af ${eventType} er ikke anvendt, for fakturaerne hos Alunta viser ikke, om kunden har betalt. Kontoen er ikke ændret. Tjek fakturaerne i Alunta.`;
-  afterwards.push(() =>
-    notifyAdmin("seat_drift", { userId: sub.userId, reason: note }),
-  );
-  return { needsReview: `${note} Række ${sub.id}.` };
-}
-
 async function handlePaymentFailed(
   data: AluntaWebhookPayload["data"],
-  delivery: Delivery,
+  isDelayed: boolean,
 ): Promise<HandlerOutcome> {
-  // Den kan være ældre end en betaling, der lykkedes.
-  const isDelayed = delivery.replayed;
   const subUuid = data.subscription?.uuid;
   if (!subUuid) return;
 
@@ -2612,18 +1808,11 @@ async function handlePaymentFailed(
       eventSubEndDate: data.subscription?.end_date,
       eventSubCurrentPeriodEnd: data.subscription?.current_period_end,
       eventType: "subscription.payment_failed",
-      delivery,
     });
   }
 
   // Don't move a cancelled subscription into past_due on a payment-retry event.
   if (sub.status === "canceled") return;
-  // Kunden kan have betalt, mens databasen var nede. Kan det ikke ses, anvendes
-  // beskeden som en første levering.
-  if (delivery.retry && !isDelayed) {
-    const lookup = currentPaymentState(sub, subUuid, delivery.sentAt);
-    if ((await lookup.catch(() => null)) === "paid") return;
-  }
   // Opsagt og ubetalt: ingen rykkere, og der er ingen betalt adgang at beholde.
   if (sub.cancelAtPeriodEnd && runsUntil(data.subscription)) {
     // En forsinket besked kan være ældre end en betaling, der lykkedes. Aluntas
@@ -2633,13 +1822,11 @@ async function handlePaymentFailed(
       const current = await currentAluntaSubscription(subUuid);
       if (!hasEnded(current) && current.end_reason !== "payment_failure") {
         if (!runsUntil(current)) return;
-        delivery.afterwards.push(() =>
-          notifyAdmin("seat_drift", {
-            userId: sub.userId,
-            reason:
-              "En forsinket besked om en fejlet betaling på et opsagt abonnement er ikke anvendt, for abonnementet løber stadig hos Alunta. Kontoen er stadig åben. Tjek i Alunta, om fakturaen er betalt.",
-          }),
-        );
+        await notifyAdmin("seat_drift", {
+          userId: sub.userId,
+          reason:
+            "En forsinket besked om en fejlet betaling på et opsagt abonnement er ikke anvendt, for abonnementet løber stadig hos Alunta. Kontoen er stadig åben. Tjek i Alunta, om fakturaen er betalt.",
+        });
         return {
           needsReview: `Forsinket subscription.payment_failed for den opsagte række ${sub.id} er ikke anvendt: abonnementet løber stadig hos Alunta.`,
         };
@@ -2648,11 +1835,9 @@ async function handlePaymentFailed(
     const [closed] = await db
       .update(subscriptions)
       .set({ status: "canceled", pastDueSince: null, updatedAt: new Date() })
-      .where(
-        delivery.retry ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id),
-      )
+      .where(isDelayed ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id))
       .returning({ id: subscriptions.id });
-    if (delivery.retry && !closed) {
+    if (isDelayed && !closed) {
       throw new RedeliverEventError(
         "Subscription changed during delayed payment replay",
       );
@@ -2662,42 +1847,20 @@ async function handlePaymentFailed(
 
   // A delayed failure may have been superseded by a successful payment.
   if (isDelayed) {
-    const state = await currentPaymentState(sub, subUuid, delivery.sentAt);
-    if (state === "paid") return;
-    // Står rækken i restance, kan et afbrudt forsøg have sat den, før mailen.
-    if (state === "unclear" && sub.status !== "past_due") {
-      return reviewUnclearPayment(sub, "subscription.payment_failed", delivery);
-    }
-  }
-  // Har en anden besked sat restancen, er rykkeren allerede sendt.
-  if (delivery.retry && sub.status === "past_due") {
-    const reminded = await db.query.webhookEvents.findFirst({
-      where: and(
-        eq(webhookEvents.source, "alunta"),
-        eq(webhookEvents.eventType, "subscription.payment_failed"),
-        eq(webhookEvents.status, "success"),
-        like(webhookEvents.eventId, `%-${subUuid}`),
-        gte(webhookEvents.processedAt, sub.pastDueSince ?? delivery.sentAt),
-      ),
-      columns: { id: true },
-    });
-    if (reminded) return;
+    const current = await currentAluntaSubscription(subUuid);
+    if (current.status !== "past_due") return;
   }
 
   const update = db
     .update(subscriptions)
     .set({
       status: "past_due",
-      // En betaling efter den fejlede skal kunne ses som nyere.
-      pastDueSince:
-        sub.pastDueSince ?? (delivery.retry ? delivery.sentAt : new Date()),
+      pastDueSince: sub.pastDueSince ?? new Date(),
       updatedAt: new Date(),
     })
-    .where(
-      delivery.retry ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id),
-    );
+    .where(isDelayed ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id));
 
-  if (delivery.retry) {
+  if (isDelayed) {
     const [updated] = await update.returning({ id: subscriptions.id });
     if (!updated) {
       throw new RedeliverEventError(
@@ -2708,56 +1871,71 @@ async function handlePaymentFailed(
     await update;
   }
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, sub.userId),
-    columns: { email: true, name: true },
-  });
-  if (!user?.email) return;
-  // Org admins hear about the payment failure too
-  const adminMembers = sub.organizationId
-    ? await db.query.members.findMany({
-        where: and(
-          eq(members.organizationId, sub.organizationId),
-          or(eq(members.role, "admin"), eq(members.role, "owner")),
-        ),
-        with: {
-          user: { columns: { id: true, email: true, name: true } },
-        },
-      })
-    : [];
+  // Send payment failed email
+  try {
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, sub.userId),
+      columns: { email: true, name: true },
+    });
 
-  const price = data.subscription?.standard_price;
-  const mail = {
-    amountDue: price
-      ? `${(price / 100).toFixed(2).replace(".", ",")} kr`
-      : "ukendt beløb",
-    billingPortalUrl: `${getAppUrl()}/dashboard/settings/subscription`,
-  };
-  delivery.afterwards.push(
-    () =>
-      sendPaymentFailedEmail({
-        ...mail,
+    if (user?.email) {
+      const price = data.subscription?.standard_price;
+      const amountDue = price
+        ? `${(price / 100).toFixed(2).replace(".", ",")} kr`
+        : "ukendt beløb";
+
+      await sendPaymentFailedEmail({
         to: user.email,
         userName: user.name || "bruger",
+        amountDue,
+        billingPortalUrl: `${getAppUrl()}/dashboard/settings/subscription`,
         userId: sub.userId,
-      }),
-    ...adminMembers
-      .filter((admin) => admin.userId !== sub.userId)
-      .map(
-        (admin) => () =>
-          sendPaymentFailedEmail({
-            ...mail,
-            to: admin.user.email,
-            userName: admin.user.name ?? admin.user.email,
-          }),
-      ),
-    () =>
+      });
+
+      // Notify org admins about payment failure
+      if (sub.organizationId) {
+        try {
+          const adminMembers = await db.query.members.findMany({
+            where: and(
+              eq(members.organizationId, sub.organizationId),
+              or(eq(members.role, "admin"), eq(members.role, "owner")),
+            ),
+            with: {
+              user: { columns: { id: true, email: true, name: true } },
+            },
+          });
+
+          for (const admin of adminMembers) {
+            if (admin.userId === sub.userId) continue;
+            try {
+              await sendPaymentFailedEmail({
+                to: admin.user.email,
+                userName: admin.user.name ?? admin.user.email,
+                amountDue,
+                billingPortalUrl: `${getAppUrl()}/dashboard/settings/subscription`,
+              });
+            } catch (err) {
+              console.error(
+                `[Webhook] Failed to notify admin ${admin.userId}:`,
+                err,
+              );
+            }
+          }
+        } catch (err) {
+          console.error("[Webhook] Failed to notify org admins:", err);
+        }
+      }
+
+      // Notify admin of payment failure
       void notifyAdmin("payment_failed", {
         userName: user.name || "ukendt",
         userEmail: user.email,
         userId: sub.userId,
-      }),
-  );
+      });
+    }
+  } catch (err) {
+    console.error("[Alunta Webhook] Failed to send payment failed email:", err);
+  }
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────

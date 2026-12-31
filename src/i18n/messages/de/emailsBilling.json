@@ -95,7 +95,6 @@
     "noVat": "{amount} (keine MwSt.)",
     "monthly": "Jeden Monat",
     "yearly": "Jedes Jahr",
-    "changed": "Der Betrag hat sich seit der Nachricht vom {date} geändert. Er betrug {amount}.",
     "later": "Der Betrag gilt für die erste Zahlung. Spätere Zahlungen können abweichen, wenn ein Rabatt endet oder du Tarif oder Nutzerzahl änderst.",
     "cancel": "Wenn du nicht weitermachen möchtest, kannst du unter Einstellungen, Abonnement kündigen. Tust du das bis zum **{trialEnd}**, wird die Zahlung nicht abgebucht.",
     "plans": {

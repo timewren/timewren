@@ -91,7 +91,6 @@
     "noVat": "{amount} (geen btw)",
     "monthly": "Elke maand",
     "yearly": "Elk jaar",
-    "changed": "Het bedrag is gewijzigd sinds het bericht van {date}. Het was {amount}.",
     "later": "Het bedrag geldt voor de eerste betaling. Latere betalingen kunnen afwijken als een korting afloopt of als je je abonnement of aantal gebruikers wijzigt.",
     "cancel": "Wil je niet doorgaan, dan kun je opzeggen onder Instellingen, Abonnement. Doe je dat uiterlijk op **{trialEnd}**, dan wordt de betaling niet afgeschreven.",
     "plans": {

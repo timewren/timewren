@@ -8,10 +8,6 @@ const sdk = vi.hoisted(() => ({
   captureMessage: vi.fn(),
   addBreadcrumb: vi.fn(),
   init: vi.fn(),
-  breadcrumbsIntegration: vi.fn((options: object) => ({
-    name: "Breadcrumbs",
-    ...options,
-  })),
 }));
 vi.mock("@sentry/browser", () => sdk);
 vi.mock("../server-connection", () => ({ serverFetch: vi.fn() }));
@@ -77,13 +73,6 @@ it.each([400, 503])(
     expect(sdk.captureException).toHaveBeenCalledWith(
       expect.any(ApiError),
       expect.objectContaining({
-        tags: {
-          procedure: "timer.get",
-          method: "query",
-          brand: "timetrack",
-          kind: "http",
-          status: String(status),
-        },
         fingerprint: [
           "extension-api",
           "query",
@@ -96,22 +85,6 @@ it.each([400, 503])(
   },
 );
 
-it("tags the stable error code of the server", async () => {
-  vi.mocked(serverFetch).mockResolvedValue(
-    Response.json(
-      { error: { json: { message: "x", data: { appCode: "LIMIT_REACHED" } } } },
-      { status: 400 },
-    ),
-  );
-  await expect(trpcQuery("timer.get")).rejects.toMatchObject({ status: 400 });
-  expect(sdk.captureException).toHaveBeenCalledWith(
-    expect.any(ApiError),
-    expect.objectContaining({
-      tags: expect.objectContaining({ appCode: "LIMIT_REACHED" }),
-    }),
-  );
-});
-
 it("filters uncaught transport errors but preserves background bugs and manifest release", async () => {
   vi.resetModules();
   vi.stubEnv("VITE_SENTRY_DSN", "https://public@example.invalid/1");
@@ -121,16 +94,6 @@ it("filters uncaught transport errors but preserves background bugs and manifest
   await Promise.resolve();
   const options = sdk.init.mock.calls[0][0];
   expect(options.release).toBe("timetrack-extension@2.9.1");
-  expect(options.integrations[0]).toEqual({
-    name: "Breadcrumbs",
-    dom: false,
-  });
-  expect(
-    options.beforeBreadcrumb({ category: "console", message: "a line" }),
-  ).toBeNull();
-  expect(
-    options.beforeBreadcrumb({ category: "api", message: "a call" }),
-  ).not.toBeNull();
   const send = (originalException: Error) =>
     options.beforeSend({}, { originalException });
   expect(

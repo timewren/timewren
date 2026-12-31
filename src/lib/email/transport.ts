@@ -67,16 +67,10 @@ function smtpSettings(env: NodeJS.ProcessEnv) {
       ? env.SMTP_SECURE.toLowerCase() === "true"
       : port === 465;
   const user = env.SMTP_USER?.trim();
-  const hasLogin = Boolean(user || env.SMTP_PASSWORD?.trim());
   return {
     host: env.SMTP_HOST?.trim(),
     port,
     secure,
-    // Et login sendes kun ukrypteret, når det er valgt med vilje. Uden login må
-    // en lokal mailserver gerne være uden TLS.
-    requireTLS:
-      hasLogin &&
-      env.SMTP_ALLOW_INSECURE_LOGIN?.trim().toLowerCase() !== "true",
     ...(user ? { auth: { user, pass: env.SMTP_PASSWORD ?? "" } } : {}),
   };
 }
@@ -89,15 +83,7 @@ async function getSmtpTransporter(
 ): Promise<SmtpTransporter> {
   if (!smtpTransporter) {
     const { default: nodemailer } = await import("nodemailer");
-    const settings = smtpSettings(env);
-    if (!settings.secure && !settings.requireTLS) {
-      console.warn(
-        "auth" in settings
-          ? "[Mail] SMTP kræver ikke TLS, fordi SMTP_ALLOW_INSECURE_LOGIN er true. Tilbyder serveren det ikke, sendes både login og mails ukrypteret."
-          : "[Mail] SMTP kræver ikke TLS. Tilbyder serveren det ikke, sendes mails ukrypteret.",
-      );
-    }
-    smtpTransporter = nodemailer.createTransport(settings);
+    smtpTransporter = nodemailer.createTransport(smtpSettings(env));
   }
   return smtpTransporter;
 }
@@ -248,11 +234,8 @@ export async function sendMail(
       const transporter = await getSmtpTransporter(env);
       const info = await transporter.sendMail(toSmtpMessage(payload, env));
       return okResult(info.messageId ?? `smtp-${Date.now()}`);
-    } catch (error) {
-      const message =
-        (error as { code?: unknown } | null)?.code === "ETLS"
-          ? "[Mail] Der kunne ikke oprettes en sikker forbindelse (TLS) til SMTP-serveren. Mailen er ikke sendt."
-          : "[Mail] SMTP-afsendelse fejlede";
+    } catch {
+      const message = "[Mail] SMTP-afsendelse fejlede";
       console.error(message);
       return errorResult(message);
     }

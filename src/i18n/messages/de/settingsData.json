@@ -132,7 +132,6 @@
     "totalRows": "{count} Zeilen insgesamt",
     "mapping": "Spaltenzuordnung",
     "choose": "-- Auswählen --",
-    "unusedColumns": "Diese Spalten werden nicht importiert: {columns}",
     "skipDuplicates": "Duplikate überspringen",
     "colStatus": "Status",
     "showing": "Zeige 50 von {count} Zeilen",

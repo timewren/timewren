@@ -488,7 +488,6 @@ mod tests {
             lines_loaded: true,
             subtotal_hint: 0,
             vat_permille: Some(permille),
-            vat_stored: None,
             number_text: None,
             title: None,
             delivery: None,

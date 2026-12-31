@@ -11,13 +11,6 @@
   },
   "sync": {
     "done": "Synced from Alunta: {synced} updated, {created} created, {skipped} skipped",
-    "withoutOrganization": "Not created, look them up at Alunta: {list}",
-    "reason": {
-      "none": "no organization",
-      "several": "several organizations",
-      "notAdmin": "neither owner nor administrator",
-      "taken": "the organization has a subscription"
-    },
     "errors": "{count, plural, one {{count} error during sync} other {{count} errors during sync}}",
     "failed": "Sync failed: {message}",
     "syncing": "Syncing...",

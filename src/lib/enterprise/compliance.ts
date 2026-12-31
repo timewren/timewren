@@ -1,13 +1,5 @@
 import { toIntlLocale } from "@/i18n/format-locale";
 import { currentSyncLocale, syncT } from "@/i18n/sync-text";
-import {
-  addDaysToDateStr,
-  copenhagenDayStart,
-  isDateStr,
-  isoWeekdayOfDateStr,
-  toCopenhagenDateStr,
-  weekStartDateStr,
-} from "@/lib/time/copenhagen";
 /**
  * Danish work time compliance calculations (L68 / EU Working Time Directive).
  *
@@ -158,12 +150,44 @@ export interface ComplianceContext {
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
-/**
- * Mandagen (YYYY-MM-DD) i ugen for et tidspunkt. Dag og uge er danske, uanset
- * serverens tidszone, som tidspostens egen dato (#1759).
- */
-function weekKeyOf(instant: Date): string {
-  return weekStartDateStr(toCopenhagenDateStr(instant));
+/** Get ISO week key "YYYY-Www" for a date. Weeks start on Monday. */
+function getISOWeekKey(date: Date): string {
+  // Copy to avoid mutation
+  const d = new Date(date.getTime());
+  d.setHours(0, 0, 0, 0);
+  // Set to nearest Thursday (ISO week rule)
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  const weekNo = Math.ceil(
+    ((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+  );
+  return `${d.getFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
+/** Get Monday 00:00 for the ISO week containing `date`. */
+function getWeekStart(date: Date): Date {
+  const d = new Date(date.getTime());
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay();
+  // Monday = 1, Sunday = 0 → offset
+  const diff = (day === 0 ? -6 : 1) - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function toLocalDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function parseLocalDate(date: string): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function addDaysStr(date: string, days: number): string {
+  const d = parseLocalDate(date);
+  d.setDate(d.getDate() + days);
+  return toLocalDateStr(d);
 }
 
 function formatHours(value: number): string {
@@ -174,8 +198,8 @@ function formatHours(value: number): string {
 }
 
 function formatDayDa(date: string): string {
-  const [, month, day] = date.split("-").map(Number);
-  return `${day}/${month}`;
+  const d = parseLocalDate(date);
+  return `${d.getDate()}/${d.getMonth() + 1}`;
 }
 
 function hoursBetween(a: Date, b: Date): number {
@@ -230,7 +254,7 @@ export function calculate48hWeeklyAverage(
 
   // Group by ISO week
   const weekMap = new Map<string, number>();
-  const dates: string[] = [];
+  const dates: Date[] = [];
   // Dage med registreret arbejde pr. uge (til neutral-reglen)
   const workedDays = new Set<string>();
   const workedDaysByWeek = new Map<string, Set<string>>();
@@ -239,12 +263,12 @@ export function calculate48hWeeklyAverage(
     const date = entry.startTime ?? entry.endTime;
     if (!date) continue;
 
-    const day = toCopenhagenDateStr(date);
-    dates.push(day);
-    const weekKey = weekStartDateStr(day);
+    dates.push(date);
+    const weekKey = getISOWeekKey(date);
     const hours = entryHours(entry);
     weekMap.set(weekKey, (weekMap.get(weekKey) ?? 0) + hours);
     if (hours > 0) {
+      const day = toLocalDateStr(date);
       workedDays.add(day);
       const set = workedDaysByWeek.get(weekKey) ?? new Set<string>();
       set.add(day);
@@ -254,9 +278,10 @@ export function calculate48hWeeklyAverage(
   // Fraværsdage: 0 timer; de afgrænser spændet, men neutrale dage trækkes
   // fra nævneren nedenfor
   for (const absence of absenceDates) {
-    if (!isDateStr(absence)) continue;
-    dates.push(absence);
-    const weekKey = weekStartDateStr(absence);
+    const d = parseLocalDate(absence);
+    if (Number.isNaN(d.getTime())) continue;
+    dates.push(d);
+    const weekKey = getISOWeekKey(d);
     if (!weekMap.has(weekKey)) weekMap.set(weekKey, 0);
   }
 
@@ -277,22 +302,27 @@ export function calculate48hWeeklyAverage(
   // Nævneren er antal ISO-uger fra første til sidste dag, begge inklusive
   // (mandag uge 1 → mandag uge 2 = 2 uger — ikke spændet i dage / 7).
   // Uger uden data tæller med, som direktivets referenceperiode.
-  dates.sort();
-  const firstWeek = weekStartDateStr(dates[0]);
-  const latest = dates[dates.length - 1];
-  const spanWeeks =
-    (Date.parse(weekStartDateStr(latest)) - Date.parse(firstWeek)) /
-      (7 * 24 * 60 * 60 * 1000) +
-    1;
+  const earliest = new Date(Math.min(...dates.map((d) => d.getTime())));
+  const latest = new Date(Math.max(...dates.map((d) => d.getTime())));
+  const msInWeek = 7 * 24 * 60 * 60 * 1000;
+  const spanWeeks = Math.max(
+    1,
+    Math.round(
+      (getWeekStart(latest).getTime() - getWeekStart(earliest).getTime()) /
+        msInWeek,
+    ) + 1,
+  );
 
   // Neutrale hverdage uden registreret arbejde, pr. uge
   const neutralByWeek = new Map<string, number>();
   for (const absence of new Set(context.neutralAbsenceDates ?? absenceDates)) {
-    if (!isDateStr(absence)) continue;
-    if (isoWeekdayOfDateStr(absence) > 5) continue;
+    const d = parseLocalDate(absence);
+    if (Number.isNaN(d.getTime())) continue;
+    const weekday = d.getDay();
+    if (weekday === 0 || weekday === 6) continue;
     if (workedDays.has(absence)) continue;
-    if (absence < firstWeek || absence > latest) continue;
-    const weekKey = weekStartDateStr(absence);
+    if (d < getWeekStart(earliest) || d > latest) continue;
+    const weekKey = getISOWeekKey(d);
     neutralByWeek.set(weekKey, (neutralByWeek.get(weekKey) ?? 0) + 1);
   }
   let neutralWeeks = 0;
@@ -405,14 +435,13 @@ export function findDailyRestViolations(
       (dayEnd.getTime() - endTime.getTime()) / (60 * 60 * 1000),
     );
     const sameDate =
-      toCopenhagenDateStr(sessions[last].startTime) ===
-      toCopenhagenDateStr(endTime);
+      toLocalDateStr(sessions[last].startTime) === toLocalDateStr(endTime);
     if (restInDay >= LIMIT_DAILY_REST || (longest.next === -1 && sameDate)) {
       first = last + 1;
     } else if (longest.next !== -1 && longest.rest >= restInDay) {
       const next = sessions[longest.next];
       add({
-        date: toCopenhagenDateStr(next.startTime),
+        date: toLocalDateStr(next.startTime),
         previousEndTime: sessions[longest.next - 1].endTime,
         nextStartTime: next.startTime,
         restHours: longest.rest,
@@ -420,7 +449,7 @@ export function findDailyRestViolations(
       first = longest.next;
     } else {
       add({
-        date: toCopenhagenDateStr(sessions[last].startTime),
+        date: toLocalDateStr(sessions[last].startTime),
         previousEndTime: endTime,
         nextStartTime: dayEnd,
         restHours: restInDay,
@@ -457,7 +486,8 @@ export function findWeeklyRestViolations(
 
   const absenceWeeks = new Set<string>();
   for (const absence of context.absenceDates ?? []) {
-    if (isDateStr(absence)) absenceWeeks.add(weekStartDateStr(absence));
+    const d = parseLocalDate(absence);
+    if (!Number.isNaN(d.getTime())) absenceWeeks.add(getISOWeekKey(d));
   }
 
   // Group by ISO week
@@ -467,7 +497,7 @@ export function findWeeklyRestViolations(
   >();
 
   for (const entry of valid) {
-    const weekKey = weekKeyOf(entry.startTime);
+    const weekKey = getISOWeekKey(entry.startTime);
     const bucket = weekEntries.get(weekKey);
     if (bucket) bucket.push(entry);
     else weekEntries.set(weekKey, [entry]);
@@ -480,8 +510,8 @@ export function findWeeklyRestViolations(
     // Sort by start time
     weekEnts.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
 
-    const weekStart = copenhagenDayStart(weekKey);
-    const weekEnd = copenhagenDayStart(addDaysToDateStr(weekKey, 7));
+    const weekStart = getWeekStart(weekEnts[0].startTime);
+    const weekEnd = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
     // Calculate gaps
     let maxGapHours = 0;
@@ -505,7 +535,7 @@ export function findWeeklyRestViolations(
 
     if (maxGapHours < LIMIT_WEEKLY_REST) {
       violations.push({
-        weekStart: weekKey,
+        weekStart: toLocalDateStr(weekStart),
         maxConsecutiveRestHours: Math.round(maxGapHours * 100) / 100,
       });
     }
@@ -515,18 +545,17 @@ export function findWeeklyRestViolations(
   const untimedWeeks = new Set<string>();
   const daysByWeek = new Map<string, Set<string>>();
   for (const entry of entries) {
-    const day =
-      entry.date || (entry.startTime && toCopenhagenDateStr(entry.startTime));
-    if (!day || entryHours(entry) <= 0.005) continue;
-    const weekStart = weekStartDateStr(day);
+    const at = entry.date ? parseLocalDate(entry.date) : entry.startTime;
+    if (!at || entryHours(entry) <= 0.005) continue;
+    const weekStart = toLocalDateStr(getWeekStart(at));
     if (!entry.startTime || !entry.endTime) untimedWeeks.add(weekStart);
     const days = daysByWeek.get(weekStart) ?? new Set<string>();
-    days.add(day);
+    days.add(toLocalDateStr(at));
     daysByWeek.set(weekStart, days);
   }
   for (const weekStart of untimedWeeks) {
     if ((daysByWeek.get(weekStart)?.size ?? 0) < 7) continue;
-    if (absenceWeeks.has(weekStart)) continue;
+    if (absenceWeeks.has(getISOWeekKey(parseLocalDate(weekStart)))) continue;
     if (violations.some((v) => v.weekStart === weekStart)) continue;
     violations.push({ weekStart, maxConsecutiveRestHours: 0, noDayOff: true });
   }
@@ -648,19 +677,8 @@ export interface EvaluateEntryInput {
   neutralAbsenceDates?: Iterable<string>;
 }
 
-/**
- * Poster uden klokkeslæt (timeseddel-celler) skal ligge i en uge for 48 t-
- * gennemsnittet: de begynder ved dansk midnat på deres dato. Uden slut-tid
- * deltager de ikke i hvile-målingen.
- */
-export function placeUntimedEntries(
-  entries: DatedTimeEntry[],
-): DatedTimeEntry[] {
-  return entries.map((e) =>
-    e.startTime
-      ? e
-      : { ...e, startTime: copenhagenDayStart(e.date), endTime: null },
-  );
+function weekStartStr(date: string): string {
+  return toLocalDateStr(getWeekStart(parseLocalDate(date)));
 }
 
 function pushFinding(
@@ -711,10 +729,10 @@ export function evaluateEntryCompliance(
   }
 
   const weekStart =
-    input.weekStart ?? (candidate ? weekStartDateStr(candidate.date) : null);
+    input.weekStart ?? (candidate ? weekStartStr(candidate.date) : null);
   if (!weekStart) return out;
   const weekDays = new Set(
-    Array.from({ length: 7 }, (_, i) => addDaysToDateStr(weekStart, i)),
+    Array.from({ length: 7 }, (_, i) => addDaysStr(weekStart, i)),
   );
   const absenceDates = new Set(input.absenceDates ?? []);
 
@@ -730,7 +748,17 @@ export function evaluateEntryCompliance(
       ]
     : [...input.entries];
 
-  const forAverage = placeUntimedEntries(all);
+  // Til 48 t-gennemsnittet skal poster uden klokkeslæt ligge i en uge —
+  // brug dagens dato som "startTime" for dem.
+  const forAverage: TimeEntry[] = all.map((e) =>
+    e.startTime
+      ? e
+      : {
+          hours: entryHours(e),
+          startTime: parseLocalDate(e.date),
+          endTime: null,
+        },
+  );
   const dayTotals = sumHoursByDay(all);
 
   // ── 48 t ──
@@ -785,7 +813,7 @@ export function evaluateEntryCompliance(
   // ── 11 t daglig hvile ──
   if (settings.dailyRest !== "off") {
     const relevantDates = candidate
-      ? new Set([candidate.date, addDaysToDateStr(candidate.date, 1)])
+      ? new Set([candidate.date, addDaysStr(candidate.date, 1)])
       : weekDays;
     // Arbejde hen over midnat har fundet på datoen, hvor det begyndte. Gemmes
     // den sidste del for sig, hører fundet også til den.
@@ -793,7 +821,7 @@ export function evaluateEntryCompliance(
       v.lateRest &&
       candidate?.startTime != null &&
       candidate.startTime < v.previousEndTime &&
-      toCopenhagenDateStr(v.previousEndTime) === candidate.date;
+      toLocalDateStr(v.previousEndTime) === candidate.date;
     const timedViolations = findDailyRestViolations(all).filter(
       (v) => relevantDates.has(v.date) || endsCandidate(v),
     );

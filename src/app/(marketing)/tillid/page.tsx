@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
-import {
-  CorrectionNote,
-  LEGAL_PAGES_UPDATED,
-} from "@/components/marketing/CorrectionNote";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
 import { legalCopyT } from "@/i18n/legal-copy";
@@ -13,6 +9,7 @@ import { type SubProcessor, subProcessors } from "@/lib/legal/sub-processors";
 // Opgjort ud fra den faktiske drift (prod-server, Dokploy, prod-env og kode).
 // Kilder og åbne punkter står i PR'en til issue #682. Ændres driften — ny
 // udbyder, ny region, ny backup — skal siden opdateres samtidig.
+const LAST_UPDATED = "22. december 2026";
 const CONTACT_EMAIL = "timetrack@timetrack.dk";
 
 const TITLE = "Tillid og data: hvor ligger dine data?";
@@ -111,13 +108,12 @@ export default function TillidPage() {
         subtitle="TimeTrack er udviklet og drevet fra Danmark. Her kan du se, hvor dine data ligger, hvem der behandler dem, og hvordan de bliver passet på. Siden er opgjort ud fra den faktiske drift."
       >
         <p className="mt-6 text-sm text-gray-500">
-          Sidst opdateret: {LEGAL_PAGES_UPDATED}
+          Sidst opdateret: {LAST_UPDATED}
         </p>
       </MarketingHero>
 
       <main className="px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl space-y-12">
-          <CorrectionNote />
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-5">
               <p className="text-sm font-semibold text-gray-900">
@@ -229,9 +225,9 @@ export default function TillidPage() {
           <Section id="hosting" title="Hosting">
             <p>
               TimeTrack kører på en dedikeret cloud-server hos Hetzner Online
-              GmbH i et datacenter i Tyskland. Databasen (PostgreSQL) og cachen
-              kører på samme server og kan ikke nås direkte fra internettet.
-              Login på serveren kræver en SSH-nøgle.
+              GmbH i datacentret i Nürnberg, Tyskland. Databasen (PostgreSQL) og
+              cachen kører på samme server og kan ikke nås direkte fra
+              internettet. Login på serveren kræver en SSH-nøgle.
             </p>
             <p>
               Filer, du uploader, fx vedhæftninger, ligger i Hetzners
@@ -240,15 +236,15 @@ export default function TillidPage() {
             <p>
               TimeTracks egen mailserver, der tager imod mails til
               @timetrack.dk, og den cookieløse statistik (Umami, som jeg selv
-              driver) kører også på Hetzner-servere i Helsinki. Mailserveren har
-              en reserve hos netcup i Tyskland.
+              driver) kører også på Hetzner-servere i Helsinki.
             </p>
           </Section>
 
           <Section id="databehandlere" title="Databehandlere">
             <p>
-              Her er virksomheder, der behandler data for TimeTrack. Står der
-              »Uden for EU«, sker overførslen på det grundlag, der er angivet.
+              Det her er de virksomheder, der behandler data for TimeTrack. Står
+              der »Uden for EU«, sker overførslen på det grundlag, der er
+              angivet.
             </p>
 
             <h3 className="pt-4 text-lg font-semibold text-gray-900">
@@ -268,10 +264,8 @@ export default function TillidPage() {
               holde data i Danmark, kan du vælge OdinCore (Ordbogen).
             </p>
             <p>
-              Du kan logge ind uden en konto hos Google, Apple, Microsoft,
-              GitHub eller Discord: med e-mail og adgangskode, magisk link eller
-              passkey. Mails med links og koder, også når du bekræfter din
-              e-mail, sendes med amerikanske Resend.
+              Du kan logge ind med e-mail og adgangskode, magisk link eller
+              passkey. Det kræver ingen amerikansk udbyder.
             </p>
           </Section>
 
@@ -282,9 +276,8 @@ export default function TillidPage() {
             </p>
             <ul className="list-disc space-y-2 pl-6">
               <li>
-                <strong>Resend:</strong> Mails sendes fra Irland, men Resend
-                gemmer dem i USA, også indholdet. Jeg undersøger en europæisk
-                afsender.
+                <strong>Resend:</strong> Mails sendes allerede fra Resends
+                EU-region. Jeg undersøger en europæisk afsender.
               </li>
               <li>
                 <strong>Stripe:</strong> Bruges kun til livstidslicensen til
@@ -334,19 +327,18 @@ export default function TillidPage() {
               <li>
                 Den daglige databasedump krypteres på serveren med age, før den
                 uploades til Hetzner Object Storage i Helsinki, altså et andet
-                sted end serveren i Tyskland. Serveren har kun den offentlige
-                nøgle; den private nøgle opbevares separat. Dumpen gemmes i
-                omkring en måned.
+                sted end serveren i Nürnberg. Serveren har kun den offentlige
+                nøgle; den private nøgle opbevares separat. Opbevaring 30 dage.
               </li>
               <li>
-                Nogle ældre kopier er endnu ikke slettet, og ikke alle er
-                krypterede. Det gælder også kopier, jeg tager før nogle
-                udgivelser.
+                Dumps fra før 11. oktober 2026 er ikke krypteret på den måde.
+                Der laves ikke flere af dem, men de ligger stadig i
+                objektlageret, indtil de er slettet.
               </li>
               <li>
                 Derudover er der en libsodium-krypteret løbende backup (PITR),
-                så databasen kan gendannes til et bestemt tidspunkt. Kopierne
-                bliver op til omkring en måned gamle.
+                så databasen kan gendannes til et bestemt tidspunkt. Den gemmes
+                i 14 dage.
               </li>
               <li>
                 Hetzner tager også en daglig backup af hele serveren og gemmer
@@ -362,7 +354,7 @@ export default function TillidPage() {
                 database. For den krypterede daglige dump tjekkes hver måned, at
                 den findes, er ny og er krypteret. En fuld gendannelse af den
                 sker manuelt, fordi den private nøgle ikke ligger på serveren.
-                Seneste automatiske test: 1. december 2026.
+                Seneste automatiske test: 3. oktober 2026.
               </li>
             </ul>
           </Section>
@@ -387,10 +379,10 @@ export default function TillidPage() {
               anonymiseret.
             </p>
             <p>
-              Slettede data kan ligge i backuppen bagefter. Den daglige backup
-              af databasen er krypteret og gemmes i omkring en måned. Nogle
-              ældre kopier ligger der stadig. Kopier af mailserveren hos
-              Scaleway kan ligge i op til cirka 65 dage.
+              Slettede data forsvinder fra backuppen, når den sidste backup med
+              dem er udløbet, dvs. senest efter 30 dage. Undtagelsen er de
+              ældre, ukrypterede dumps fra før 11. oktober 2026, indtil de er
+              slettet.
             </p>
           </Section>
 

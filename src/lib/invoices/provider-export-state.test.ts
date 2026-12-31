@@ -324,7 +324,7 @@ describe("sendProviderInvoiceEmail", () => {
     "deletes the attempt when the provider refused with %s",
     async (statusCode) => {
       const { tx, calls } = recordingTx();
-      const refusal = { statusCode, isRefusedWrite: true };
+      const refusal = { statusCode, message: "refused" };
       await expect(
         sendProviderInvoiceEmail(tx, invoice, "dinero", "ext-1", async () => {
           throw refusal;
@@ -338,7 +338,6 @@ describe("sendProviderInvoiceEmail", () => {
     ["a timeout", new Error("The operation was aborted due to timeout")],
     ["a 502", { statusCode: 502 }],
     ["a 500", { statusCode: 500 }],
-    ["a 404 from something else", { statusCode: 404, isRefusedWrite: false }],
   ])("keeps the attempt as uncertain after %s", async (_, failure) => {
     const { tx, calls } = recordingTx();
     await expect(
@@ -353,12 +352,10 @@ describe("sendProviderInvoiceEmail", () => {
 
 describe("isDefiniteSendFailure", () => {
   it.each([
-    [{ statusCode: 401, isRefusedWrite: true }, true],
-    [{ statusCode: 409, isRefusedWrite: true }, true],
-    [{ statusCode: 409, isRefusedWrite: false }, false],
-    [{ statusCode: 409 }, false],
-    [{ statusCode: 503, isRefusedWrite: true }, false],
-    [Object.assign(new Error("down"), { code: "UNAVAILABLE" }), false],
+    [{ statusCode: 401 }, true],
+    [{ statusCode: 409 }, true],
+    [{ statusCode: 503 }, false],
+    [Object.assign(new Error("down"), { code: "UNAVAILABLE" }), true],
     [Object.assign(new Error("gave up"), { code: "MAX_RETRIES" }), false],
     [new Error("network"), false],
     [undefined, false],

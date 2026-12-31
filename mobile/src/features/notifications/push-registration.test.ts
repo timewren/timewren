@@ -88,13 +88,13 @@ describe('registerForPush on Android', () => {
     storage.clearAll();
     jest.replaceProperty(Platform, 'OS', 'ios');
     initMonitoring();
-    captureError(new Error('Render crash'), 'error-screen');
+    captureError(new Error('Render crash'));
     expect(Sentry.init).not.toHaveBeenCalled();
     expect(Sentry.captureException).not.toHaveBeenCalled();
 
     jest.replaceProperty(Platform, 'OS', 'android');
     initMonitoring();
-    captureError(new Error('Render crash'), 'error-screen');
+    captureError(new Error('Render crash'));
     const options = jest.mocked(Sentry.init).mock.calls[0]?.[0];
     expect(options).toMatchObject({
       dsn: 'https://example.com/2',

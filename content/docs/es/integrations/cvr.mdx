@@ -22,9 +22,9 @@ Estas variables son opcionales:
 | Variable | Default | Significado |
 | --- | --- | --- |
 | `CVR_API_TIMEOUT_MS` | `10000` | Tiempo límite de las peticiones a cvrapi.dk en milisegundos |
-| `CVR_SERVICE_API_KEY` | vacío | Clave de un servicio de CVR alternativo. Cuando está definida, solo se consulta ese servicio |
+| `CVR_SERVICE_API_KEY` | vacío | Clave de un servicio de CVR alternativo. Cuando está definida, se consulta primero ese servicio |
 | `CVR_SERVICE_URL` | el servicio que gestionan los mantenedores de TimeWren | URL base del servicio alternativo |
 
-Con una clave no se envía nada a cvrapi.dk. Si el servicio alternativo falla o no responde en 3 segundos, se te pide que lo intentes de nuevo o que rellenes los campos tú mismo. Salvo que te hayan dado una clave de un servicio, deja `CVR_SERVICE_API_KEY` vacía.
+El servicio alternativo se prueba primero con un tiempo límite de 3 segundos. Si falla o no es accesible, TimeWren recurre a cvrapi.dk. Salvo que te hayan dado una clave de un servicio, deja `CVR_SERVICE_API_KEY` vacía.
 
-> **Nota:** Una consulta envía el número o el texto que has escrito a un solo servicio: al alternativo si hay una clave y, si no, a cvrapi.dk. Introducir los datos de la empresa a mano siempre funciona.
+> **Nota:** Una consulta envía el número o el texto que has escrito al servicio que la responde (cvrapi.dk por defecto). Introducir los datos de la empresa a mano siempre funciona.

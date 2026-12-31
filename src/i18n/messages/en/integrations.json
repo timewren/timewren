@@ -89,7 +89,7 @@
     "instructionsTitle": "How to export from Clockify:",
     "step1": "Sign in to Clockify",
     "step2": "Go to \"Reports\" → \"Detailed Report\"",
-    "step4": "Click \"Export\" → \"CSV\". This needs a paid Clockify plan. The free plan only exports reports as PDF, which can’t be imported here.",
+    "step4": "Click \"Export\" → \"CSV\"",
     "fileLabel": "Clockify CSV file",
     "step3": "Choose the period you want",
     "step5": "Upload the file below"

@@ -22,9 +22,9 @@ These variables are optional:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `CVR_API_TIMEOUT_MS` | `10000` | Timeout for cvrapi.dk requests in milliseconds |
-| `CVR_SERVICE_API_KEY` | empty | Key for an alternative CVR service. When set, only that service is asked |
+| `CVR_SERVICE_API_KEY` | empty | Key for an alternative CVR service. When set, that service is asked first |
 | `CVR_SERVICE_URL` | the service run by the TimeWren maintainers | Base URL of the alternative service |
 
-With a key, nothing is sent to cvrapi.dk. If the alternative service fails or does not answer within 3 seconds, you are asked to try again or fill in the fields yourself. Unless you have been given a key for a service, leave `CVR_SERVICE_API_KEY` empty.
+The alternative service is tried first with a 3 second timeout. If it fails or is not reachable, TimeWren falls back to cvrapi.dk. Unless you have been given a key for a service, leave `CVR_SERVICE_API_KEY` empty.
 
-> **Note:** A lookup sends the number or text you typed to one service: the alternative one when there is a key, otherwise cvrapi.dk. Entering company details by hand always works.
+> **Note:** A lookup sends the number or text you typed to the service that answers it (cvrapi.dk by default). Entering company details by hand always works.

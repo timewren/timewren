@@ -482,7 +482,7 @@ export const USER_EXPORT_EXCLUDED: Record<
   sessions: x("login", "Login-sessioner (token, IP)."),
   verifications: x(
     "login",
-    "Engangskoder. Rummer også sporet af pladser, der er opsagt sammen med planen eller stoppet, fordi de var tomme (seat-stop:): Alunta-id, organisationens id, slutdato og en markering, ingen navne eller mails. Det ligger som regel til pladsernes slutdato. Har kunden valgt at beholde tomme pladser, eller er et stop ikke gennemført endnu, ligger det, til valget ophører, eller stoppet er gennemført. Det slettes straks sammen med organisationen eller kontoen. Betalte pladser på Gratis (paid-seats:) rummer Alunta-id, antal og slutdato og slettes med organisationen.",
+    "Engangskoder. Rummer også sporet af pladser, der er opsagt sammen med planen (seat-stop:): Alunta-id, organisationens id, slutdato og en markering, ingen navne eller mails. Det ligger til pladsernes slutdato, men slettes straks sammen med organisationen eller kontoen. Betalte pladser på Gratis (paid-seats:) rummer Alunta-id, antal og slutdato og slettes med organisationen.",
   ),
   passkeys: x("login", "Passkeys."),
   twoFactors: x("login", "Hemmeligheder til totrinsbekræftelse."),

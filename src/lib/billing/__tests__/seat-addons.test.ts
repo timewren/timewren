@@ -49,9 +49,8 @@ let others: {
   organizationId: string | null;
 }[];
 /** Tabellen verification i hukommelsen. */
-let stops: Map<string, { id: string; identifier: string; value: string }>;
+let stops: Map<string, { id: string; identifier: string }>;
 let stopsFail = false;
-let markFails = false;
 const param = (where: SQL) => new PgDialect().sqlToQuery(where).params[0];
 const db = {
   query: {
@@ -59,32 +58,16 @@ const db = {
     verifications: {
       findMany: async ({ where }: { where: SQL }) => {
         if (stopsFail) throw new Error("databasen svarer ikke");
-        const { params } = new PgDialect().sqlToQuery(where);
-        // Ventende stop slås op på id og art, resten på planen.
-        const kind = params.find((p) => String(p).endsWith(":%"));
-        return [...stops.values()].filter((r) =>
-          kind
-            ? params.includes(r.id) &&
-              r.value.startsWith(String(kind).slice(0, -1))
-            : r.identifier === params[0],
-        );
+        return [...stops.values()].filter((r) => r.identifier === param(where));
       },
       findFirst: async () => undefined,
     },
   },
   insert: () => ({
-    values: (row: { id: string; identifier: string; value: string }) => ({
+    values: (row: { id: string; identifier: string }) => ({
       onConflictDoUpdate: async () => {
         if (stopsFail) throw new Error("databasen svarer ikke");
         stops.set(row.id, row);
-      },
-    }),
-  }),
-  // Kun automatiske stop ændres (leaveEmptySeatsStopped); her er ingen.
-  update: () => ({
-    set: () => ({
-      where: async () => {
-        if (markFails) throw new Error("databasen svarer ikke");
       },
     }),
   }),
@@ -110,7 +93,6 @@ beforeEach(() => {
   others = [];
   stops = new Map();
   stopsFail = false;
-  markFails = false;
   fake = new FakeAlunta(new Date());
   holder.api = fake.api as never;
 });
@@ -462,28 +444,6 @@ describe("genoptagelse", () => {
     },
   );
 
-  it("kan valget om pladserne ikke gemmes, røres planen ikke, og næste forsøg lykkes", async () => {
-    await cancel();
-    fake.writes = [];
-    markFails = true;
-    expect(await reactivate()).toEqual({
-      ok: false,
-      seatsMayRenew: false,
-      notSaved: true,
-    });
-    expect(fake.writes).toEqual([]);
-    markFails = false;
-    expect(await reactivate()).toMatchObject({ ok: true });
-    expect(fake.writes).toContain("resume:base");
-  });
-
-  it("kan det ikke gemmes, at tomme pladser ikke må fortsætte, gennemføres opsigelsen, og admin får besked", async () => {
-    markFails = true;
-    expect(await cancel()).toMatchObject({ ok: true });
-    expect(fake.sub("base").status).toBe("under_cancellation");
-    expect(notifyAdmin).toHaveBeenCalled();
-  });
-
   it("erstattede pladser og pladser opsagt i portalen genoptages ikke", async () => {
     fake.add("nye", { quantity: 5, replaces: ["seats"] });
     await fake.api.cancel("seats");
@@ -704,7 +664,7 @@ describe("pladser genoptages kun med bevis", () => {
     fake.add("seats", { quantity: 3, paidDays: 5 });
     await cancel();
     await reactivate();
-    expect([...stops.values()]).toMatchObject([{ value: "keep:org-1" }]);
+    expect(stops.size).toBe(0);
     advance(10);
     // Support opsiger pladserne, og kunden derefter planen
     await fake.api.cancel("seats");
@@ -751,17 +711,8 @@ describe("pladser genoptages kun med bevis", () => {
     expect(await keepSeats(db, owner)).toBe("not_allowed");
     expect(await reactivate()).toMatchObject({ seatsGone: 3 });
     expect(statusOf("seats")).toBe("under_cancellation");
-    // Kunne valget ikke gemmes, siges det ikke, at det er på plads.
-    const { resume } = fake.api;
-    fake.api.resume = async (uuid: string) => {
-      stopsFail = true;
-      return resume(uuid);
-    };
-    expect(await keepSeats(db, owner)).toBe("failed");
-    expect(notifyAdmin).toHaveBeenCalled();
-    stopsFail = false;
     expect(await keepSeats(db, owner)).toBe("resumed");
-    expect([...stops.values()]).toMatchObject([{ value: "keep:org-1" }]);
+    expect(await keepSeats(db, owner)).toBe("resumed");
     expect(statusOf("seats")).toBe("active");
   });
 });

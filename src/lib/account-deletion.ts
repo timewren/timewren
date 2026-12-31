@@ -24,7 +24,6 @@ import {
   subscriptions,
   testAluntaSubscriptions,
 } from "@/lib/db/schema";
-import { EXPORT_CLEANUP_SQL } from "@/lib/export/org-export/cleanup";
 import {
   executeGoogleCalendarRevokes,
   lockGoogleCalendarRows,
@@ -695,10 +694,7 @@ export const TIMEWREN_CHECKOUT_LOCK_SQL = `  PERFORM set_config('lock_timeout', 
  * (organization-deletion.ts). Forudsætter variablerne v_user (må være NULL),
  * v_orgs, v_org, r, n, pass, progress og blocked i den omgivende DO-blok.
  */
-export const ORG_DATA_DELETION_SQL = `  -- Eksportfiler: rækkerne forsvinder nedenfor, og cron'en data-export sletter
-  -- filerne ud fra listen (export/org-export/cleanup.ts)
-${EXPORT_CLEANUP_SQL}
-  -- Børn uden egen org-kolonne: koblinger til slettede skabeloner/poster
+export const ORG_DATA_DELETION_SQL = `  -- Børn uden egen org-kolonne: koblinger til slettede skabeloner/poster
   DELETE FROM generated_time_entries
    WHERE recurring_template_id IN (
            SELECT id FROM recurring_time_templates

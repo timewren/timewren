@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} je zaúčtovaná v {provider}, ale u jednoho nebo více řádků v TimeTracku chybí cena. Proto je stále konceptem. Otevřete fakturu a zadejte cenu, nebo potvrďte, že je 0."
     },
-    "paymentPriceMissing": "{provider} hlásí, že {invoice} je zaplacená, ale u jednoho nebo více řádků v TimeTracku chybí cena. Proto je stále konceptem. Otevřete fakturu a zadejte cenu, nebo potvrďte, že je 0. Potom ji sami označte jako odeslanou a zaplacenou.",
-    "booking": {
-      "failed": "Export je v {provider} jako koncept, ale nebyl zaúčtován. Zaúčtuj ho v {provider}.{next, select, sync { Potom v TimeTrack klikni na Synchronizovat teď v Nastavení → Integrace.} mark { Potom fakturu v TimeTrack ručně označ jako odeslanou.} other {}} Neexportuj ho znovu.{mail, select, unsent { E-mail klientovi nebyl odeslán.} other {}} Důvod: {message}",
-      "uncertain": "Export byl v {provider} vytvořen, ale TimeTrack neví, jestli byl i zaúčtován. Zkontroluj ho v {provider} a zaúčtuj ho tam, pokud je to stále koncept.{next, select, sync { Potom v TimeTrack klikni na Synchronizovat teď v Nastavení → Integrace.} mark { Potom fakturu v TimeTrack ručně označ jako odeslanou.} other {}} Neexportuj ho znovu.{mail, select, unsent { E-mail klientovi nebyl odeslán.} other {}} Důvod: {message}"
-    }
+    "paymentPriceMissing": "{provider} hlásí, že {invoice} je zaplacená, ale u jednoho nebo více řádků v TimeTracku chybí cena. Proto je stále konceptem. Otevřete fakturu a zadejte cenu, nebo potvrďte, že je 0. Potom ji sami označte jako odeslanou a zaplacenou."
   },
   "invoices": {
     "companyProfileMissing": "Chybí údaje o firmě. Musí být uvedeny na faktuře, proto je před vytvořením první faktury vyplň v Nastavení → Profil firmy (nebo požádej administrátora).",

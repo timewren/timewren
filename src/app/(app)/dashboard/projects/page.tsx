@@ -33,7 +33,6 @@ import {
   percentChange,
 } from "@/lib/periods";
 import { budgetLabel } from "@/lib/projects/budget-label";
-import { escapeCsv } from "@/lib/utils/spreadsheet";
 import { trpc } from "@/providers/trpc-provider";
 
 const FILTER_TABS: { id: string; labelKey: string }[] = [
@@ -79,6 +78,9 @@ const SORT_OPTIONS: { key: SortKey; labelKey: string }[] = [
 
 const STATUS_FILTER_IDS = FILTER_TABS.map((t) => t.id);
 const SORT_KEYS = SORT_OPTIONS.map((o) => o.key);
+
+/** Celler Excel ellers ville tolke som formel. */
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 
 function formatHoursNumber(
   n: number,
@@ -288,9 +290,14 @@ function ProjectsPageContent() {
           statusLabel(p.status || "active"),
         ]),
     ];
-    // Semicolon and BOM, so Excel in a Danish locale opens the file correctly.
-    // escapeCsv keeps a project name from being run as a formula.
-    const csvCell = (value: string) => escapeCsv(value, { alwaysQuote: true });
+    // Semikolon + BOM: Excel i dansk locale åbner filen korrekt. Celler der
+    // starter med =, +, - eller @ præfikses, så Excel ikke eksekverer et
+    // projektnavn som formel.
+    const csvCell = (value: unknown) => {
+      const text = String(value ?? "");
+      const safe = FORMULA_PREFIX.test(text) ? `'${text}` : text;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csv = rows.map((r) => r.map(csvCell).join(";")).join("\r\n");
     const url = URL.createObjectURL(
       new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" }),

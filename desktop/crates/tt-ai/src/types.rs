@@ -125,7 +125,7 @@ impl ProviderKind {
 /// Metadata om en udbyder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderInfo {
-    /// Stabilt id, fx "ollama:qwen2.5:3b" eller "openai:gpt-6-luna".
+    /// Stabilt id, fx "ollama:qwen2.5:3b" eller "openai:gpt-5-mini".
     pub id: String,
     pub kind: ProviderKind,
     pub model: String,

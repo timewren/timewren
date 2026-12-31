@@ -257,33 +257,29 @@ pub fn resolve_assign(b: &dyn Backend, p: &IdlePrompt, to: &TimerTarget) -> Resu
         .unwrap_or_default();
     // Én pause: det rigtige tidsrum. Flere pauser (eller over midnat): kun minutterne.
     let end = p.away_since + chrono::Duration::minutes(i64::from(minutes));
-    let (start, until) = if p.periods == 1 && end.date_naive() == p.away_since.date_naive() {
+    let (start, end) = if p.periods == 1 && end.date_naive() == p.away_since.date_naive() {
         (Some(p.away_since.time()), Some(end.time()))
     } else {
         (None, None)
     };
-    let input = EntryInput {
-        customer_id,
-        project_id: to.project_id.clone(),
-        task_id: to.task_id.clone(),
-        description: to.description.clone(),
-        date: p.away_since.date_naive(),
-        start,
-        end: until,
-        minutes,
-        billable: true,
-    };
-    let created = if start.is_some() {
-        b.create_entry_at(input, p.away_since.with_timezone(&Utc), end.with_timezone(&Utc))
-    } else {
-        b.create_entry(input)
-    };
-    let entry = created.map_err(|e| {
-        BackendError::Other(tf(
-            "kalenderkilder.idle.assign_failed",
-            &[("customer", &customer), ("error", &e.to_string())],
-        ))
-    })?;
+    let entry = b
+        .create_entry(EntryInput {
+            customer_id,
+            project_id: to.project_id.clone(),
+            task_id: to.task_id.clone(),
+            description: to.description.clone(),
+            date: p.away_since.date_naive(),
+            start,
+            end,
+            minutes,
+            billable: true,
+        })
+        .map_err(|e| {
+            BackendError::Other(tf(
+                "kalenderkilder.idle.assign_failed",
+                &[("customer", &customer), ("error", &e.to_string())],
+            ))
+        })?;
     let done = match b.timer_subtract_idle(minutes, Some(p.target.clone())) {
         Ok(d) => d,
         Err(e) => {

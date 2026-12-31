@@ -1,7 +1,7 @@
+import * as Sentry from "@sentry/nextjs";
 import { syncT } from "@/i18n/sync-text";
 import { cached } from "@/lib/cache";
 import { CVR_API_TIMEOUT_MS } from "@/lib/config";
-import { captureServerMessage } from "@/lib/utils/sentry";
 
 export interface CVRCompany {
   cvrNumber: string;
@@ -73,7 +73,7 @@ interface MahopeVirksomhed {
   kontakt?: { email?: string | null; telefon?: string | null };
 }
 
-/** A lookup takes about 1 ms, so a slow answer means that something is wrong. */
+/** Short timeout so a slow service falls back to cvrapi.dk quickly. */
 const MAHOPE_CVR_TIMEOUT_MS = 3000;
 
 function fromMahope(v: MahopeVirksomhed): CVRCompany {
@@ -96,113 +96,45 @@ function fromMahope(v: MahopeVirksomhed): CVRCompany {
   };
 }
 
-const REPORT_EVERY_MS = 60 * 60 * 1000;
-const reportedAt = new Map<string, number>();
-/** Failed calls in a row per route of the service, e.g. "/v1/telefon". */
-const failedInRow = new Map<string, number>();
+let rejectedKeyReported = false;
 
 /**
- * No other service answers instead, so a rejected key or an outage must be
- * seen. At most every hour per process, and never what the user typed. An
- * error and not a warning: Fejlspor's alert rules start at "error" by default.
+ * A rejected key makes every lookup fall back to cvrapi.dk and its small
+ * quota, so it must be seen. Reported once per process.
  */
-function reportServiceFailure(message: string, reason: string): void {
-  if (Date.now() - (reportedAt.get(message) ?? 0) < REPORT_EVERY_MS) return;
-  reportedAt.set(message, Date.now());
-  captureServerMessage(message, {
+function reportRejectedKey(status: number): void {
+  if (rejectedKeyReported) return;
+  rejectedKeyReported = true;
+  console.error(`[cvr] CVR service rejected the key: ${status}`);
+  Sentry.captureMessage("CVR service rejected CVR_SERVICE_API_KEY", {
     level: "error",
-    extra: { reason },
-    fingerprint: ["cvr-service", message],
+    extra: { status },
   });
-}
-
-/** One failed lookup can be a hiccup; the second in a row is reported. */
-function outage(route: string, reason: string): void {
-  console.error(`[cvr] CVR service failed: ${reason}`);
-  const failed = (failedInRow.get(route) ?? 0) + 1;
-  failedInRow.set(route, failed);
-  if (failed >= 2) reportServiceFailure("CVR service failed", reason);
 }
 
 /**
  * Ask Mahope's own CVR service (a local copy of the whole register, ~1 ms per
- * lookup). `undefined` only when no key is set (self-hosted): then the caller
- * uses cvrapi.dk. With a key nothing is ever sent to cvrapi.dk; a failure
- * throws a CvrLookupError that asks the user to try again or fill in the
- * fields. `null` means "not found".
+ * lookup). Returns `undefined` when the service is not configured or fails, so
+ * the caller falls back to cvrapi.dk; `null` means "not found".
  */
 async function mahopeCvr<T>(path: string): Promise<T | null | undefined> {
   const key = process.env.CVR_SERVICE_API_KEY;
   if (!key) return undefined;
   const base = process.env.CVR_SERVICE_URL || "https://cvr.mahoje.dk";
-  const route = /^\/v1\/[a-z]+/.exec(path)?.[0] ?? "";
-  let failure: CvrLookupErrorKind = "unavailable";
   try {
     const response = await fetch(`${base}${path}`, {
       headers: { Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(MAHOPE_CVR_TIMEOUT_MS),
     });
-    if (response.ok) {
-      const found = (await response.json()) as T;
-      failedInRow.delete(route);
-      return found;
-    }
-    // 400: not a valid CVR number or not a Danish phone number
-    if (response.status === 404 || response.status === 400) {
-      failedInRow.delete(route);
-      return null;
-    }
-    const reason = String(response.status);
+    if (response.status === 404) return null;
     if (response.status === 401 || response.status === 403) {
-      console.error(`[cvr] CVR service rejected the key: ${reason}`);
-      reportServiceFailure("CVR service rejected CVR_SERVICE_API_KEY", reason);
-    } else {
-      if (response.status === 429) failure = "rate_limited";
-      outage(route, reason);
+      reportRejectedKey(response.status);
     }
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "unknown error";
-    if (name === "TimeoutError") failure = "timeout";
-    // The name only: the text can hold the address with what the user typed
-    outage(route, name);
+    if (!response.ok) return undefined;
+    return (await response.json()) as T;
+  } catch {
+    return undefined;
   }
-  throw new CvrLookupError(failure);
-}
-
-/** The 8 digits of a Danish phone number, with or without +45 in front. */
-function danishPhone(digits: string): string | null {
-  const local = digits.replace(/^(?:00)?45(?=\d{8}$)/, "");
-  return local.length === 8 ? local : null;
-}
-
-/**
- * Search in Mahope's own CVR service; `undefined` when no key is set. 8 digits
- * can be a CVR number or a phone number, so both are tried.
- */
-async function searchMahope(
-  query: string,
-  nameParams: string,
-): Promise<CVRCompany[] | undefined> {
-  if (!process.env.CVR_SERVICE_API_KEY) return undefined;
-  const digits = query.replace(/\D/g, "");
-  if (digits.length < 8 || !/^\+?\d[\d\s\-+]*$/.test(query)) {
-    const found = await mahopeCvr<{
-      resultater: { virksomhed: MahopeVirksomhed }[];
-    }>(`/v1/soeg?q=${encodeURIComponent(query)}&${nameParams}`);
-    return (found?.resultater ?? []).map((r) => fromMahope(r.virksomhed));
-  }
-  if (digits.length === 8 && !query.startsWith("+")) {
-    const company = await mahopeCvr<MahopeVirksomhed>(
-      `/v1/virksomhed/${digits}`,
-    );
-    if (company) return [fromMahope(company)];
-  }
-  const phone = danishPhone(digits);
-  if (!phone) return [];
-  const found = await mahopeCvr<{ virksomheder: MahopeVirksomhed[] }>(
-    `/v1/telefon/${phone}`,
-  );
-  return (found?.virksomheder ?? []).map(fromMahope);
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: cvrapi.dk's svar er utypet JSON
@@ -255,8 +187,8 @@ async function fetchCvrApi(param: string): Promise<CvrApiData | null> {
 }
 
 /**
- * Slå en virksomhed op på CVR-nummer: kun hos Mahopes CVR-tjeneste, når
- * CVR_SERVICE_API_KEY er sat, ellers hos cvrapi.dk (gratis og uden nøgle).
+ * Slå en virksomhed op på CVR-nummer: først Mahopes CVR-tjeneste (når
+ * CVR_SERVICE_API_KEY er sat), ellers cvrapi.dk (gratis og uden nøgle).
  * Kaster CvrLookupError ("not_found", hvis nummeret ikke findes).
  */
 export async function lookupCVR(cvrNumber: string): Promise<CVRCompany | null> {
@@ -292,33 +224,45 @@ export async function lookupCVR(cvrNumber: string): Promise<CVRCompany | null> {
 }
 
 /**
- * Smart CVR search. With a key Mahope's service answers (searchMahope).
- * Without one cvrapi.dk is asked, and the query type is auto-detected:
+ * Smart CVR search — auto-detects query type:
  * - 8 digits → exact CVR lookup (?vat=)
  * - 8 digits with spaces/dashes → cleaned CVR lookup
  * - Mostly digits (8+) → phone search (?phone=)
  * - Otherwise → free-text name search (?search=)
  *
- * Returnerer null uden fund; kaster CvrLookupError, når opslaget fejler.
+ * Returnerer null uden fund; kaster CvrLookupError ved fejl hos cvrapi.dk.
  */
-export async function searchCVR(query: string): Promise<CVRCompany | null> {
+export async function searchCVR(
+  query: string,
+  opts: { skipService?: boolean } = {},
+): Promise<CVRCompany | null> {
   const cleaned = query.trim();
   if (!cleaned) return null;
-
-  const own = await searchMahope(cleaned, "limit=1");
-  if (own) return own[0] ?? null;
 
   const digitsOnly = cleaned.replace(/\D/g, "");
 
   let param: string;
   if (digitsOnly.length === 8 && /^\d[\d\s-]*$/.test(cleaned)) {
     // Looks like CVR number
+    const own = await mahopeCvr<MahopeVirksomhed>(
+      `/v1/virksomhed/${digitsOnly}`,
+    );
+    if (own !== undefined) return own && fromMahope(own);
     param = `vat=${digitsOnly}`;
   } else if (digitsOnly.length >= 8 && /^\d[\d\s\-+]*$/.test(cleaned)) {
-    // Looks like phone number
+    // Looks like phone number (Mahope's service has no phone search)
     param = `phone=${digitsOnly}`;
   } else {
     // Free text — company name search
+    const own = opts.skipService
+      ? undefined
+      : await mahopeCvr<{ resultater: { virksomhed: MahopeVirksomhed }[] }>(
+          `/v1/soeg?q=${encodeURIComponent(cleaned)}&limit=1`,
+        );
+    if (own !== undefined) {
+      const first = own?.resultater[0]?.virksomhed;
+      return first ? fromMahope(first) : null;
+    }
     param = `search=${encodeURIComponent(cleaned)}`;
   }
 
@@ -349,9 +293,10 @@ export async function searchCVR(query: string): Promise<CVRCompany | null> {
 
 /**
  * Name suggestions for a type-ahead (desktop customer form): up to `limit`
- * companies from Mahope's CVR service (fuzzy name search). Without a key it is
- * the single hit from cvrapi.dk. A phone number can belong to several
- * companies, a CVR number to one.
+ * companies. Uses Mahope's CVR service (fuzzy name search); without a key or
+ * when the service fails it degrades to the single hit from `searchCVR`, so
+ * the caller gets at least what cvrapi.dk can offer. A CVR number or a phone
+ * number resolves to at most one company.
  */
 export async function searchCVRMany(
   query: string,
@@ -359,9 +304,18 @@ export async function searchCVRMany(
 ): Promise<CVRCompany[]> {
   const cleaned = query.trim();
   if (!cleaned) return [];
-  const own = await searchMahope(cleaned, `limit=${limit}&aktiv=true`);
-  if (own) return own.slice(0, limit);
-  const single = await searchCVR(cleaned);
+  const digitsOnly = cleaned.replace(/\D/g, "");
+  const looksNumeric = digitsOnly.length >= 8 && /^\d[\d\s\-+]*$/.test(cleaned);
+  if (!looksNumeric) {
+    const own = await mahopeCvr<{
+      resultater: { virksomhed: MahopeVirksomhed }[];
+    }>(`/v1/soeg?q=${encodeURIComponent(cleaned)}&limit=${limit}&aktiv=true`);
+    if (own !== undefined) {
+      return (own?.resultater ?? []).map((r) => fromMahope(r.virksomhed));
+    }
+  }
+  // The service was already tried (and failed) for names; don't wait for it twice.
+  const single = await searchCVR(cleaned, { skipService: !looksNumeric });
   return single ? [single] : [];
 }
 

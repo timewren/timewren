@@ -87,7 +87,7 @@
     "instructionsTitle": "Clockify'dan nasıl dışa aktarılır:",
     "step1": "Clockify'da oturum aç",
     "step2": "\"Reports\" → \"Detailed Report\" bölümüne git",
-    "step4": "\"Export\" → \"CSV\" seçeneğine tıkla. Bunun için ücretli bir Clockify planı gerekir. Ücretsiz planda raporlar yalnızca PDF olarak dışa aktarılır ve PDF buraya içe aktarılamaz.",
+    "step4": "\"Export\" → \"CSV\" seçeneğine tıkla",
     "fileLabel": "Clockify CSV dosyası",
     "step3": "İstediğin dönemi seç",
     "step5": "Dosyayı aşağıya yükle"

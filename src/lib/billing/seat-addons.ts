@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, ne, or } from "drizzle-orm";
 import {
   AluntaApiError,
   type AluntaInvoice,
@@ -11,10 +11,7 @@ import {
   hasEnded,
   isUnderCancellation,
   runsUntil,
-  runsWithoutEnd,
 } from "@/lib/billing/alunta-ending";
-import { pickSeatsSubToExpand } from "@/lib/billing/auto-seats-rules";
-import { automaticSeatStopsEnabled } from "@/lib/billing/automatic-seat-stops";
 import { loadPaidSeats } from "@/lib/billing/paid-seats-on-free";
 import {
   loadSeatInvoices,
@@ -22,30 +19,13 @@ import {
   seatPayment,
 } from "@/lib/billing/seat-payments";
 import {
-  confirmEmptySeatStop,
-  finishAutoResume,
-  isStillOurStop,
-  leaveEmptySeatsStopped,
-  loadPendingStops,
+  clearSeatStop,
   loadSeatStops,
-  type PendingStop,
-  recordEmptySeatStop,
-  recordKeepSeats,
   recordSeatStop,
-  renewedSince,
-  type SeatStop,
   type SeatStopDb,
   type SeatStops,
-  settleAutoResume,
-  stoppedByCustomer,
-  UNSETTLED_MS,
-  wantsToKeep,
 } from "@/lib/billing/seat-stops";
-import {
-  ENDING_SEATS_KEY,
-  isLiveAluntaStatus,
-  parseReplacesUuids,
-} from "@/lib/billing/seats";
+import { isLiveAluntaStatus, parseReplacesUuids } from "@/lib/billing/seats";
 import { aluntaPlanIdGroups, isAluntaSeatsPlan } from "@/lib/config";
 import type { db as DbHandle } from "@/lib/db";
 import { subscriptions } from "@/lib/db/schema";
@@ -72,8 +52,6 @@ export interface SeatAddOnOwner {
 }
 
 export interface SeatAddOns {
-  /** Kundens egne pladsabonnementer, uanset status. */
-  own: AluntaSubscription[];
   /** Kundens egne pladsabonnementer, der fornyes. */
   renewing: AluntaSubscription[];
   /** Kundens egne, opsagte, som er betalt og stadig løber. */
@@ -91,8 +69,6 @@ export interface SeatAddOns {
   plan: AluntaSubscription | null;
   /** Alle kundens abonnementer, også planer og sluttede. */
   all: AluntaSubscription[];
-  /** Andre rækker har samme ejer eller samme kunde hos Alunta. */
-  shared: boolean;
 }
 
 function isSeats(sub: AluntaSubscription): boolean {
@@ -118,53 +94,9 @@ function replacedUuids(subs: AluntaSubscription[]): Set<string> {
   return new Set(subs.flatMap((s) => replaces(s) ?? []));
 }
 
-/**
- * Opsagte pladser, en opgradering har afløst (se createCheckoutSession). De kan
- * bruges til deres slutdato, så de tæller stadig med, men de må ikke løbe igen.
- */
-function mustStayStopped(subs: AluntaSubscription[]): Set<string> {
-  return new Set(
-    subs.flatMap(
-      (s) => parseReplacesUuids(s.metadata?.[ENDING_SEATS_KEY]) ?? [],
-    ),
-  );
-}
-
-/** Nævner `sub` udtrykkeligt pladserne som afløst? */
-function names(sub: AluntaSubscription, seatUuid: string): boolean {
-  return (
-    sub.uuid !== seatUuid &&
-    (!!replaces(sub)?.includes(seatUuid) ||
-      mustStayStopped([sub]).has(seatUuid))
-  );
-}
-
-/** Et betalt og løbende køb hos kunden, der har afløst pladserne. */
-function purchaseReplacing(
-  addOns: SeatAddOns,
-  seatUuid: string,
-): AluntaSubscription | undefined {
-  return addOns.all.find(
-    (s) => isLiveAluntaStatus(s.status) && names(s, seatUuid),
-  );
-}
-
 /** Et køb, der aldrig blev betalt, har ikke erstattet noget. */
 function isPending(sub: AluntaSubscription): boolean {
   return sub.status?.toLowerCase() === "pending";
-}
-
-/**
- * Hvad har afløst pladserne? Et nyere pladskøb gælder i stedet for dem. En plan
- * har kun fået dem med, hvis de var talt, da den blev købt.
- */
-export function replacedBy(
-  subs: AluntaSubscription[],
-  uuid: string,
-): "seats" | "plan" | null {
-  const paid = subs.filter((s) => !isPending(s));
-  if (replacedUuids(paid.filter(isSeats)).has(uuid)) return "seats";
-  return replacedUuids(paid).has(uuid) ? "plan" : null;
 }
 
 function sumQuantity(subs: AluntaSubscription[]): number {
@@ -194,125 +126,6 @@ export function paidExtraSeats(
 }
 
 /**
- * Betalte ekstra pladser, mens et køb gøres færdigt: pladser, et nyere pladskøb
- * har afløst, kan endnu løbe, fordi de først opsiges bagefter. De tælles ikke.
- * Med `beforePlan` tælles også dem, en ny plan har afløst.
- */
-export function paidSeatTotal(
-  subs: AluntaSubscription[],
-  { beforePlan = false }: { beforePlan?: boolean } = {},
-): number {
-  const current = subs.filter((s) => replacedBy(subs, s.uuid) !== "seats");
-  return paidExtraSeats(beforePlan ? current.filter(isSeats) : current);
-}
-
-/**
- * Andre konti med samme ejer eller samme Alunta-kunde: deres abonnementer må
- * ikke røres herfra. Med `found` også dem, der er koblet til et af de fundne
- * abonnementer, selv om kunden mangler på deres række.
- */
-function loadOtherAccounts(
-  db: Db,
-  owner: SeatAddOnOwner,
-  found: AluntaSubscription[] = [],
-) {
-  return db.query.subscriptions.findMany({
-    where: and(
-      ne(subscriptions.id, owner.id),
-      isNotNull(subscriptions.aluntaSubscriptionId),
-      or(
-        eq(subscriptions.userId, owner.userId),
-        owner.aluntaCustomerId
-          ? eq(subscriptions.aluntaCustomerId, owner.aluntaCustomerId)
-          : undefined,
-        found.length > 0
-          ? inArray(
-              subscriptions.aluntaSubscriptionId,
-              found.map((s) => s.uuid),
-            )
-          : undefined,
-      ),
-    ),
-    columns: {
-      aluntaSubscriptionId: true,
-      aluntaCustomerId: true,
-      organizationId: true,
-    },
-  });
-}
-
-type OtherAccounts = Awaited<ReturnType<typeof loadOtherAccounts>>;
-
-/**
- * Hvem abonnementet er oprettet til. Kundens id hos Alunta peger på én
- * organisation, men kunden kan være delt. Så siger det intet om, hvis det er.
- */
-function externalIdOf(
-  sub: AluntaSubscription,
-  others: OtherAccounts,
-): string | null {
-  const customerShared = others.some(
-    (o) => !o.aluntaCustomerId || o.aluntaCustomerId === sub.customer?.uuid,
-  );
-  return (
-    sub.external_customer_id ||
-    (customerShared ? null : sub.customer?.external_customer_id) ||
-    null
-  );
-}
-
-/**
- * Kundens egne abonnementer, også planer, som et nyt køb må afløse. Samme
- * ejerregel som loadSeatAddOns: deles Alunta-kunden med en anden konto, er kun
- * organisationens eget id og vores egne koblinger bevis. Rækker i samme
- * organisation er samme konto. `unsure` er dem, vi ikke kan placere. De må
- * aldrig afløses, og kalderen afviser ikke købet for deres skyld.
- */
-export async function loadOwnSubscriptions(
-  db: Db,
-  owner: SeatAddOnOwner,
-): Promise<{ own: AluntaSubscription[]; unsure: AluntaSubscription[] }> {
-  const all = await alunta.subscriptions.listAllForCustomer(
-    [owner.organizationId, owner.userId],
-    owner.aluntaCustomerId,
-  );
-  const accounts = await loadOtherAccounts(db, owner, all);
-  const sameAccount = (o: OtherAccounts[number]) =>
-    o.organizationId !== null && o.organizationId === owner.organizationId;
-  const others = accounts.filter((o) => !sameAccount(o));
-  const linked = (list: OtherAccounts, uuid: string) =>
-    list.some((o) => o.aluntaSubscriptionId === uuid);
-  const own: AluntaSubscription[] = [];
-  const unsure: AluntaSubscription[] = [];
-  for (const sub of all) {
-    if (
-      sub.uuid === owner.aluntaSubscriptionId ||
-      linked(accounts.filter(sameAccount), sub.uuid)
-    ) {
-      own.push(sub);
-      continue;
-    }
-    if (linked(others, sub.uuid)) continue;
-    const externalId = externalIdOf(sub, others);
-    const isOwnAccount = externalId === (owner.organizationId ?? owner.userId);
-    // En anden kendt organisations.
-    if (
-      !isOwnAccount &&
-      externalId &&
-      others.some((o) => o.organizationId === externalId)
-    ) {
-      continue;
-    }
-    const isOwn =
-      isOwnAccount ||
-      (others.length === 0 &&
-        (externalId === null || externalId === owner.userId));
-    (isOwn ? own : unsure).push(sub);
-  }
-  return { own, unsure };
-}
-
-/**
  * Slå kundens pladsabonnementer op hos Alunta. Kaster, hvis opslaget fejler:
  * kalderen må aldrig gå ud fra, at der ingen er.
  */
@@ -325,12 +138,29 @@ export async function loadSeatAddOns(
     [owner.organizationId, owner.userId],
     owner.aluntaCustomerId,
   );
-  const others = await loadOtherAccounts(db, owner);
+  // Andre konti med samme ejer eller samme Alunta-kunde: deres abonnementer
+  // må ikke røres herfra.
+  const others = await db.query.subscriptions.findMany({
+    where: and(
+      ne(subscriptions.id, owner.id),
+      isNotNull(subscriptions.aluntaSubscriptionId),
+      or(
+        eq(subscriptions.userId, owner.userId),
+        owner.aluntaCustomerId
+          ? eq(subscriptions.aluntaCustomerId, owner.aluntaCustomerId)
+          : undefined,
+      ),
+    ),
+    columns: {
+      aluntaSubscriptionId: true,
+      aluntaCustomerId: true,
+      organizationId: true,
+    },
+  });
   const linkedElsewhere = new Set(others.map((o) => o.aluntaSubscriptionId));
   const otherOrgs = new Set(others.map((o) => o.organizationId));
 
   const result: SeatAddOns = {
-    own: [],
     renewing: [],
     ending: [],
     ended: [],
@@ -338,15 +168,19 @@ export async function loadSeatAddOns(
     unclearEnding: [],
     plan: all.find((s) => s.uuid === owner.aluntaSubscriptionId) ?? null,
     all,
-    shared: others.length > 0,
   };
   for (const sub of all) {
-    if (sub.uuid === owner.aluntaSubscriptionId) {
-      if (isSeats(sub)) result.own.push(sub);
-      continue;
-    }
+    if (sub.uuid === owner.aluntaSubscriptionId) continue;
     if (linkedElsewhere.has(sub.uuid)) continue;
-    const externalId = externalIdOf(sub, others);
+    // Kundens id hos Alunta peger på én organisation, men kunden kan være delt.
+    // Så siger det intet om, hvis pladserne er.
+    const customerShared = others.some(
+      (o) => !o.aluntaCustomerId || o.aluntaCustomerId === sub.customer?.uuid,
+    );
+    const externalId =
+      sub.external_customer_id ||
+      (customerShared ? null : sub.customer?.external_customer_id) ||
+      null;
     const isOwnOrg = externalId === (owner.organizationId ?? owner.userId);
     if (!isOwnOrg && externalId && otherOrgs.has(externalId)) continue;
     // Bruger-id'et og Alunta-kunden kan dække flere organisationer. Så er kun
@@ -357,7 +191,6 @@ export async function loadSeatAddOns(
         others.length === 0);
     const live = isLiveAluntaStatus(sub.status);
     if (own && isSeats(sub)) {
-      result.own.push(sub);
       if (live) result.renewing.push(sub);
       else if (isPaidEnding(sub, now)) result.ending.push(sub);
       else if (hasEnded(sub, now)) result.ended.push(sub);
@@ -371,91 +204,13 @@ export async function loadSeatAddOns(
   return result;
 }
 
-/**
- * Løber pladser igen, efter at et betalt køb har afløst dem, betaler kunden for
- * begge dele. Det kan ske, når en genoptagelse lander sent, eller når webhooken
- * for købet ikke kunne opsige dem. Kun købets egen udtrykkelige henvisning
- * tæller, og kun når begge abonnementer uden tvivl er denne kundes. Ellers får
- * admin besked, og intet røres. Hører det ene til en anden kendt organisation,
- * kan begge løbe med rette, og så er der intet at melde. Kaster, hvis opslaget
- * fejler. `report` får det, der også meldes næste gang, hvis intet er ændret.
- */
-export async function stopReplacedSeats(
-  db: Db,
-  owner: SeatAddOnOwner,
-  report: (
-    ...alarm: Parameters<typeof alarmSeatAddOns>
-  ) => unknown = alarmSeatAddOns,
-): Promise<string[]> {
-  const addOns = await loadSeatAddOns(db, owner);
-  const stopped: string[] = [];
-  const running = addOns.all.filter(
-    (s) => isSeats(s) && isLiveAluntaStatus(s.status),
-  );
-  for (const seat of running) {
-    const purchase = purchaseReplacing(addOns, seat.uuid);
-    if (!purchase) continue;
-    const ownOrUnclear = [...addOns.renewing, ...addOns.unclear, addOns.plan];
-    if ([seat, purchase].some((s) => !ownOrUnclear.includes(s))) continue;
-    const own = (s: AluntaSubscription) =>
-      s.uuid === addOns.plan?.uuid ||
-      addOns.renewing.some((r) => r.uuid === s.uuid);
-    const sure =
-      !addOns.shared &&
-      // En prøveperiode er ikke betalt endnu, og et køb med slutdato løber ud.
-      runsWithoutEnd(purchase) &&
-      !purchase.trial?.is_active &&
-      seat.uuid !== addOns.plan?.uuid &&
-      own(seat) &&
-      own(purchase) &&
-      !names(seat, purchase.uuid);
-    if (!sure) {
-      await report(
-        owner,
-        "To abonnementer løber, selv om det ene nævner det andet som erstattet. Det er ikke entydigt, hvis de er, så intet er opsagt. Tjek, at kunden ikke betaler for begge dele.",
-        [seat.uuid, purchase.uuid],
-      );
-      continue;
-    }
-    if (!automaticSeatStopsEnabled()) {
-      await report(
-        owner,
-        "Ekstra pladser løber, selv om et betalt køb har erstattet dem. Automatisk stop er slukket, så intet er opsagt. Tjek, at kunden ikke betaler for begge dele.",
-        [seat.uuid, purchase.uuid],
-      );
-      continue;
-    }
-    try {
-      await cancelUnlessEnding(seat.uuid);
-    } catch (err) {
-      await report(
-        owner,
-        "Ekstra pladser løber, selv om et betalt køb har erstattet dem, og de kunne ikke opsiges. Den daglige afstemning prøver igen.",
-        [seat.uuid, purchase.uuid],
-        err,
-      );
-      continue;
-    }
-    stopped.push(seat.uuid);
-    await alarmSeatAddOns(
-      owner,
-      "Ekstra pladser løb, selv om et betalt køb har erstattet dem. De er opsagt nu. Vurdér, om kunden har betalt for begge dele og skal have penge tilbage.",
-      [seat.uuid, purchase.uuid],
-    );
-  }
-  return stopped;
-}
-
-/**
- * Alarm uden persondata: kun id'er og hvad der er sket. Falsk, når beskeden til
- * admin ikke kunne sendes.
- */
+/** Alarm uden persondata: kun id'er og hvad der er sket. */
 export async function alarmSeatAddOns(
   owner: Pick<SeatAddOnOwner, "id">,
   message: string,
   subUuids: string[],
   error?: unknown,
-): Promise<boolean> {
+): Promise<void> {
   const ids = subUuids.length > 0 ? ` Alunta: ${subUuids.join(", ")}.` : "";
   const reason = `${message} Række: ${owner.id}.${ids}`;
   console.error(`[Seat add-ons] ${reason}`);
@@ -464,94 +219,10 @@ export async function alarmSeatAddOns(
     extra: { subscriptionRowId: owner.id, subUuids, message },
   });
   try {
-    return await notifyAdmin("subscription_mismatch", { reason });
+    await notifyAdmin("subscription_mismatch", { reason });
   } catch {
     console.error("[Seat add-ons] Admin-beskeden kunne ikke sendes");
-    return false;
   }
-}
-
-/**
- * Pladserne, hvis antal følger brugen: dem med det højeste antal blandt alt på
- * Alunta-kunden, også når ejeren er uklar. Et andet valg ville hæve antallet på
- * ét abonnement, mens kunden betaler for tomme pladser på et andet. Hører de til
- * en anden kendt organisation, ændres intet.
- */
-export function seatsToAdjust(addOns: SeatAddOns): AluntaSubscription | null {
-  const seats = pickSeatsSubToExpand(addOns.all);
-  const known = [...addOns.renewing, ...addOns.unclear, addOns.plan];
-  return seats && known.some((s) => s?.uuid === seats.uuid) ? seats : null;
-}
-
-/**
- * Har købet erstattet andre pladser? Kan listen ikke læses, siges ja: så hæves
- * antallet ikke af sig selv, før det vides.
- */
-function replacedOthers(sub: AluntaSubscription): boolean {
-  const list = replaces(sub);
-  return list ? list.length > 0 : !!sub.metadata?.seats_replacement;
-}
-
-export interface BoughtSeats {
-  /** Alt, kunden betaler for, uden pladser, et løbende køb har erstattet. */
-  paid: number;
-  /** Et løbende køb har erstattet `seats`, så de hæves aldrig. */
-  replaced: boolean;
-}
-
-/**
- * Har kunden selv valgt antallet i et køb, der erstattede andre pladser? Så
- * hæves `seats` kun af et nyt køb eller en invitation, hvor prisen er vist,
- * aldrig af sig selv. Det gælder alle kundens pladser, også hvis der løber
- * andre ved siden af. Null, når antallet følger brugen.
- */
-export function boughtSeats(
-  addOns: SeatAddOns,
-  seats: AluntaSubscription,
-): BoughtSeats | null {
-  const running = [
-    ...addOns.renewing,
-    ...addOns.unclear,
-    ...(addOns.plan ? [addOns.plan] : []),
-  ].filter(
-    (s) => s.uuid !== seats.uuid && isSeats(s) && isLiveAluntaStatus(s.status),
-  );
-  const paid = [seats, ...running].filter(
-    (s) => !purchaseReplacing(addOns, s.uuid),
-  );
-  const replaced = !paid.includes(seats);
-  if (!replaced && !paid.some(replacedOthers)) return null;
-  return { paid: sumQuantity(paid), replaced };
-}
-
-/**
- * Fornyes der allerede præcis `quantity` pladser på samme pladsplan? Så ville et
- * nyt køb betale den samme periode én gang til. Er købet betalt, men Aluntas
- * besked ikke behandlet endnu, løber de gamle pladser stadig; de tælles ikke med.
- * Har kunden stoppet pladserne, og mangler stoppet at lande, fortsætter de ikke,
- * og så er svaret nej. `own` er de abonnementer, købet må afløse, så det, der
- * afløses, og det, der tælles, altid er det samme. Kaster, hvis opslaget fejler.
- */
-export async function alreadyRenews(
-  db: Db,
-  own: AluntaSubscription[],
-  wanted: { planId: string; quantity: number },
-): Promise<boolean> {
-  const live = own.filter((s) => isLiveAluntaStatus(s.status));
-  const current = live.filter(
-    (s) => isSeats(s) && !live.some((p) => names(p, s.uuid)),
-  );
-  if (
-    current.some((s) => s.plan?.uuid !== wanted.planId) ||
-    sumQuantity(current) !== wanted.quantity
-  ) {
-    return false;
-  }
-  const stops = await loadPendingStops(
-    db,
-    current.map((s) => s.uuid),
-  );
-  return stops.length === 0;
 }
 
 export type CancelPlanResult =
@@ -561,8 +232,6 @@ export type CancelPlanResult =
       needsReview: boolean;
       /** Pladserne kunne ikke kontrolleres efter opsigelsen af planen. */
       seatsUnconfirmed: boolean;
-      /** Pladserne er ikke stoppet endnu. Valget er gemt, og vi gør det færdigt. */
-      seatsStopping: boolean;
       /** Planen, som Alunta har den efter opsigelsen. */
       plan: AluntaSubscription | null;
     };
@@ -576,121 +245,16 @@ async function rememberStop(
   owner: SeatAddOnOwner,
   seat: AluntaSubscription,
   withPlan: boolean,
-  auto = false,
 ): Promise<void> {
-  const planUuid = owner.aluntaSubscriptionId;
-  if (!planUuid) return;
+  if (!owner.aluntaSubscriptionId) return;
   try {
-    if (auto && seat.end_date) {
-      const endsAt = new Date(seat.end_date);
-      await recordEmptySeatStop(db, owner, planUuid, seat.uuid, endsAt, true);
-      return;
-    }
-    if (await recordSeatStop(db, owner, planUuid, seat, withPlan)) {
-      await alarmLateStop(seat.uuid);
-    }
+    await recordSeatStop(db, owner, owner.aluntaSubscriptionId, seat, withPlan);
   } catch (err) {
     captureRouteError(err, {
       route: "billing/seat-addons",
       extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
     });
   }
-}
-
-/**
- * Kunden har selv stoppet. Tomme pladser, vi nåede at stoppe først, må så heller
- * ikke fortsætte af sig selv. En fejl må ikke vælte opsigelsen, så admin får
- * besked i stedet. Falsk, når valget ikke blev gemt.
- */
-async function keepAllStopped(
-  db: WriteDb,
-  owner: SeatAddOnOwner,
-): Promise<boolean> {
-  if (!owner.aluntaSubscriptionId) return true;
-  try {
-    await leaveEmptySeatsStopped(db, owner.aluntaSubscriptionId);
-    return true;
-  } catch (err) {
-    await alarmSeatAddOns(
-      owner,
-      "Kunden har opsagt, men det kunne ikke gemmes, at tomme pladser, vi selv har stoppet, ikke må fortsætte. Bruges de igen, kan de blive fornyet.",
-      [owner.aluntaSubscriptionId],
-      err,
-    );
-    return false;
-  }
-}
-
-/**
- * Er der pladser, vi var ved at genoptage, da kunden stoppede dem? Så viser et
- * opslag hos Alunta ikke, hvordan det ender: genoptagelsen kan lande bagefter.
- */
-async function resumeUnderway(
-  db: WriteDb,
-  owner: SeatAddOnOwner,
-): Promise<boolean> {
-  const now = Date.now();
-  const stops = await loadSeatStops(db, owner.aluntaSubscriptionId);
-  return [...stops.values()].some(
-    (s) => s.resuming && now - s.savedAt.getTime() < UNSETTLED_MS,
-  );
-}
-
-/**
- * Gør kundens stop færdigt, når pladserne blev stoppet, mens vi genoptog dem.
- * resumeSeats gør det selv, men svaret kan gå tabt, eller stoppet kan fejle. Så
- * gør beskeden om genoptagelsen eller den daglige afstemning det her. `seat` er
- * et frisk opslag. Falsk, når genoptagelsen stadig kan lande. Kaster, hvis
- * pladserne ikke kunne stoppes; så prøves der igen.
- */
-export async function finishPendingStop(
-  db: WriteDb,
-  stop: PendingStop,
-  seat: AluntaSubscription,
-): Promise<boolean> {
-  if (isUnderCancellation(seat) || hasEnded(seat)) {
-    if (Date.now() - stop.since.getTime() < UNSETTLED_MS) return false;
-    await settleStop(db, stop.seatUuid, seat.end_date);
-    return true;
-  }
-  const stopped = await cancelUnlessEnding(stop.seatUuid);
-  await settleStop(db, stop.seatUuid, stopped.end_date);
-  // Trykkede kunden "Behold pladserne" imens, løber de videre.
-  if (await wantsToKeep(db, stop.seatUuid)) {
-    await resumeUnlessLive(stop.seatUuid);
-  }
-  return true;
-}
-
-async function settleStop(
-  db: WriteDb,
-  seatUuid: string,
-  endDate: string | null,
-): Promise<void> {
-  if (await settleAutoResume(db, seatUuid, endDate)) {
-    await alarmLateStop(seatUuid);
-  }
-}
-
-/** Kunden er opkrævet for en periode, som et rettidigt stop havde undgået. */
-async function alarmLateStop(seatUuid: string): Promise<void> {
-  await alarmSeatAddOns(
-    { id: "se Alunta" },
-    "Kundens ekstra pladser er stoppet, men de blev fornyet én gang, efter at kunden havde stoppet dem. Vurdér, om perioden skal betales tilbage. Kunden kan se det på abonnementssiden.",
-    [seatUuid],
-  );
-}
-
-export async function alarmPendingStop(
-  stop: PendingStop,
-  error: unknown,
-): Promise<void> {
-  await alarmSeatAddOns(
-    { id: "se Alunta" },
-    'Kunden har stoppet eller erstattet sine ekstra pladser, men de kunne ikke stoppes hos Alunta endnu og kan blive fornyet. Den daglige afstemning prøver igen, indtil det lykkes. Genoptag dem ikke direkte hos Alunta imens, for så bliver de stoppet igen. Vil kunden beholde dem, så vent, til stoppet er gennemført. Derefter kan kunden vælge "Behold pladserne" på abonnementssiden.',
-    [stop.seatUuid],
-    error,
-  );
 }
 
 /**
@@ -771,40 +335,15 @@ async function stopSeatsAfterPlan(
 }
 
 /**
- * Kunden opsiger planen og dens ekstra pladser. Valget gemmes først, så tomme
- * pladser, vi selv har stoppet, ikke fortsætter. Det gentages til sidst, for vi
- * kan have stoppet dem imens. Opsigelsen bekræftes ikke, når valget ikke er
- * gemt. Er pladserne ved at blive genoptaget, gør vi selv stoppet færdigt, og
- * kunden får at vide, at det er i gang (`seatsStopping`).
- */
-export async function cancelPlanAndSeats(
-  db: WriteDb,
-  owner: SeatAddOnOwner,
-  /** Null, når kun pladserne skal stoppes. */
-  planUuid: string | null,
-): Promise<CancelPlanResult> {
-  await keepAllStopped(db, owner);
-  const result = await cancelAtAlunta(db, owner, planUuid);
-  const saved = await keepAllStopped(db, owner);
-  if (!result.ok) return result;
-  if (saved) {
-    const underway = await resumeUnderway(db, owner).catch(() => true);
-    return { ...result, seatsStopping: result.seatsStopping || underway };
-  }
-  return planUuid
-    ? { ...result, seatsUnconfirmed: true }
-    : { ok: false, failed: "seats", seatsStopped: 0 };
-}
-
-/**
  * Opsig planen og dens ekstra pladser. Pladserne først: fejler de, er planen
  * urørt, og kunden kan prøve igen med samme knap. Omvendt ville pladserne
  * blive trukket videre bag en plan, der ser opsagt ud. Det, der allerede er
  * opsagt, springes over, så et nyt forsøg kun gør resten færdigt.
  */
-async function cancelAtAlunta(
+export async function cancelPlanAndSeats(
   db: WriteDb,
   owner: SeatAddOnOwner,
+  /** Null, når kun pladserne skal stoppes. */
   planUuid: string | null,
 ): Promise<CancelPlanResult> {
   let addOns: SeatAddOns;
@@ -823,23 +362,12 @@ async function cancelAtAlunta(
   const withPlan = planUuid !== null && isLiveAluntaStatus(addOns.plan?.status);
   const failed: string[] = [];
   let failure: unknown;
-  let seatsStopping = false;
   for (const sub of addOns.renewing) {
     try {
       await cancelUnlessEnding(sub.uuid, (stopped) =>
         rememberStop(db, owner, stopped, withPlan),
       );
     } catch (err) {
-      // Er stoppet allerede gemt som ventende, prøver vi selv igen. Planen
-      // opsiges stadig først, når pladserne er stoppet.
-      const [pending] = planUuid
-        ? []
-        : await loadPendingStops(db, [sub.uuid]).catch(() => []);
-      if (pending) {
-        seatsStopping = true;
-        await alarmPendingStop(pending, err);
-        continue;
-      }
       failed.push(sub.uuid);
       failure = err;
     }
@@ -908,7 +436,6 @@ async function cancelAtAlunta(
     ok: true,
     needsReview: addOns.unclear.length > 0,
     seatsUnconfirmed,
-    seatsStopping,
     plan,
   };
 }
@@ -920,31 +447,18 @@ async function cancelAtAlunta(
  * - det er ikke erstattet ifølge noget af kundens abonnementer
  * - det hører til samme plantype som planen
  * - kunden stoppede det selv her i appen, og slutdatoen er den samme. Skal det
- *   følge planen, er det desuden opsagt sammen med den. Med `auto` gælder det
- *   omvendt kun pladser, vi selv stoppede, fordi de var tomme, og hvor Alunta
- *   har bekræftet det over for os.
- *
- * Med `auto` tæller et påbegyndt, ubetalt køb ikke: bliver det betalt, stopper
- * webhooken de pladser, det erstatter.
+ *   følge planen, er det desuden opsagt sammen med den.
  */
 export function resumableSeats(
   addOns: SeatAddOns,
   stops: SeatStops,
-  { withPlan, auto = false }: { withPlan: boolean; auto?: boolean },
+  { withPlan }: { withPlan: boolean },
 ): AluntaSubscription | null {
-  const counts = (s: AluntaSubscription) => !(auto && isPending(s));
-  if (
-    addOns.renewing.length > 0 ||
-    addOns.unclear.some((s) => isSeats(s) && counts(s))
-  ) {
-    return null;
-  }
-  const replaced = replacedUuids(addOns.all.filter(counts));
+  if (addOns.renewing.length > 0 || addOns.unclear.some(isSeats)) return null;
+  const replaced = replacedUuids(addOns.all);
   const [seat, ...rest] = addOns.ending.filter((s) => !replaced.has(s.uuid));
   if (!seat || rest.length > 0) return null;
   if (seat.end_reason === "customer_cancellation") return null;
-  const paid = addOns.all.filter((s) => !isPending(s));
-  if (mustStayStopped(paid).has(seat.uuid)) return null;
   if (
     !addOns.plan ||
     resolveAluntaPlanTier(seat.plan?.uuid) !==
@@ -953,9 +467,7 @@ export function resumableSeats(
     return null;
   }
   const stop = stops.get(seat.uuid);
-  if (!stop?.confirmed || stop.auto !== auto || (withPlan && !stop.withPlan)) {
-    return null;
-  }
+  if (!stop || (withPlan && !stop.withPlan)) return null;
   const drift = Math.abs(
     stop.endsAt.getTime() - (toDate(seat.end_date)?.getTime() ?? 0),
   );
@@ -963,12 +475,12 @@ export function resumableSeats(
 }
 
 /** Sporene læses først: et samtidigt klik må ikke nå at rydde dem imellem. */
-export async function loadWithStops(db: Db, owner: SeatAddOnOwner) {
+async function loadWithStops(db: Db, owner: SeatAddOnOwner) {
   const stops = await loadSeatStops(db, owner.aluntaSubscriptionId);
   return { stops, addOns: await loadSeatAddOns(db, owner) };
 }
 
-export async function resumeUnlessLive(uuid: string): Promise<void> {
+async function resumeUnlessLive(uuid: string): Promise<void> {
   try {
     await alunta.subscriptions.resume(uuid);
   } catch (err) {
@@ -982,8 +494,8 @@ type ResumeSeatsResult =
   | "resumed"
   /** Planen løber, men pladserne er ikke bekræftet genoptaget. */
   | "failed"
-  /** Kunden har opsagt planen eller pladserne imens. De er stoppet igen. */
-  | "ended"
+  /** Planen er opsagt imens. Pladserne er stoppet igen. */
+  | "plan_ended"
   /** Planen kunne ikke læses. Pladserne er stoppet igen. */
   | "plan_unknown"
   /** Pladserne kunne ikke stoppes igen. */
@@ -992,20 +504,14 @@ type ResumeSeatsResult =
 /**
  * Genoptag ét tilkøb, og ryd sporet, når det løber igen. Planen læses altid
  * bagefter, også når genoptagelsen fejler: er den opsagt imens, stoppes
- * pladserne igen (se stopSeatsAfterPlan). `stop` er det spor, de så får igen.
- *
- * Med `auto` er det os, der genoptager, og kundens eget stop vinder: sporet
- * læses igen bagefter. Kalderen har sagt til med claimAutoResume. Ellers er det
- * kunden, der har valgt at beholde pladserne, og det gemmes.
+ * pladserne igen (se stopSeatsAfterPlan).
  */
-export async function resumeSeats(
+async function resumeSeats(
   db: WriteDb,
   owner: SeatAddOnOwner,
   seat: AluntaSubscription,
   planUuid: string,
-  stop: Pick<SeatStop, "withPlan" | "auto">,
-  /** Lige før pladserne og sporene blev slået op. */
-  before: Date,
+  withPlan: boolean,
 ): Promise<ResumeSeatsResult> {
   let resumeError: unknown;
   try {
@@ -1013,18 +519,6 @@ export async function resumeSeats(
   } catch (err) {
     resumeError = err ?? new Error("Genoptagelsen fejlede");
   }
-  // Uden et klart svar kan genoptagelsen stadig lande. Så bliver mærket stående.
-  const settle = async (endDate: string | null) => {
-    const refused =
-      resumeError instanceof AluntaApiError && resumeError.status < 500;
-    if (!stop.auto || (resumeError && !refused)) return;
-    await settleStop(db, seat.uuid, endDate).catch((err) =>
-      captureRouteError(err, {
-        route: "billing/seat-addons",
-        extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
-      }),
-    );
-  };
   let planRuns = false;
   let readError: unknown;
   try {
@@ -1034,10 +528,9 @@ export async function resumeSeats(
     readError = err ?? new Error("Planen kunne ikke læses");
   }
   if (!planRuns) {
-    let stopped: AluntaSubscription;
     try {
-      stopped = await cancelUnlessEnding(seat.uuid, (after) =>
-        rememberStop(db, owner, after, stop.withPlan, stop.auto),
+      await cancelUnlessEnding(seat.uuid, (stopped) =>
+        rememberStop(db, owner, stopped, withPlan),
       );
     } catch (err) {
       await alarmSeatAddOns(
@@ -1048,8 +541,7 @@ export async function resumeSeats(
       );
       return "may_renew";
     }
-    await settle(stopped.end_date);
-    if (!readError) return "ended";
+    if (!readError) return "plan_ended";
     await alarmSeatAddOns(
       owner,
       "Planen kunne ikke læses, efter at dens ekstra pladser blev genoptaget. Pladserne er stoppet igen.",
@@ -1058,48 +550,7 @@ export async function resumeSeats(
     );
     return "plan_unknown";
   }
-  if (stop.auto) {
-    let customer = true;
-    try {
-      customer = resumeError
-        ? await stoppedByCustomer(db, planUuid, seat.uuid)
-        : await finishAutoResume(db, planUuid, seat.uuid);
-    } catch (err) {
-      // Uden sporet ved vi ikke, om kunden har stoppet dem. Er sporet vores,
-      // prøver den daglige afstemning igen.
-      captureRouteError(err, {
-        route: "billing/seat-addons",
-        extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
-      });
-    }
-    if (customer) {
-      let stopped: AluntaSubscription;
-      try {
-        // Er sporet stadig vores, hører det nu til den nye opsigelse.
-        stopped = await cancelUnlessEnding(seat.uuid, async (after) => {
-          await confirmEmptySeatStop(db, seat.uuid, after.end_date).catch(
-            (err) =>
-              captureRouteError(err, {
-                route: "billing/seat-addons",
-                extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
-              }),
-          );
-        });
-      } catch (err) {
-        await alarmSeatAddOns(
-          owner,
-          "Kunden har stoppet eller erstattet sine ekstra pladser, mens vi genoptog dem, og de kunne ikke stoppes igen. Den daglige afstemning prøver igen. Genoptag dem ikke direkte hos Alunta imens, for så bliver de stoppet igen.",
-          [seat.uuid],
-          err,
-        );
-        return "may_renew";
-      }
-      await settle(stopped.end_date);
-      return "ended";
-    }
-  }
   if (resumeError) {
-    await settle(seat.end_date);
     await alarmSeatAddOns(
       owner,
       "Planen løber, men det er ikke bekræftet, at dens ekstra pladser er genoptaget.",
@@ -1108,63 +559,15 @@ export async function resumeSeats(
     );
     return "failed";
   }
-  if (stop.auto) return "resumed";
-  if (!(await rememberKeep(db, owner, seat.uuid, before))) return "failed";
-  // Et nyere stop, eller et køb, der har erstattet pladserne, vinder. Betales
-  // der efter opslaget her, ser købets webhook selv, at pladserne løber.
   try {
-    if (
-      !(await stoppedByCustomer(db, planUuid, seat.uuid)) &&
-      !purchaseReplacing(await loadSeatAddOns(db, owner), seat.uuid)
-    ) {
-      return "resumed";
-    }
-    await cancelUnlessEnding(seat.uuid);
-    return "ended";
+    await clearSeatStop(db, seat.uuid);
   } catch (err) {
-    await alarmSeatAddOns(
-      owner,
-      "Kunden har genoptaget sine ekstra pladser, og det er ikke bekræftet, om de er stoppet eller erstattet imens. Tjek, at kunden ikke betaler for begge dele.",
-      [seat.uuid],
-      err,
-    );
-    return "may_renew";
+    captureRouteError(err, {
+      route: "billing/seat-addons",
+      extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
+    });
   }
-}
-
-/**
- * Gem, at kunden vil beholde pladserne, så de ikke stoppes, fordi de er tomme.
- * Falsk, når det ikke kunne gemmes.
- */
-async function rememberKeep(
-  db: WriteDb,
-  owner: SeatAddOnOwner,
-  seatUuid: string,
-  before: Date,
-): Promise<boolean> {
-  if (!owner.aluntaSubscriptionId) return true;
-  try {
-    await recordKeepSeats(
-      db,
-      owner,
-      owner.aluntaSubscriptionId,
-      seatUuid,
-      before,
-    );
-    return true;
-  } catch (err) {
-    await alarmSeatAddOns(
-      owner,
-      `Kundens ekstra pladser fortsætter, men det kunne ikke gemmes, at kunden vil beholde dem.${
-        automaticSeatStopsEnabled()
-          ? " Er de tomme, bliver fornyelsen stoppet igen."
-          : ""
-      }`,
-      [seatUuid],
-      err,
-    );
-    return false;
-  }
+  return "resumed";
 }
 
 export type ReactivatePlanResult =
@@ -1172,8 +575,6 @@ export type ReactivatePlanResult =
       ok: false;
       /** Pladserne kan blive fornyet, selv om planen ikke løber. */
       seatsMayRenew: boolean;
-      /** Valget om pladserne blev ikke gemt, så intet er ændret hos Alunta. */
-      notSaved?: true;
     }
   | {
       ok: true;
@@ -1197,21 +598,7 @@ export async function reactivatePlanAndSeats(
   canceledAt: Date | null,
   { includeSeats }: { includeSeats: boolean },
 ): Promise<ReactivatePlanResult> {
-  // Først, og uafhængigt af Alunta: ellers kunne den daglige afstemning forny
-  // pladser, kunden har fået at vide ikke følger med.
-  try {
-    await leaveEmptySeatsStopped(db, planUuid);
-  } catch (err) {
-    await alarmSeatAddOns(
-      owner,
-      "Planen er ikke genoptaget, fordi det ikke kunne gemmes, at dens tomme pladser ikke følger med. Intet er ændret.",
-      [planUuid],
-      err,
-    );
-    return { ok: false, seatsMayRenew: false, notSaved: true };
-  }
   let loaded: Awaited<ReturnType<typeof loadWithStops>> | null = null;
-  const before = new Date();
   try {
     loaded = await loadWithStops(db, owner);
   } catch (err) {
@@ -1242,14 +629,7 @@ export async function reactivatePlanAndSeats(
     ? resumableSeats(addOns, stops, { withPlan: true })
     : null;
   const resumed = seat
-    ? await resumeSeats(
-        db,
-        owner,
-        seat,
-        planUuid,
-        { withPlan: true, auto: false },
-        before,
-      )
+    ? await resumeSeats(db, owner, seat, planUuid, true)
     : null;
   if (resumed && resumed !== "resumed" && resumed !== "failed") {
     return { ok: false, seatsMayRenew: resumed === "may_renew" };
@@ -1272,62 +652,17 @@ export async function keepSeats(
   db: WriteDb,
   owner: SeatAddOnOwner,
 ): Promise<KeepSeatsResult> {
-  const before = new Date();
   const { addOns, stops } = await loadWithStops(db, owner);
   const { plan } = addOns;
   if (!plan || !isLiveAluntaStatus(plan.status)) return "not_allowed";
-  // Et dobbeltklik, eller et nyt forsøg, fordi valget ikke blev gemt. Pladser,
-  // et køb har erstattet, er kun ikke stoppet endnu.
+  // Et dobbeltklik: pladserne løber allerede igen.
   if (addOns.renewing.length > 0 && endingSeats(addOns).length === 0) {
-    const kept = addOns.renewing.filter(
-      (s) => !purchaseReplacing(addOns, s.uuid),
-    );
-    const saved = await Promise.all(
-      kept.map((s) => rememberKeep(db, owner, s.uuid, before)),
-    );
-    if (kept.length === 0) return "ended";
-    return saved.every(Boolean) ? "resumed" : "failed";
+    return "resumed";
   }
   const seat = resumableSeats(addOns, stops, { withPlan: false });
   if (!seat) return "not_allowed";
   const withPlan = stops.get(seat.uuid)?.withPlan ?? false;
-  return resumeSeats(
-    db,
-    owner,
-    seat,
-    plan.uuid,
-    { withPlan, auto: false },
-    before,
-  );
-}
-
-/**
- * Kunden valgte at beholde pladserne, mens vi stoppede dem, så de løber videre,
- * medmindre et betalt køb har erstattet dem. Betales der efter det sidste
- * opslag, ser købets webhook selv, at de løber. Fejler det første opslag,
- * genoptages de alligevel: har et køb erstattet dem, stopper den daglige
- * afstemning dem, men ingen ville genoptage dem senere.
- */
-export async function resumeKeptSeats(
-  db: WriteDb,
-  owner: SeatAddOnOwner,
-  seatUuid: string,
-): Promise<void> {
-  const replaced = async () =>
-    !!purchaseReplacing(await loadSeatAddOns(db, owner), seatUuid);
-  if (await replaced().catch(() => false)) return;
-  try {
-    await resumeUnlessLive(seatUuid);
-  } catch (err) {
-    await alarmSeatAddOns(
-      owner,
-      "Kunden vil beholde sine ekstra pladser, men det er ikke bekræftet, at de er genoptaget. Det prøves ikke igen af sig selv. Tjek dem hos Alunta.",
-      [seatUuid],
-      err,
-    );
-    return;
-  }
-  if (await replaced()) await cancelUnlessEnding(seatUuid);
+  return resumeSeats(db, owner, seat, plan.uuid, withPlan);
 }
 
 /** Pladser, der ikke følger med, når planen genoptages. */
@@ -1611,43 +946,11 @@ export interface EndingSeats extends SeatEnd {
 
 export interface SeatAddOnStatus {
   renewing: number;
-  /**
-   * Kunden har stoppet pladserne, og vi gør det færdigt: `underway`, mens det
-   * sker, og `delayed`, når de stadig fornyes. Null, når der intet venter.
-   */
-  stopping: "underway" | "delayed" | null;
-  /** Pladserne blev fornyet, efter at kunden stoppede dem. */
-  stoppedLate: boolean;
   ending: EndingSeats[];
   /** Pladser, "Behold pladserne" kan genoptage, mens planen løber. */
   resumable: number;
-  /** Vi stoppede dem, fordi de var tomme. De fortsætter selv, når de bruges. */
-  stoppedEmpty: boolean;
-  /**
-   * Antallet, kunden har købt, når det ikke hæves af sig selv (se
-   * boughtSeats). Null, når antallet følger brugen.
-   */
-  boughtQuantity: number | null;
   /** Hvad der sker med pladserne, hvis planen genaktiveres nu. */
   onReactivate: { continuing: SeatEnd | null; leftOut: SeatEnd[] };
-}
-
-/** Så længe får et stop, før siden siger, at det ikke er lykkedes endnu. */
-const STOP_DELAYED_MS = 2 * 60 * 1000;
-
-function pendingStopState(
-  addOns: SeatAddOns,
-  pending: PendingStop[],
-): SeatAddOnStatus["stopping"] {
-  const now = Date.now();
-  const states = pending.flatMap((stop): ("underway" | "delayed")[] => {
-    const age = now - stop.since.getTime();
-    const seat = addOns.all.find((s) => s.uuid === stop.seatUuid);
-    if (seat && (isUnderCancellation(seat) || hasEnded(seat)))
-      return age < UNSETTLED_MS ? ["underway"] : [];
-    return [age < STOP_DELAYED_MS ? "underway" : "delayed"];
-  });
-  return states.includes("delayed") ? "delayed" : (states[0] ?? null);
 }
 
 /** Pladsernes tilstand til abonnementssiden. */
@@ -1657,22 +960,10 @@ export async function seatAddOnStatus(
   canceledAt: Date | null,
 ): Promise<SeatAddOnStatus> {
   const { addOns, stops } = await loadWithStops(db, owner);
-  const pending = await loadPendingStops(
-    db,
-    addOns.all.map((s) => s.uuid),
-  );
-  const stopping = pendingStopState(addOns, pending);
   const keep = isLiveAluntaStatus(addOns.plan?.status)
     ? resumableSeats(addOns, stops, { withPlan: false })
     : null;
   const withPlan = resumableSeats(addOns, stops, { withPlan: true });
-  const empty = resumableSeats(addOns, stops, { withPlan: false, auto: true });
-  const emptyStop = empty && stops.get(empty.uuid);
-  // Kan loggen ikke læses, loves der ikke, at de fortsætter.
-  const stoppedEmpty =
-    !!emptyStop &&
-    (await isStillOurStop(empty.uuid, emptyStop).catch(() => false));
-  const adjusted = stopping ? null : seatsToAdjust(addOns);
   const ending = endingSeats(addOns);
   const { given, usable } =
     ending.length > 0
@@ -1680,24 +971,12 @@ export async function seatAddOnStatus(
       : { given: [], usable: null };
   return {
     renewing: sumQuantity(addOns.renewing),
-    stopping,
-    stoppedLate:
-      ending.some((s) => stops.get(s.uuid)?.late) ||
-      pending.some((p) =>
-        addOns.renewing.some(
-          (s) =>
-            s.uuid === p.seatUuid &&
-            renewedSince(p.endsAt, s.current_period_end as string | null),
-        ),
-      ),
     ending: ending.map((sub) => ({
       ...toSeatEnd(sub),
       paid:
         (usable ?? given).find((u) => u.uuid === sub.uuid)?.quantity ?? null,
     })),
-    resumable: keep && !stopping ? sumQuantity([keep]) : 0,
-    stoppedEmpty,
-    boughtQuantity: adjusted && (boughtSeats(addOns, adjusted)?.paid ?? null),
+    resumable: keep ? sumQuantity([keep]) : 0,
     onReactivate: {
       continuing: withPlan ? toSeatEnd(withPlan) : null,
       leftOut: seatsLeftOut(addOns, withPlan, canceledAt).map(toSeatEnd),

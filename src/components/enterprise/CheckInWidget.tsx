@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { COPENHAGEN_TZ } from "@/lib/time/copenhagen";
 import { trpc } from "@/providers/trpc-provider";
 import { useNumberFormat } from "./useNumberFormat";
 
@@ -47,12 +46,7 @@ export function CheckInWidget() {
       utils.enterprise.getCheckInStatus.invalidate();
       toast.success(t("checkedIn"));
     },
-    onError: (e) => {
-      void utils.enterprise.getCheckInStatus.invalidate();
-      // Allerede checket ind, fx i en anden fane: en besked, ikke en fejl
-      if (e.data?.code === "BAD_REQUEST") toast.info(e.message);
-      else toast.error(e.message || t("checkInFailed"));
-    },
+    onError: (e) => toast.error(e.message || t("checkInFailed")),
   });
 
   const checkOut = trpc.enterprise.checkOut.useMutation({
@@ -75,36 +69,11 @@ export function CheckInWidget() {
         );
         // Arbejdstidsregler (E11, #469) — check-ud blokeres aldrig, kun advarsel
         for (const w of result.complianceWarnings ?? []) toast.warning(w);
-      } else if (result.hoursNotRecorded) {
-        const date = new Date(result.checkedInAt).toLocaleDateString(
-          intlLocale,
-          {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-            timeZone: COPENHAGEN_TZ,
-          },
-        );
-        // Står, til den lukkes: dagen kan ikke ses i boksen bagefter
-        toast.warning(t("hoursNotRecorded", { date }), {
-          duration: Infinity,
-          closeButton: true,
-        });
       } else {
         toast.success(t("cancelled"));
       }
     },
-    onError: (e) => {
-      void utils.enterprise.getCheckInStatus.invalidate();
-      if (e.data?.code === "NOT_FOUND") {
-        // Allerede checket ud, fx i en anden fane: hent også timerne derfra
-        void utils.enterprise.getTimesheetWeek.invalidate();
-        void utils.enterprise.getBalance.invalidate();
-        toast.info(t("alreadyCheckedOut"));
-      } else {
-        toast.error(e.message || t("checkOutFailed"));
-      }
-    },
+    onError: (e) => toast.error(e.message || t("checkOutFailed")),
   });
 
   if (isLoading) {

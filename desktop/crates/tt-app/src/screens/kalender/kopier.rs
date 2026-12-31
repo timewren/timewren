@@ -7,16 +7,10 @@
 //! tidspunkt og længde), springes over. Så giver to tryk eller en kopiering
 //! efter en afbrudt kopiering ikke dobbelte poster. Hver post i målugen dækker
 //! kun én post fra ugen før, så to ens poster bliver til to.
-//!
-//! Går en af de to nætter hen over et skift til eller fra sommertid, er de
-//! samme klokkeslæt ikke lige lange. Kopien får længden på sin egen dag.
-//! Starter posten i timen, der ikke findes, når sommertiden begynder, rykkes
-//! den en time og beholder sin længde.
 
-use chrono::{Days, NaiveDate, NaiveTime, Timelike};
+use chrono::{Days, NaiveDate};
 
-use crate::backend::aktivitet::{local_minute, local_ts};
-use crate::backend::{Backend, DateRange, Entry, EntryInput, Result, real_span_minutes};
+use crate::backend::{Backend, DateRange, Entry, EntryInput, Result};
 
 /// Ugen før den uge, `week_start` (mandag) begynder.
 pub fn previous_week(week_start: NaiveDate) -> DateRange {
@@ -24,101 +18,45 @@ pub fn previous_week(week_start: NaiveDate) -> DateRange {
     DateRange { from, to: from + Days::new(6) }
 }
 
-/// `source` er længden på posten i ugen før. Den gælder også: tidligere fik
-/// kopien altid den, også hen over et skift.
-fn same(a: &EntryInput, source: u32, b: &Entry) -> bool {
+fn same(a: &EntryInput, b: &Entry) -> bool {
     a.date == b.date
         && a.customer_id == b.customer_id
         && a.project_id == b.project_id
         && a.description.trim() == b.description.trim()
         && a.start == b.start
-        && (a.minutes == b.minutes
-            || (a.end == b.end && (b.minutes == source || (follows_clock(a) && follows_clock(&input(b))))))
-}
-
-/// Er længden den mellem klokkeslættene, regnet som virkelig tid eller (som
-/// tidligere) som forskellen på dem? Et minut til forskel er sekunder, der er
-/// rundet, eller 24.00, som vises som 23.59.
-fn follows_clock(e: &EntryInput) -> bool {
-    let Some((s, t)) = e.start.zip(e.end) else {
-        return false;
-    };
-    let clock = (t - s).num_minutes() + if t <= s { 24 * 60 } else { 0 };
-    let minutes = i64::from(e.minutes);
-    let near = |span: i64| (minutes - span).abs() <= 1;
-    near(clock) || real_span_minutes(e.date, s, t).is_some_and(near)
-}
-
-fn input(e: &Entry) -> EntryInput {
-    EntryInput {
-        customer_id: e.customer_id.clone(),
-        project_id: e.project_id.clone(),
-        task_id: e.task_id.clone(),
-        description: e.description.clone(),
-        date: e.date,
-        start: e.start,
-        end: e.end,
-        minutes: e.minutes,
-        billable: e.billable,
-    }
-}
-
-/// Findes klokkeslættet på dagen? Øjeblikket skal også vises som det samme
-/// klokkeslæt: 02.00 natten til sommertid gemmes og vises som 03.00.
-fn exists(date: NaiveDate, time: NaiveTime) -> bool {
-    let hm = |t: NaiveTime| (t.hour(), t.minute());
-    local_ts(date, time)
-        .and_then(local_minute)
-        .is_some_and(|(d, t)| d == date && hm(t) == hm(time))
-}
-
-/// Posten en uge senere. En længde, der følger klokkeslættene, regnes igen på
-/// den nye dag; et timetal, brugeren selv har skrevet, står.
-fn week_later(e: &Entry) -> EntryInput {
-    let mut new = input(e);
-    new.date = e.date + Days::new(7);
-    // Starter den i timen, der ikke findes natten til sommertid, rykkes hele
-    // posten en time, som starten alligevel bliver, når den gemmes.
-    if let Some((s, t)) = e.start.zip(e.end)
-        && !exists(new.date, s)
-    {
-        let hour = chrono::Duration::hours(1);
-        (new.start, new.end) = (Some(s + hour), Some(t + hour));
-        return new;
-    }
-    if let Some((s, t)) = e.start.zip(e.end)
-        && follows_clock(&input(e))
-        && let (Some(old), Some(real)) = (real_span_minutes(e.date, s, t), real_span_minutes(new.date, s, t))
-        && old != real
-    {
-        let minutes = i64::from(e.minutes);
-        let real = if (minutes - old).abs() <= 1 { minutes + real - old } else { real };
-        new.minutes = u32::try_from(real).unwrap_or(e.minutes);
-    }
-    new
+        && a.minutes == b.minutes
 }
 
 /// De poster, der skal oprettes i ugen fra `week_start`, ud fra posterne i
 /// ugen før (`previous`) og dem, der allerede står i målugen (`current`).
 pub fn plan(previous: &[Entry], current: &[Entry], week_start: NaiveDate) -> Vec<EntryInput> {
     let range = previous_week(week_start);
-    let mut missing: Vec<(EntryInput, u32)> = previous
+    let mut missing: Vec<EntryInput> = previous
         .iter()
         .filter(|e| range.contains(e.date) && e.minutes > 0)
-        .map(|e| (week_later(e), e.minutes))
+        .map(|e| EntryInput {
+            customer_id: e.customer_id.clone(),
+            project_id: e.project_id.clone(),
+            task_id: e.task_id.clone(),
+            description: e.description.clone(),
+            date: e.date + Days::new(7),
+            start: e.start,
+            end: e.end,
+            minutes: e.minutes,
+            billable: e.billable,
+        })
         .collect();
     // Hver post i målugen bruges højst én gang. De helt ens parres først, så
     // en post ikke dækker en anden, der kun ligner (opgave, fakturerbarhed).
     let mut unused: Vec<&Entry> = current.iter().collect();
     for exact in [true, false] {
-        missing.retain(|(i, source)| {
+        missing.retain(|i| {
             let hit = unused.iter().position(|c| {
-                same(i, *source, c) && (!exact || (i.task_id == c.task_id && i.billable == c.billable))
+                same(i, c) && (!exact || (i.task_id == c.task_id && i.billable == c.billable))
             });
             hit.map(|ix| unused.swap_remove(ix)).is_none()
         });
     }
-    let mut missing: Vec<EntryInput> = missing.into_iter().map(|(i, _)| i).collect();
     missing.sort_by_key(|a| (a.date, a.start));
     missing
 }

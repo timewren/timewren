@@ -197,13 +197,11 @@ const EVENT_CONFIG: Record<AdminEventType, EventConfig> = {
 /**
  * Send admin notifications for business events.
  * NEVER throws — logs errors with console.error.
- * Returns false when a message failed, so the caller can try again later. A
- * message that is turned off or has no recipient has not failed.
  */
 export async function notifyAdmin(
   event: AdminEventType,
   data: AdminEventData,
-): Promise<boolean> {
+): Promise<void> {
   // Test accounts (e2e, smoke tests, security probes) are left out of the
   // admin numbers, so they don't announce themselves either. For messages
   // from outside senders only reserved test domains count: a real customer
@@ -212,15 +210,14 @@ export async function notifyAdmin(
     const isTest = EXTERNAL_SENDER_EVENTS.has(event)
       ? isUndeliverableAddress(data.userEmail)
       : isTestAccountEmail(data.userEmail);
-    if (isTest) return true;
+    if (isTest) return;
   }
 
-  let delivered = true;
   try {
     const settings = await getSettings();
 
     if (!isEnabled(settings, event)) {
-      return true;
+      return;
     }
 
     const config = EVENT_CONFIG[event];
@@ -293,7 +290,6 @@ export async function notifyAdmin(
         });
       } catch (err) {
         console.error("[Admin Notify] Discord failed:", err);
-        delivered = false;
       }
     }
 
@@ -325,16 +321,13 @@ export async function notifyAdmin(
           }
         } catch (err) {
           console.error("[Admin Notify] Email failed:", err);
-          delivered = false;
         }
       }
     }
   } catch (err) {
     // Never throw — admin notifications must not break user flows
     console.error("[Admin Notify] Unexpected error:", err);
-    return false;
   }
-  return delivered;
 }
 
 // ── Discord embed sender ───────────────────────────────────────────

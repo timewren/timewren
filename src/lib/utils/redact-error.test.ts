@@ -27,12 +27,6 @@ describe("redactText", () => {
     );
   });
 
-  it("masks e-mail addresses with letters outside a-z in the domain", () => {
-    expect(redactText("Mail to person@blåbær.example failed")).toBe(
-      "Mail to [email] failed",
-    );
-  });
-
   it("masks the value Postgres repeats in a syntax error", () => {
     expect(redactText('invalid input syntax for type uuid: "Jane Doe"')).toBe(
       'invalid input syntax for type uuid: "[value]"',

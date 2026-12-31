@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { brand } from "@/lib/brand";
-import { NOT_FOUND_ATTRIBUTE } from "@/lib/marketing/public-path";
 
 export const metadata: Metadata = {
   title: "Siden findes ikke",
@@ -16,10 +15,7 @@ export const metadata: Metadata = {
  */
 export default function NotFound() {
   return (
-    <main
-      {...{ [NOT_FOUND_ATTRIBUTE]: "" }}
-      className="flex min-h-screen items-center bg-tt-papir px-4 py-16 text-tt-blaek"
-    >
+    <main className="flex min-h-screen items-center bg-tt-papir px-4 py-16 text-tt-blaek">
       <div className="mx-auto w-full max-w-xl">
         <Link
           href="/"

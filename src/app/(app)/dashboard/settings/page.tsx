@@ -107,8 +107,7 @@ export default function SettingsPage() {
   const deleteMutation = trpc.user.deleteAccount.useMutation({
     onSuccess: async () => {
       toast.success(t("accountDeleted"));
-      // Kontoen og dens sessioner er væk: videre, også når log ud fejler.
-      await signOut().catch(() => {});
+      await signOut();
       router.push("/");
     },
     onError: (error) => {

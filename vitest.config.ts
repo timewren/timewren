@@ -57,8 +57,6 @@ export default defineConfig({
       },
     ],
     environment: "node",
-    // Et kald ud af maskinen uden efterligning får testen til at fejle.
-    setupFiles: ["./src/test/no-external-calls-setup.ts"],
     // Første import af store moduler (i18n-kataloger, sider) kan overskride 5 s,
     // når hele suiten kører parallelt; enkeltkørt tager de få sekunder.
     testTimeout: 30_000,

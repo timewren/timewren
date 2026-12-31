@@ -70,7 +70,7 @@ Look for mail lines in the log:
 docker compose logs app | grep "\[Mail"
 ```
 
-`[Mail:log]` means no transport is configured and nothing was sent. `[Mail] SMTP-afsendelse fejlede` indicates an SMTP delivery failure. `Der kunne ikke oprettes en sikker forbindelse (TLS)` means the mail never reached the provider. Otherwise, check your provider's sending log for details. See [Email](/docs/configuration/email).
+`[Mail:log]` means no transport is configured and nothing was sent. `[Mail] SMTP-afsendelse fejlede` indicates an SMTP delivery failure. Check your provider's sending log for details. See [Email](/docs/configuration/email).
 
 ## Stored integrations stop working
 

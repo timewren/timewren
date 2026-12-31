@@ -77,7 +77,7 @@ pub fn register_on(
     project_id: Option<Id>,
 ) -> Result<String> {
     let entry = m.entry(customer_id, project_id);
-    match b.create_entry_at(entry.clone(), m.meeting.start, m.meeting.end) {
+    match b.create_entry(entry.clone()) {
         Ok(_) => {
             crate::screens::hjem::radar::forget();
             k.meeting_registered(&m, &entry);

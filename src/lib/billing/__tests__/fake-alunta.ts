@@ -3,20 +3,12 @@ import { AluntaApiError, type AluntaSubscription } from "@/lib/alunta";
 export const BASE_PLAN = "plan-team-monthly";
 export const SEATS_PLAN = "plan-team-seats";
 
-type Op =
-  | "list"
-  | "get"
-  | "cancel"
-  | "resume"
-  | "cancelPreview"
-  | "updateQuantity"
-  | "invoices"
-  | "events";
+type Op = "list" | "get" | "cancel" | "resume" | "cancelPreview" | "invoices";
 
 /**
  * Alunta i hukommelsen: abonnementer med betalte perioder, opsigelse uden
  * afkortning, 422 ved gentagelser og optælling af træk. Følger Aluntas
- * OpenAPI-beskrivelse af cancel, cancel-preview, resume og quantity (mindst 1).
+ * OpenAPI-beskrivelse af cancel, cancel-preview og resume.
  */
 export class FakeAlunta {
   subs = new Map<string, AluntaSubscription>();
@@ -27,8 +19,6 @@ export class FakeAlunta {
    */
   invoices = new Map<string, Record<string, unknown> | null>();
   extraInvoices: Record<string, unknown>[] = [];
-  /** Loggen over opsigelser, ældste først. */
-  cancellations: { uuid: string; at: Date }[] = [];
   /** Kald, der ændrer noget, i rækkefølge. */
   writes: string[] = [];
   private failures: { op: Op; uuid?: string; error: Error }[] = [];
@@ -47,14 +37,12 @@ export class FakeAlunta {
       externalId?: string | null;
       customer?: string;
       replaces?: string[] | null;
-      /** `pending`: købet er begyndt, men ikke betalt. */
-      status?: "pending" | "active" | "under_cancellation" | "cancelled";
     } = {},
   ): AluntaSubscription {
     const { replaces = [] } = opts;
     const sub: AluntaSubscription = {
       uuid,
-      status: opts.status ?? "active",
+      status: "active",
       end_date: null,
       end_reason: null,
       external_customer_id:
@@ -191,32 +179,9 @@ export class FakeAlunta {
         meta: { current_page: 1, last_page: 1 },
       };
     },
-    listCancellations: async (uuid: string) => {
-      this.enter("events", uuid);
-      return {
-        data: this.cancellations
-          .filter((c) => c.uuid === uuid)
-          .map((c, i) => ({
-            uuid: `event-${i}`,
-            type: "membership_cancelled",
-            created_at: c.at.toISOString(),
-            membership: { uuid },
-          }))
-          .reverse(),
-      };
-    },
     get: async (uuid: string) => {
       this.enter("get", uuid);
       return { data: structuredClone(this.sub(uuid)) };
-    },
-    updateQuantity: async (uuid: string, quantity: number) => {
-      this.enter("updateQuantity", uuid);
-      const sub = this.sub(uuid);
-      if (sub.status !== "active" || !(quantity >= 1))
-        throw new AluntaApiError(422, "Alunta API 422");
-      sub.quantity = quantity;
-      this.writes.push(`quantity:${uuid}:${quantity}`);
-      return { data: structuredClone(sub) };
     },
     cancelPreview: async (uuid: string) => {
       this.enter("cancelPreview", uuid);
@@ -236,16 +201,12 @@ export class FakeAlunta {
       sub.end_date = sub.current_period_end as string;
       sub.end_reason = "cancellation";
       this.writes.push(`cancel:${uuid}`);
-      this.cancellations.push({ uuid, at: new Date() });
       return { data: structuredClone(sub) };
     },
     resume: async (uuid: string) => {
       this.enter("resume", uuid);
       const sub = this.sub(uuid);
-      if (
-        sub.status !== "under_cancellation" ||
-        (sub.end_date && new Date(sub.end_date) <= new Date())
-      ) {
+      if (sub.status !== "under_cancellation") {
         throw new AluntaApiError(422, "Alunta API 422");
       }
       sub.status = "active";

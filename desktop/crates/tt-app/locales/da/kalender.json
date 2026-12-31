@@ -4,7 +4,6 @@
   "kalender.fejl.start": "Ugyldigt tidspunkt, fx 9:30",
   "kalender.fejl.slut": "Ugyldigt tidspunkt, fx 11:00",
   "kalender.fejl.slut_foer_start": "Slut skal være efter start",
-  "kalender.fejl.aendret_imens": "Postens tider er ændret, siden du åbnede den. Luk den, og åbn den igen for at rette de nye tider",
   "kalender.periode.uge": "Uge {uge} · {fra} - {til} {aar}",
   "kalender.ukendt_kunde": "Ukendt kunde",
   "kalender.valg.intet_projekt": "Intet projekt",

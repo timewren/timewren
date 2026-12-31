@@ -1,18 +1,19 @@
-import { resolveActiveSubscription } from "@/lib/billing/governing-subscription";
+import { eq } from "drizzle-orm";
 import { FOUNDING_MEMBER } from "@/lib/config";
+import { subscriptions } from "@/lib/db/schema";
 import { protectedProcedure, router } from "../trpc";
 
 export const foundingTierRouter = router({
-  /**
-   * Protected: founding member status of the subscription that a purchase
-   * would use. The discount belongs to that subscription, not to the person.
-   */
+  /** Protected: current user's founding member status */
   getMyTier: protectedProcedure.query(async ({ ctx }) => {
-    const sub = await resolveActiveSubscription(
-      ctx.db,
-      ctx.orgId,
-      ctx.session.user.id,
-    );
+    const sub = await ctx.db.query.subscriptions.findFirst({
+      where: eq(subscriptions.userId, ctx.session.user.id),
+      columns: {
+        foundingTier: true,
+        discountPercent: true,
+        discountExpiresAt: true,
+      },
+    });
 
     if (sub?.foundingTier !== "founding_member") return null;
 

@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} er bokført i {provider}, men én eller flere linjer mangler en pris i TimeTrack. Derfor er den fortsatt et utkast. Åpne fakturaen og skriv inn prisen, eller bekreft at den er 0."
     },
-    "paymentPriceMissing": "{provider} melder at {invoice} er betalt, men én eller flere linjer mangler en pris i TimeTrack. Derfor er den fortsatt et utkast. Åpne fakturaen og skriv inn prisen, eller bekreft at den er 0. Merk den deretter selv som sendt og betalt.",
-    "booking": {
-      "failed": "Eksporten ligger som utkast i {provider}, men ble ikke bokført. Bokfør den i {provider}.{next, select, sync { Trykk deretter på Synkroniser nå under Innstillinger → Integrasjoner i TimeTrack.} mark { Marker deretter fakturaen som sendt i TimeTrack selv.} other {}} Ikke eksporter den på nytt.{mail, select, unsent { E-posten til kunden er ikke sendt.} other {}} Årsak: {message}",
-      "uncertain": "Eksporten er opprettet i {provider}, men TimeTrack vet ikke om den også ble bokført. Sjekk den i {provider}, og bokfør den der hvis den fortsatt er et utkast.{next, select, sync { Trykk deretter på Synkroniser nå under Innstillinger → Integrasjoner i TimeTrack.} mark { Marker deretter fakturaen som sendt i TimeTrack selv.} other {}} Ikke eksporter den på nytt.{mail, select, unsent { E-posten til kunden er ikke sendt.} other {}} Årsak: {message}"
-    }
+    "paymentPriceMissing": "{provider} melder at {invoice} er betalt, men én eller flere linjer mangler en pris i TimeTrack. Derfor er den fortsatt et utkast. Åpne fakturaen og skriv inn prisen, eller bekreft at den er 0. Merk den deretter selv som sendt og betalt."
   },
   "invoices": {
     "companyProfileMissing": "Firmaopplysningene mangler. De må stå på fakturaen, så fyll dem inn under Innstillinger → Firmaprofil (eller be en administrator) før du lager den første fakturaen.",

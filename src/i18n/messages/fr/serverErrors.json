@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} est comptabilisée dans {provider}, mais une ou plusieurs lignes n’ont pas de prix dans TimeTrack. Elle reste donc un brouillon. Ouvrez la facture et saisissez le prix, ou confirmez qu’il est de 0."
     },
-    "paymentPriceMissing": "{provider} indique que {invoice} est payée, mais une ou plusieurs lignes n’ont pas de prix dans TimeTrack. Elle reste donc un brouillon. Ouvrez la facture et saisissez le prix, ou confirmez qu’il est de 0. Marquez-la ensuite vous-même comme envoyée et payée.",
-    "booking": {
-      "failed": "L'export est en brouillon dans {provider}, mais n'a pas été comptabilisé. Comptabilisez-le dans {provider}.{next, select, sync { Cliquez ensuite sur « Synchroniser maintenant » sous Paramètres → Intégrations dans TimeTrack.} mark { Marquez ensuite vous-même la facture comme envoyée dans TimeTrack.} other {}} Ne l'exportez pas à nouveau.{mail, select, unsent { L'e-mail au client n'a pas été envoyé.} other {}} Raison : {message}",
-      "uncertain": "L'export a été créé dans {provider}, mais TimeTrack ne sait pas s'il a aussi été comptabilisé. Vérifiez-le dans {provider} et comptabilisez-le sur place s'il est encore en brouillon.{next, select, sync { Cliquez ensuite sur « Synchroniser maintenant » sous Paramètres → Intégrations dans TimeTrack.} mark { Marquez ensuite vous-même la facture comme envoyée dans TimeTrack.} other {}} Ne l'exportez pas à nouveau.{mail, select, unsent { L'e-mail au client n'a pas été envoyé.} other {}} Raison : {message}"
-    }
+    "paymentPriceMissing": "{provider} indique que {invoice} est payée, mais une ou plusieurs lignes n’ont pas de prix dans TimeTrack. Elle reste donc un brouillon. Ouvrez la facture et saisissez le prix, ou confirmez qu’il est de 0. Marquez-la ensuite vous-même comme envoyée et payée."
   },
   "invoices": {
     "companyProfileMissing": "Les informations de l'entreprise sont manquantes. Elles doivent figurer sur la facture : renseignez-les sous Paramètres → Profil de l'entreprise (ou demandez à un administrateur) avant de créer la première facture.",

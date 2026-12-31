@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice}, {provider} içinde kaydedildi, ancak TimeTrack'te bir veya daha fazla satırın fiyatı yok. Bu yüzden hâlâ taslak. Faturayı açıp fiyatı girin ya da 0 olduğunu onaylayın."
     },
-    "paymentPriceMissing": "{provider}, {invoice} için ödeme yapıldığını bildiriyor, ancak TimeTrack'te bir veya daha fazla satırın fiyatı yok. Bu yüzden hâlâ taslak. Faturayı açıp fiyatı girin ya da 0 olduğunu onaylayın. Ardından gönderildi ve ödendi olarak kendiniz işaretleyin.",
-    "booking": {
-      "failed": "Dışa aktarma {provider} programında taslak olarak duruyor ama kaydedilmedi. {provider} programında kaydet.{next, select, sync { Ardından TimeTrack uygulamasında Ayarlar → Entegrasyonlar altında Şimdi eşitle düğmesine bas.} mark { Ardından faturayı TimeTrack uygulamasında kendin gönderildi olarak işaretle.} other {}} Yeniden dışa aktarma.{mail, select, unsent { Müşteriye e-posta gönderilmedi.} other {}} Neden: {message}",
-      "uncertain": "Dışa aktarma {provider} programında oluşturuldu ama TimeTrack bunun kaydedilip kaydedilmediğini bilmiyor. {provider} programında kontrol et ve hâlâ taslaksa orada kaydet.{next, select, sync { Ardından TimeTrack uygulamasında Ayarlar → Entegrasyonlar altında Şimdi eşitle düğmesine bas.} mark { Ardından faturayı TimeTrack uygulamasında kendin gönderildi olarak işaretle.} other {}} Yeniden dışa aktarma.{mail, select, unsent { Müşteriye e-posta gönderilmedi.} other {}} Neden: {message}"
-    }
+    "paymentPriceMissing": "{provider}, {invoice} için ödeme yapıldığını bildiriyor, ancak TimeTrack'te bir veya daha fazla satırın fiyatı yok. Bu yüzden hâlâ taslak. Faturayı açıp fiyatı girin ya da 0 olduğunu onaylayın. Ardından gönderildi ve ödendi olarak kendiniz işaretleyin."
   },
   "invoices": {
     "companyProfileMissing": "Şirket bilgileri eksik. Faturada yer almaları gerektiğinden, ilk faturayı oluşturmadan önce bunları Ayarlar → Şirket profili bölümünde doldur (veya bir yöneticiden iste).",

@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} är bokförd i {provider}, men en eller flera rader saknar pris i TimeTrack. Därför är den fortfarande ett utkast. Öppna fakturan och ange priset, eller bekräfta att det är 0."
     },
-    "paymentPriceMissing": "{provider} meddelar att {invoice} är betald, men en eller flera rader saknar pris i TimeTrack. Därför är den fortfarande ett utkast. Öppna fakturan och ange priset, eller bekräfta att det är 0. Markera den sedan själv som skickad och betald.",
-    "booking": {
-      "failed": "Exporten ligger som utkast i {provider} men bokfördes inte. Bokför den i {provider}.{next, select, sync { Tryck sedan på Synka nu under Inställningar → Integrationer i TimeTrack.} mark { Markera sedan själv fakturan som skickad i TimeTrack.} other {}} Exportera den inte igen.{mail, select, unsent { Mejlet till kunden har inte skickats.} other {}} Orsak: {message}",
-      "uncertain": "Exporten skapades i {provider}, men TimeTrack vet inte om den också bokfördes. Kontrollera den i {provider} och bokför den där om den fortfarande är ett utkast.{next, select, sync { Tryck sedan på Synka nu under Inställningar → Integrationer i TimeTrack.} mark { Markera sedan själv fakturan som skickad i TimeTrack.} other {}} Exportera den inte igen.{mail, select, unsent { Mejlet till kunden har inte skickats.} other {}} Orsak: {message}"
-    }
+    "paymentPriceMissing": "{provider} meddelar att {invoice} är betald, men en eller flera rader saknar pris i TimeTrack. Därför är den fortfarande ett utkast. Öppna fakturan och ange priset, eller bekräfta att det är 0. Markera den sedan själv som skickad och betald."
   },
   "invoices": {
     "companyProfileMissing": "Företagsuppgifterna saknas. De måste stå på fakturan, så fyll i dem under Inställningar → Företagsprofil (eller be en administratör) innan du skapar den första fakturan.",

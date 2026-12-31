@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LEGAL_LAST_UPDATED } from "@/lib/brands/timewren-site-copy";
 import { siteSitemapXml } from "@/lib/brands/timewren-site-meta";
 import { BLOG_POSTS } from "@/lib/marketing/blog-posts";
 import { docsSitemapEntries } from "@/lib/timewren-docs/content";
@@ -65,9 +64,7 @@ describe("lastmod i sitemappene", () => {
         .split("</url>")
         .find((u) => u.includes(`<loc>https://timewren.com${path}</loc>`)) ??
       "";
-    expect(block("/privacy")).toContain(
-      `<lastmod>${LEGAL_LAST_UPDATED.privacy}</lastmod>`,
-    );
+    expect(block("/privacy")).toMatch(/<lastmod>2026-12-22<\/lastmod>/);
     expect(block("/de/terms")).toMatch(/<lastmod>2026-12-22<\/lastmod>/);
     expect(block("/docs/quickstart")).toMatch(/<lastmod>2026-11-10<\/lastmod>/);
     expect(block("/pricing")).not.toContain("<lastmod>");

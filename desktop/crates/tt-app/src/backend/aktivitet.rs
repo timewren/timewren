@@ -168,27 +168,11 @@ impl CloseDay {
 
 /// Lokal dato og tid som unix-sekunder (`None` i et hul ved sommertid).
 pub fn local_ts(date: NaiveDate, time: NaiveTime) -> Option<i64> {
-    local_instants(date.and_time(time)).map(|(first, _)| first.timestamp())
-}
-
-/// Det første og det sidste øjeblik, et lokalt klokkeslæt kan betyde: to i
-/// timen, der findes to gange, når vintertiden begynder, ellers det samme.
-/// `None` i hullet, når sommertiden begynder. På macOS og Linux regner chrono
-/// dog hullets første minut (02.00) som gyldigt; det vises som 03.00.
-///
-/// chrono 0.4 kan ikke bruges direkte: på macOS og Linux giver `earliest()`
-/// det sidste øjeblik i den dobbelte time, og klokken 03.00 regnes med til
-/// den. Derfor tælles kun øjeblikke, der vises som klokkeslættet.
-pub fn local_instants(at: chrono::NaiveDateTime) -> Option<(chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)> {
-    use chrono::{Local, TimeZone, Utc};
-    let found = Local.from_local_datetime(&at);
-    let (a, b) = (found.earliest()?.with_timezone(&Utc), found.latest()?.with_timezone(&Utc));
-    let shown = |t: &chrono::DateTime<Utc>| t.with_timezone(&Local).naive_local() == at;
-    Some(match (shown(&a), shown(&b)) {
-        (true, false) => (a, a),
-        (false, true) => (b, b),
-        _ => (a.min(b), a.max(b)),
-    })
+    use chrono::TimeZone;
+    chrono::Local
+        .from_local_datetime(&date.and_time(time))
+        .earliest()
+        .map(|d| d.timestamp())
 }
 
 /// Unix-sekunder som lokal tid, rundet ned til hele minutter.

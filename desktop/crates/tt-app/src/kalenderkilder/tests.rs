@@ -372,7 +372,7 @@ fn egne_registreringer_vinder_over_kalenderforslag() {
     let r = Rig::new();
     r.det.set_logged_spans(
         day(),
-        vec![(local(10, 0).timestamp(), local(10, 40).timestamp())],
+        vec![(NaiveTime::from_hms_opt(10, 0, 0).unwrap(), NaiveTime::from_hms_opt(10, 40, 0).unwrap())],
     );
     let ids: Vec<String> = r.suggestions().into_iter().map(|s| s.id).collect();
     assert!(ids.iter().all(|i| !i.contains("standup")), "{ids:?}");

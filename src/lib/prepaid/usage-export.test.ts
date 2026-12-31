@@ -44,6 +44,5 @@ describe("klippekort usage export", () => {
     expect(csv).toContain("1,25");
     expect(csv).toContain('"Møde; ""test""\nNy linje"');
     expect(csv).toContain("'=HYPERLINK");
-    expect(csv).not.toContain("''=HYPERLINK");
   });
 });

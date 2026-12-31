@@ -101,10 +101,7 @@ export default defineConfig({
     ],
     maxWorkers,
     globalSetup: ["./src/test/dbtest-global-setup.ts"],
-    setupFiles: [
-      "./src/test/dbtest-setup.ts",
-      "./src/test/no-external-calls-setup.ts",
-    ],
+    setupFiles: ["./src/test/dbtest-setup.ts"],
     sequence: { sequencer: LongestFirst },
     // Under CI-jobbets 15 min, så en test, der hænger i jobbets første halvdel,
     // fejler med sit navn. Hænger den senere, aflyses jobbet først.

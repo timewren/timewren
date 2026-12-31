@@ -12,7 +12,6 @@
 //! så de kan testes uden GPUI.
 
 use std::cell::Cell;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use chrono::{Datelike, Days, Local, NaiveDate};
@@ -255,8 +254,6 @@ pub struct EntryDraft {
     pub task: Option<String>,
     pub date: String,
     pub untimed: bool,
-    /// Posten, der rettes, går allerede over midnat: slut må være før start.
-    pub over_midnight: bool,
     pub start: String,
     pub end: String,
     pub hours: String,
@@ -291,9 +288,7 @@ pub fn validate_entry(d: &EntryDraft, today: NaiveDate) -> Result<EntryInput, En
             err.end = Some(t("kalender.fejl.slut"));
         }
         if let (Some(a), Some(b)) = (start, end) {
-            if b < a && d.over_midnight {
-                minutes = ((b - a).num_minutes() + i64::from(DAY_MIN)) as u32;
-            } else if b <= a {
+            if b <= a {
                 err.end = Some(t("kalender.fejl.slut_foer_start"));
             } else {
                 minutes = (b - a).num_minutes() as u32;
@@ -448,9 +443,6 @@ pub struct KalenderScreen {
     /// Kolonnernes område i vinduet (sat ved hver tegning).
     grid_bounds: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<Drag>,
-    /// Poster, der er ved at blive flyttet, og den næste flytning (dag, start,
-    /// slut), hvis der blev trukket igen imens.
-    moving: HashMap<Id, Option<(NaiveDate, u32, u32)>>,
     cursor: Option<Id>,
     editor: Option<Editor>,
     /// Den fælles mål-vælger i editoren, og om den er åben.
@@ -488,7 +480,6 @@ impl KalenderScreen {
             scroll: ScrollHandle::new(),
             grid_bounds: Rc::new(Cell::new(Bounds::default())),
             drag: None,
-            moving: HashMap::new(),
             cursor: None,
             editor: None,
             picker,
@@ -874,10 +865,6 @@ impl KalenderScreen {
             task: ed.target.as_ref().and_then(|t| t.task_id.clone()),
             date: forms::value(&ed.date, cx),
             untimed: ed.untimed,
-            over_midnight: ed
-                .editing
-                .as_ref()
-                .is_some_and(|e| e.start.zip(e.end).is_some_and(|(a, b)| b < a)),
             start: forms::value(&ed.start, cx),
             end: forms::value(&ed.end, cx),
             hours: forms::value(&ed.hours, cx),
@@ -895,13 +882,13 @@ impl KalenderScreen {
         ed.errors = EntryErrors::default();
         ed.error = None;
         ed.busy = true;
-        let editing = ed.editing.clone();
+        let editing = ed.editing.as_ref().map(|e| e.id.clone());
         let card = card_choice(ed.card.as_ref().and_then(|c| forms::chosen(c, cx)));
         let date = input.date;
         self.ctx.mutate(
             cx,
             move |b| match editing {
-                Some(shown) => b.update_shown_entry(&shown.id, input, &shown),
+                Some(id) => b.update_entry(&id, input),
                 None => b.create_entry_with_card(input, card),
             },
             move |this, res, cx| match res {
@@ -920,8 +907,6 @@ impl KalenderScreen {
                         ed.busy = false;
                         ed.error = Some(e.to_string().into());
                     }
-                    // Er posten ændret imens, skal den kunne åbnes med de nye tider.
-                    this.reload(cx);
                 }
             },
         );
@@ -1000,13 +985,6 @@ impl KalenderScreen {
         let (Some(s), Some(en)) = (e.start, e.end) else {
             return;
         };
-        // Gitteret viser én dag, så en post over midnat rettes i editoren.
-        // Et træk ville gemme den med forkert længde.
-        if en < s {
-            cx.stop_propagation();
-            self.open_edit(id, window, cx);
-            return;
-        }
         let (s, en) = (geo::minutes_of(s), geo::minutes_of(en));
         // De nederste pixels af posten ændrer længden i stedet for at flytte.
         let y = f32::from(ev.position.y - self.grid_bounds.get().origin.y);
@@ -1037,11 +1015,6 @@ impl KalenderScreen {
         let (Some(s), Some(en)) = (e.start, e.end) else {
             return;
         };
-        if en < s {
-            cx.stop_propagation();
-            self.open_edit(id, window, cx);
-            return;
-        }
         let day = self.days().iter().position(|d| *d == e.date).unwrap_or(0);
         self.cursor = Some(e.id.clone());
         self.drag = Some(Drag::Resize {
@@ -1136,80 +1109,53 @@ impl KalenderScreen {
         cx.notify();
     }
 
-    /// Flytter en post. Er den allerede ved at blive gemt, venter flytningen på
-    /// svaret, så den bygger på den gemte post og ikke på en foreløbig visning.
     fn reschedule(&mut self, id: &str, date: NaiveDate, start: u32, end: u32, cx: &mut Context<Self>) {
-        let Some(shown) = self.entry(id).cloned() else {
+        let Some(e) = self.entry(id).cloned() else {
             return;
+        };
+        let (start_t, end_t) = (geo::time_of(start), geo::time_of(end));
+        let input = EntryInput {
+            customer_id: e.customer_id.clone(),
+            project_id: e.project_id.clone(),
+            task_id: e.task_id.clone(),
+            description: e.description.clone(),
+            date,
+            start: Some(start_t),
+            end: Some(end_t),
+            minutes: geo::span_minutes(start, end),
+            billable: e.billable,
         };
         // Vis den nye placering med det samme; genindlæsning retter op ved fejl.
-        if let Loadable::Ready(v) = &mut self.entries
-            && let Some(x) = v.iter_mut().find(|x| x.id == id)
+        if let Some(Loadable::Ready(v)) = Some(&mut self.entries)
+            && let Some(x) = v.iter_mut().find(|x| x.id == e.id)
         {
-            x.date = date;
-            x.start = Some(geo::time_of(start));
-            x.end = Some(geo::time_of(end));
-            x.minutes = geo::span_minutes(start, end);
+            x.date = input.date;
+            x.start = input.start;
+            x.end = input.end;
+            x.minutes = input.minutes;
         }
-        if let Some(next) = self.moving.get_mut(id) {
-            *next = Some((date, start, end));
-            return;
-        }
-        self.save_move(shown, date, start, end, cx);
-    }
-
-    /// `shown` er posten, som den så ud før flytningen.
-    fn save_move(&mut self, shown: Entry, date: NaiveDate, start: u32, end: u32, cx: &mut Context<Self>) {
-        let input = EntryInput {
-            customer_id: shown.customer_id.clone(),
-            project_id: shown.project_id.clone(),
-            task_id: shown.task_id.clone(),
-            description: shown.description.clone(),
-            date,
-            start: Some(geo::time_of(start)),
-            end: Some(geo::time_of(end)),
-            minutes: geo::span_minutes(start, end),
-            billable: shown.billable,
-        };
-        let id = shown.id.clone();
-        let before = shown.clone();
-        self.moving.insert(id.clone(), None);
+        let id = e.id.clone();
         self.ctx.mutate(
             cx,
-            move |b| b.update_shown_entry(&shown.id, input, &shown),
-            move |this, res, cx| {
-                let next = this.moving.remove(&id).flatten();
-                match (res, next) {
-                    // Tiderne kommer fra den gemte post, resten fra den viste: et felt,
-                    // der mangler i svaret, må ikke blive ryddet af næste flytning.
-                    (Ok(e), Some((date, start, end))) => {
-                        let shown = Entry { date: e.date, start: e.start, end: e.end, minutes: e.minutes, ..before };
-                        this.save_move(shown, date, start, end, cx)
-                    }
-                    (Ok(e), None) => {
-                        super::hjem::radar::forget();
-                        this.notice = Some((
-                            tf(
-                                "kalender.besked.flyttet",
-                                &[
-                                    ("dato", &format::date_short(e.date)),
-                                    ("tid", &format::span(e.start, e.end)),
-                                ],
-                            )
-                            .into(),
-                            false,
-                        ));
-                        // Den gemte post kan have sekunder, som visningen ikke har.
-                        if let Loadable::Ready(v) = &mut this.entries
-                            && let Some(x) = v.iter_mut().find(|x| x.id == e.id)
-                        {
-                            *x = e;
-                        }
-                    }
-                    (Err(err), _) => {
-                        this.notice = Some((err.to_string().into(), true));
-                        this.reload(cx);
-                    }
+            move |b| b.update_entry(&id, input),
+            |this, res, cx| match res {
+                Ok(e) => {
+                    super::hjem::radar::forget();
+                    this.notice = Some((
+                        tf(
+                            "kalender.besked.flyttet",
+                            &[
+                                ("dato", &format::date_short(e.date)),
+                                ("tid", &format::span(e.start, e.end)),
+                            ],
+                        )
+                        .into(),
+                        false,
+                    ))
+                }
+                Err(err) => {
+                    this.notice = Some((err.to_string().into(), true));
+                    this.reload(cx);
                 }
             },
         );
@@ -2276,7 +2222,6 @@ mod tests {
             task: None,
             date: "26.10.2026".into(),
             untimed: false,
-            over_midnight: false,
             start: "9".into(),
             end: "10:30".into(),
             hours: String::new(),
@@ -2298,12 +2243,6 @@ mod tests {
             validate_entry(&x, today).unwrap_err().end,
             Some("Slut skal være efter start")
         );
-
-        // En post, der allerede går over midnat, kan rettes.
-        x.start = "23:30".into();
-        x.end = "0:30".into();
-        x.over_midnight = true;
-        assert_eq!(validate_entry(&x, today).unwrap().minutes, 60);
 
         let mut x = draft();
         x.customer = None;
@@ -2398,61 +2337,6 @@ mod probe {
         }
         assert_eq!(mock.entries(this_week).unwrap().len(), before.len() + expected, "ingen dubletter");
         assert!(testing::a11y(cx, h).has_label_containing("Intet at kopiere"));
-    }
-
-    /// To træk lige efter hinanden: det sidste gælder, og ingen af dem afvises.
-    #[gpui_kit::test(iterations = 10)]
-    fn to_hurtige_traek_gemmer_det_sidste(cx: &mut TestAppContext) {
-        let mock = testing::mock();
-        let (h, app) = testing::open_app(cx, mock.clone());
-        testing::navigate(cx, h, &app, Screen::Kalender);
-        let s = screen(cx, &app);
-        let day = testing::today();
-        let e = today_entries(&mock).into_iter().find(|e| e.start.is_some() && e.invoice_id.is_none()).unwrap();
-        cx.update_window(h, |_, _, cx| {
-            s.update(cx, |s, cx| {
-                s.reschedule(&e.id, day, 18 * 60, 19 * 60, cx);
-                s.reschedule(&e.id, day, 20 * 60, 21 * 60 + 30, cx);
-            })
-        })
-        .unwrap();
-        cx.run_until_parked();
-        let saved = today_entries(&mock).into_iter().find(|x| x.id == e.id).unwrap();
-        assert_eq!((saved.start, saved.minutes), (NaiveTime::from_hms_opt(20, 0, 0), 90));
-        s.read_with(cx, |s, _| {
-            assert!(s.moving.is_empty());
-            assert!(s.notice.as_ref().is_some_and(|(_, fejl)| !fejl), "{:?}", s.notice);
-        });
-    }
-
-    /// Er posten ændret et andet sted, siden den blev vist, overskriver et træk
-    /// ikke de nye tider.
-    #[gpui_kit::test]
-    fn traek_overskriver_ikke_en_aendret_post(cx: &mut TestAppContext) {
-        let mock = testing::mock();
-        let (h, app) = testing::open_app(cx, mock.clone());
-        testing::navigate(cx, h, &app, Screen::Kalender);
-        let s = screen(cx, &app);
-        let day = testing::today();
-        let e = today_entries(&mock).into_iter().find(|e| e.start.is_some() && e.invoice_id.is_none()).unwrap();
-        let elsewhere = crate::backend::EntryInput {
-            customer_id: e.customer_id.clone(),
-            project_id: e.project_id.clone(),
-            task_id: e.task_id.clone(),
-            description: e.description.clone(),
-            date: day,
-            start: NaiveTime::from_hms_opt(16, 0, 0),
-            end: NaiveTime::from_hms_opt(17, 0, 0),
-            minutes: 60,
-            billable: e.billable,
-        };
-        mock.update_entry(&e.id, elsewhere).unwrap();
-        cx.update_window(h, |_, _, cx| s.update(cx, |s, cx| s.reschedule(&e.id, day, 18 * 60, 19 * 60, cx)))
-            .unwrap();
-        cx.run_until_parked();
-        let saved = today_entries(&mock).into_iter().find(|x| x.id == e.id).unwrap();
-        assert_eq!(saved.start, NaiveTime::from_hms_opt(16, 0, 0));
-        assert!(s.read_with(cx, |s, _| s.notice.as_ref().is_some_and(|(_, fejl)| *fejl)));
     }
 
     /// ux-vaelger: editorens mål vælges i den fælles vælger, også projekt og opgave.

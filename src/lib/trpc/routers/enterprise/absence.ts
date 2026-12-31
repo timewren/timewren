@@ -28,7 +28,7 @@ import {
   loadEmploymentPeriodsForUser,
   normProfileAt,
 } from "@/lib/enterprise/employment";
-import { recalculateFlexDayAlone } from "@/lib/enterprise/flex";
+import { recalculateFlexDay } from "@/lib/enterprise/flex";
 import { insertOvertimeLedger } from "@/lib/enterprise/overtime-ledger";
 import {
   assertUserInScope,
@@ -1265,7 +1265,7 @@ export const enterpriseAbsenceRouter = router({
         const recalcEnd =
           today > input.lastSickDate ? today : input.lastSickDate;
         for (const date of datesBetween(request.startDate, recalcEnd, 120)) {
-          await recalculateFlexDayAlone(ctx.db, {
+          await recalculateFlexDay(ctx.db, {
             userId: request.userId,
             orgId: ctx.orgId,
             date,

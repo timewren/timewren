@@ -242,7 +242,7 @@
       [
         "Prueba una mañana sin conexión",
         "La aplicación de escritorio de TimeWren para Windows y macOS puede registrar y clasificar la actividad en el ordenador sin conexión. Al terminar un viaje en tren, vuelve a conectarte y sincroniza los registros. Comprueba que las horas se hayan asignado al proyecto correcto antes de facturar.",
-        "Revisa también dónde se guardan los datos. Clockify permite elegir Alemania como región del espacio de trabajo, aunque esa elección excluye los datos de la cuenta. TimeWren Cloud guarda la base de datos en Alemania y los archivos y las copias de seguridad en Finlandia. Los correos pasan por Resend, una empresa estadounidense que los almacena en EE. UU. Si tu política incluye copias locales, revisa también los portátiles."
+        "Revisa también dónde se guardan los datos. Clockify permite elegir Alemania como región del espacio de trabajo, aunque esa elección excluye los datos de la cuenta. TimeWren Cloud guarda la base de datos en Alemania y los archivos y las copias de seguridad en Finlandia. Si tu política incluye copias locales, revisa también los portátiles."
       ]
     ]
   },

@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr/mån exkl. moms",
     "adjust": "Justera platser",
     "buy": "Köp platser",
-    "note": "Du betalar för hela det nya antalet, inte bara för dem du lägger till. Det nya antalet gäller direkt och ersätter dina nuvarande extra platser. De förnyas inte, och det du har betalat för dem dras inte av. Din plan tillåter upp till {max} platser totalt."
+    "note": "Ditt nuvarande tillägg för platser ersätts av det nya antalet. Du gör ett nytt köp och det gamla tillägget avslutas automatiskt. Din plan tillåter upp till {max} platser totalt."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Uppgradera din plan",
     "blocked": "Du har {count, plural, one {# extra plats} other {# extra platser}} som ännu inte kan flyttas automatiskt till {plan}. Kontakta oss på support@timetrack.dk så uppgraderar vi dig utan att du förlorar några platser.",
     "to": "Uppgradera till {plan}",
-    "note": "Den nya planen gäller direkt och du betalar för hela planen. Din nuvarande prenumeration förnyas inte, och det du har betalat för den dras inte av. Extra platser utöver dem som ingår i den nya planen måste köpas igen. Om du har en gratis provperiod betalar du först när den är slut."
+    "note": "När du uppgraderar gör du ett nytt köp. Din nuvarande prenumeration avslutas automatiskt när den nya är aktiv."
   },
   "choose": {
     "title": "Välj din plan",

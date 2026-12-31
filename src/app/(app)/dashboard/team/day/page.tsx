@@ -33,7 +33,6 @@ import {
 } from "@/lib/enterprise/week";
 import { formatPause, formatTime } from "@/lib/format";
 import { downloadCSV } from "@/lib/utils/csv-export";
-import { escapeCsv } from "@/lib/utils/spreadsheet";
 import { trpc } from "@/providers/trpc-provider";
 
 type View = "day" | "week";
@@ -320,8 +319,13 @@ function TeamDayContent() {
 
   const exportCsv = () => {
     const sep = ";";
-    // Descriptions are user input: escapeCsv neutralizes spreadsheet formulas.
-    const esc = (v: string) => escapeCsv(v, { alwaysQuote: true });
+    // Beskrivelser er brugerinput: neutralisér regneark-formler (=, +, -, @)
+    // så en postering ikke bliver til kode når filen åbnes i Excel.
+    const esc = (v: string | number) => {
+      const str = String(v);
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     let rows: string[];
     let filename: string;
     if (view === "day") {
@@ -614,7 +618,6 @@ function TeamDayContent() {
                       className="flex items-center gap-2 rounded-md text-left hover:text-brand-600 dark:hover:text-brand-400"
                     >
                       <UserAvatar
-                        userId={m.userId}
                         name={m.name}
                         image={m.image}
                         size="s"
@@ -721,7 +724,6 @@ function TeamDayContent() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-2.5 dark:border-gray-800">
                   <div className="flex items-center gap-2.5">
                     <UserAvatar
-                      userId={member.userId}
                       name={member.name}
                       image={member.image}
                       size="sm"
@@ -873,13 +875,7 @@ function TeamDayContent() {
                 key={m.userId}
                 className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 py-0.5 pl-0.5 pr-2.5 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300"
               >
-                <UserAvatar
-                  userId={m.userId}
-                  name={m.name}
-                  image={m.image}
-                  size="xs"
-                  alt=""
-                />
+                <UserAvatar name={m.name} image={m.image} size="xs" alt="" />
                 {m.name}
               </span>
             ))}

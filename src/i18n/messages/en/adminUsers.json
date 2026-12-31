@@ -135,13 +135,7 @@
     "syncFailedSuffix": "(Alunta sync failed, local only)",
     "foundingRemoved": "Founding member status has been removed",
     "manualUntil": "Manual subscription activated until {date}",
-    "manualForever": "Open-ended manual subscription activated",
-    "notCreated": {
-      "none": "Nothing was created. The user is not in an organization that the subscription can belong to.",
-      "several": "Nothing was created. The user is in more than one organization, so it is not certain which one the subscription belongs to. The user can choose a plan in the right one.",
-      "notAdmin": "Nothing was created. The user is neither owner nor administrator of their organization. Give the access to the owner.",
-      "taken": "Nothing was created. The organization already has a subscription with another user. Change it there."
-    }
+    "manualForever": "Open-ended manual subscription activated"
   },
   "data": {
     "noteAdded": "Note added",

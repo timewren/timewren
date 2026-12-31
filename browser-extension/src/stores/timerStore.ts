@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { apiClient } from "../api/client";
 import { t } from "../i18n/core";
-import { ApiError, transportFailure, userErrorMessage } from "../lib/api-error";
+import { transportFailure, userErrorMessage } from "../lib/api-error";
 import {
   canStoreServerChoice,
   fromServerChoice,
@@ -976,11 +976,9 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
           extra: {
             attempts: outcome.attempts,
             error:
-              outcome.error instanceof ApiError
-                ? `${outcome.error.kind} ${outcome.error.status ?? ""}`.trim()
-                : outcome.error instanceof Error
-                  ? outcome.error.name
-                  : "unknown",
+              outcome.error instanceof Error
+                ? outcome.error.message
+                : String(outcome.error),
           },
         });
       }

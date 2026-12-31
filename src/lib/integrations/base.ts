@@ -1,6 +1,5 @@
 import { syncT } from "@/i18n/sync-text";
 import {
-  isProviderRefusal,
   type ProviderError,
   providerErrorText,
   readProviderError,
@@ -24,8 +23,6 @@ export class IntegrationError extends Error {
   code: string;
   statusCode?: number;
   retryable: boolean;
-  /** The provider itself said that it carried out no attempt at this write. */
-  isRefusedWrite = false;
   originalError?: unknown;
   constructor(details: {
     code: string;
@@ -51,12 +48,7 @@ export function isRateLimited(error: unknown): boolean {
 export class IntegrationAuthError extends Error {
   statusCode: number;
   integrationName: string;
-  constructor(
-    integrationName: string,
-    statusCode: number,
-    /** As on IntegrationError. */
-    readonly isRefusedWrite = false,
-  ) {
+  constructor(integrationName: string, statusCode: number) {
     super(syncT("integrations.authExpired", { name: integrationName }));
     this.name = "IntegrationAuthError";
     this.statusCode = statusCode;
@@ -165,8 +157,6 @@ export abstract class BaseIntegration {
   protected abstract integrationName: string;
   protected retryConfig: RetryConfig;
   private authRefreshFn?: () => Promise<boolean>;
-  /** A call has succeeded, so the provider accepts the login. */
-  protected hasAnswered = false;
 
   constructor(retryConfig?: Partial<RetryConfig>) {
     this.retryConfig = { ...DEFAULT_RETRY_CONFIG, ...retryConfig };
@@ -179,11 +169,6 @@ export abstract class BaseIntegration {
    */
   setAuthRefresh(fn: () => Promise<boolean>): void {
     this.authRefreshFn = fn;
-  }
-
-  /** The headers with the login as it is now, for a client that can renew it. */
-  protected loginHeaders(): Record<string, string> {
-    return {};
   }
 
   /**
@@ -202,11 +187,6 @@ export abstract class BaseIntegration {
     return Math.min(exponentialDelay + jitter, this.retryConfig.maxDelay);
   }
 
-  /** The call only reads, so there is nothing it can have changed. */
-  private isRead(options: RequestInit): boolean {
-    return /^(GET|HEAD)$/i.test(options.method || "GET");
-  }
-
   /**
    * Check if an error is retryable
    */
@@ -219,7 +199,7 @@ export abstract class BaseIntegration {
    * behandle kaldet. Kun idempotente metoder må gentages; et POST ville kunne
    * oprette fakturaer eller kontakter to gange. Det gælder også rene læse-POST'er
    * (fx token-udveksling); en kalder, der ved at kaldet er sikkert, må gentage selv.
-   * Et POST gentages kun, når udbyderen selv har afvist det (isRefusedWrite).
+   * 429 gentages altid, fordi kaldet da ikke er behandlet.
    */
   protected isIdempotent(options: RequestInit): boolean {
     const method = (options.method || "GET").toUpperCase();
@@ -270,13 +250,8 @@ export abstract class BaseIntegration {
     parseResponse: (response: Response) => Promise<T>,
   ): Promise<T> {
     let lastError: IntegrationError | null = null;
-    /** No earlier attempt can have been carried out. */
-    let isUntouched = true;
-    let headers = options.headers;
 
     for (let attempt = 1; attempt <= this.retryConfig.maxRetries; attempt++) {
-      const wasUntouched: boolean = isUntouched;
-      isUntouched = false;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30_000);
       try {
@@ -284,28 +259,10 @@ export abstract class BaseIntegration {
 
         const response = await fetch(url, {
           ...options,
-          headers,
           signal: controller.signal,
         }).catch((error: unknown) => {
           throw this.unanswered(error);
         });
-
-        // Something in between can replace the answer after a write was made,
-        // so a POST is only sent again when the provider itself refused it.
-        const isRefusedWrite: boolean =
-          wasUntouched &&
-          response.status >= 400 &&
-          response.status < 500 &&
-          response.status !== 408 &&
-          !this.isRead(options) &&
-          isProviderRefusal(
-            await response
-              .clone()
-              .json()
-              .catch(() => null),
-          );
-        isUntouched = isRefusedWrite;
-        const canRepeat = this.isIdempotent(options) || isRefusedWrite;
 
         // Handle rate limiting
         if (response.status === 429) {
@@ -314,7 +271,7 @@ export abstract class BaseIntegration {
             this.calculateDelay(attempt);
           this.logRateLimit(waitTime);
 
-          if (canRepeat && attempt < this.retryConfig.maxRetries) {
+          if (attempt < this.retryConfig.maxRetries) {
             clearTimeout(timeoutId);
             await this.delay(waitTime);
             continue;
@@ -337,14 +294,6 @@ export abstract class BaseIntegration {
               const refreshed = await this.authRefreshFn();
               if (refreshed) {
                 this.authRefreshFn = undefined;
-                if (!canRepeat) throw this.unavailable();
-                // The caller built its headers with the refused login.
-                const renewed: Headers = new Headers(headers);
-                const login = Object.entries(this.loginHeaders());
-                for (const [name, value] of login) {
-                  renewed.set(name, value);
-                }
-                headers = renewed;
                 clearTimeout(timeoutId);
                 continue;
               }
@@ -352,12 +301,13 @@ export abstract class BaseIntegration {
             throw new IntegrationAuthError(
               this.integrationName,
               response.status,
-              isRefusedWrite,
             );
           }
 
-          const error = await this.parseErrorResponse(response, headers);
-          error.isRefusedWrite = isRefusedWrite;
+          const error = await this.parseErrorResponse(
+            response,
+            options.headers,
+          );
           this.logError(error, attempt);
 
           if (
@@ -378,7 +328,6 @@ export abstract class BaseIntegration {
         await this.assertAnswer(response.clone(), options);
         const result = await parseResponse(response);
         clearTimeout(timeoutId);
-        this.hasAnswered = true;
         this.logSuccess(url, attempt);
         return result;
       } catch (error) {
@@ -456,7 +405,8 @@ export abstract class BaseIntegration {
     options: RequestInit,
   ): Promise<void> {
     const body = await response.text().catch((error: unknown) => {
-      throw this.unanswered(error, this.isRead(options));
+      const method = (options.method || "GET").toUpperCase();
+      throw this.unanswered(error, method === "GET" || method === "HEAD");
     });
     if (isWebPage(body, response)) {
       throw this.unanswered(new Error("web page"), false);

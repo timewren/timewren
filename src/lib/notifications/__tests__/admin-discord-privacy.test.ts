@@ -28,9 +28,9 @@ vi.mock("@/lib/email/recipient-locale", () => ({
 
 import { type AdminEventType, notifyAdmin } from "@/lib/notifications/admin";
 
-const fetchMock = vi.fn(
-  async (_url: string, _init: RequestInit) => new Response(null),
-);
+const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+  ok: true,
+}));
 const posted = () => String(fetchMock.mock.calls[0][1].body);
 
 beforeEach(() => vi.stubGlobal("fetch", fetchMock));
@@ -89,23 +89,5 @@ describe("admin messages to Discord", () => {
   it("still names the user in the admin mail", async () => {
     await notifyAdmin("signup", person);
     expect(sendMail.mock.calls[0][0]).toMatchObject(person);
-  });
-
-  it("says whether the message was sent, and never throws", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const send = () => notifyAdmin("webhook_rejected", { reason: "test" });
-
-    await expect(send()).resolves.toBe(true);
-    fetchMock.mockResolvedValueOnce(new Response("down", { status: 503 }));
-    await expect(send()).resolves.toBe(false);
-    fetchMock.mockRejectedValueOnce(new Error("no connection"));
-    await expect(send()).resolves.toBe(false);
-    await expect(send()).resolves.toBe(true);
-  });
-
-  it("says no when only the mail failed", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    sendMail.mockRejectedValueOnce(new Error("down"));
-    await expect(notifyAdmin("signup", person)).resolves.toBe(false);
   });
 });

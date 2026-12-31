@@ -177,13 +177,10 @@ impl Cache {
     }
 
     /// Find et element med `id` i de cachede svar for et område (lister
-    /// eller enkeltobjekter). Samme element kan ligge i flere svar (dag, uge),
-    /// så det senest hentede bruges: uden net er det grundlaget for en rettelse.
-    /// Svar fra før den sidste ændring (`stale`) kommer sidst, også når de
-    /// landede sent.
+    /// eller enkeltobjekter).
     pub fn find_in_kind(&self, kind: Entity, id: &str) -> Option<Value> {
         let conn = self.conn.lock();
-        let mut stmt = conn.prepare("SELECT json FROM cache WHERE kind = ?1 ORDER BY stale, fetched_at DESC").ok()?;
+        let mut stmt = conn.prepare("SELECT json FROM cache WHERE kind = ?1").ok()?;
         let rows = stmt.query_map([kind.as_str()], |r| r.get::<_, String>(0)).ok()?;
         for json in rows.flatten() {
             let Ok(v) = serde_json::from_str::<Value>(&json) else { continue };

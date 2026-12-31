@@ -28,15 +28,6 @@ export interface FirstPayment {
   planTier: "privat" | "solo" | "team" | "business";
 }
 
-export interface PaymentReading {
-  payment: FirstPayment | NoFirstPayment;
-  /**
-   * Prøvens sidste dag, når Alunta siger, at den løber; ellers null. En mail
-   * må kun nævne prøvens dato, når den står her: vores kopi kan være gammel.
-   */
-  trialEnd: string | null;
-}
-
 /** Hvorfor der ikke er en sikker første betaling. Tælles i cron-loggen. */
 export type NoFirstPayment =
   | "cancelled"
@@ -62,7 +53,6 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 const subscriptionSchema = z.object({
   uuid: z.string(),
   status: z.string(),
-  start_date: z.string().nullish(),
   end_date: z.string().nullable(),
   interval: z.number(),
   currency,
@@ -101,70 +91,23 @@ const upcomingSchema = z.object({
   charges: z.array(z.object({ currency, amount: minor, charge_date: day })),
 });
 
-const isCancelled = (sub: z.infer<typeof subscriptionSchema>) =>
-  sub.end_date !== null ||
-  sub.status === "under_cancellation" ||
-  ENDED.has(sub.status);
-
-/**
- * Er en prøve hos Alunta slut før `day`, så den første betaling er kommet?
- * `lastDay` er prøvens sidste dag hos os. Opsagt senest den dag kommer der
- * ingen betaling; opsagt senere er den trukket. Har abonnementet ingen prøve,
- * er det enten købt efter prøven eller en prøve, Alunta ikke viser mere. Har
- * Alunta vist den før (`shownBefore`), er det det sidste. Ellers skiller
- * startdatoen dem. Kan svaret ikke læses, er det ja, så en manglende mail
- * hellere meldes end overses. Kaster, når Alunta ikke svarer.
- */
-export async function trialEndedBefore(
-  subscriptionUuid: string,
-  day: string,
-  lastDay: string,
-  shownBefore: boolean,
-): Promise<boolean> {
-  const parsed = subscriptionSchema.safeParse(
-    (await alunta.subscriptions.get(subscriptionUuid)).data,
-  );
-  if (!parsed.success) return true;
-  const { trial, start_date: started, end_date: end } = parsed.data;
-  const trialEnd = trial?.end_date ?? lastDay;
-  if (isCancelled(parsed.data) && (!end || end.slice(0, 10) <= trialEnd))
-    return false;
-  if (trial) return trialEnd < day;
-  return shownBefore || !started || started.slice(0, 10) < lastDay;
-}
-
-const runningTrial = z.object({
-  trial: z.object({ end_date: day, is_active: z.literal(true) }),
-});
-
 /** En hel periode; månedsslut kan forskyde den sidste dag et par dage. */
 function isFullPeriod(start: string, end: string, months: number): boolean {
   const expected = addDaysToDateStr(addMonthsToDateStr(start, months), -1);
   return Math.abs(Date.parse(expected) - Date.parse(end)) <= 3 * 86_400_000;
 }
 
-/** Læs den første betaling set fra `today`. Kaster, når Alunta ikke svarer. */
+/** Læs den første betaling. Kaster, når Alunta ikke svarer. */
 export async function readFirstPayment(
   subscriptionUuid: string,
-  today: string,
-): Promise<PaymentReading> {
-  const { data } = await alunta.subscriptions.get(subscriptionUuid);
-  const running = runningTrial.safeParse(data).data?.trial.end_date;
-  const trialEnd = running && running >= today ? running : null;
-  return { payment: await paymentFrom(data, trialEnd), trialEnd };
-}
-
-async function paymentFrom(
-  data: unknown,
-  trialEnd: string | null,
 ): Promise<FirstPayment | NoFirstPayment> {
-  const parsedSub = subscriptionSchema.safeParse(data);
+  const parsedSub = subscriptionSchema.safeParse(
+    (await alunta.subscriptions.get(subscriptionUuid)).data,
+  );
   if (!parsedSub.success) return "unreadable";
   const sub = parsedSub.data;
-  if (isCancelled(sub)) return "cancelled";
-  // En anden status er ikke en opsigelse: kunden kan stadig blive opkrævet.
-  if (sub.status !== "active") return "unreadable";
-  if (!trialEnd) return "not_in_trial";
+  if (sub.end_date !== null || sub.status !== "active") return "cancelled";
+  if (!sub.trial?.is_active) return "not_in_trial";
   if (sub.binding_months !== null) return "terms_unclear";
   if (sub.interval !== 1 && sub.interval !== 12) return "terms_unclear";
 
@@ -210,10 +153,10 @@ async function paymentFrom(
   )
     return "price_unclear";
 
-  // Ekstra pladser er deres eget abonnement hos Alunta. En opsigelse i appen
-  // stopper begge fornyelser, men de kan være betalt og fornyes en anden dag end
-  // planen, og så står de ikke på denne faktura. Varslet har kun ét beløb og én
-  // dato. Derfor slås kundens abonnementer også op.
+  // Ekstra pladser er deres eget abonnement hos Alunta, og en opsigelse i appen
+  // stopper kun det, rækken er koblet til. "Opsig, så trækkes der intet" ville
+  // være forkert. De kan være betalt og fornyes en anden dag end planen, og så
+  // står de ikke på denne faktura. Derfor slås kundens abonnementer også op.
   if (lines.some((line) => line.subscription_uuid !== sub.uuid))
     return "terms_unclear";
   const others = await alunta.subscriptions.listAllForCustomer(
@@ -230,7 +173,7 @@ async function paymentFrom(
   if (
     !start ||
     !end ||
-    start !== addDaysToDateStr(trialEnd, 1) ||
+    start !== addDaysToDateStr(sub.trial.end_date, 1) ||
     !isFullPeriod(start, end, sub.interval) ||
     lines.some((l) => l.period_start !== start || l.period_end !== end) ||
     charge.charge_date < start
@@ -239,7 +182,7 @@ async function paymentFrom(
 
   return {
     date: charge.charge_date,
-    trialEnd,
+    trialEnd: sub.trial.end_date,
     amountMinor: charge.amount,
     vatMinor: invoice.vat,
     currency: charge.currency,

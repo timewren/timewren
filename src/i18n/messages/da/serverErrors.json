@@ -48,7 +48,6 @@
     "invalidWeek": "Ugyldig uge",
     "importInvalidDate": "Ugyldig dato: \"{date}\"",
     "importNoProjectOrClient": "Kunne ikke finde projekt \"{project}\" eller kunde \"{client}\"",
-    "importClientSeveral": "Flere kunder hedder \"{client}\". Skriv et projekt i filen, eller giv kunderne hver sit navn.",
     "activityTypeArchived": "Aktiviteten er arkiveret og kan ikke vælges",
     "activityTypeNotAllowed": "Aktiviteten kan ikke bruges på dette projekt",
     "hoursExceedSpan": "Tidsrummet er for kort til {hours} timer. Ret timetallet samtidig, eller vælg et længere tidsrum."
@@ -190,12 +189,7 @@
     "importClientNotFound": "{name}: Kunde \"{client}\" ikke fundet",
     "importClientRequired": "{name}: Kunde er påkrævet",
     "importInvoiceClientNotFound": "Faktura {number}: Kunde \"{client}\" ikke fundet",
-    "importInvoiceError": "Faktura {number}: {message}",
-    "importDateUnclear": "Datoen \"{value}\" findes ikke eller kan ikke læses entydigt. Skriv den som 2026-11-05.",
-    "importNumberUnclear": "Tallet \"{value}\" kan ikke læses entydigt. Skriv det som 1000.00.",
-    "importStatusUnknown": "Status \"{value}\" kan ikke importeres. Brug draft, sent, paid eller overdue.",
-    "importProjectSeveral": "Flere projekter hedder \"{project}\". Skriv projektets kunde i filen, eller giv projekterne hver sit navn.",
-    "importProjectOtherClient": "Projektet \"{project}\" hører ikke til kunden \"{client}\"."
+    "importInvoiceError": "Faktura {number}: {message}"
   },
   "dayOff": {
     "blockedDepartment": "Din afdeling har valgt fridage, og de gælder for dig. Egne fridage kan ikke vælges.",
@@ -276,8 +270,6 @@
       "unread": "{invoice} er bogført i {provider}, men TimeTrack kunne ikke læse alle beløb og kontrollere dem. Derfor er den stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt.",
       "priceMissing": "{invoice} er bogført i {provider}, men en eller flere linjer mangler en pris i TimeTrack. Derfor er den stadig en kladde. Åbn fakturaen, og angiv prisen, eller bekræft, at den er 0."
     },
-    "draftUncertain": "Vi fik ikke et sikkert svar fra {provider}, så fakturaen kan allerede ligge der. Se efter i {provider}, både blandt kladder og bogførte fakturaer. Er den bogført, så eksportér den ikke igen. Ligger den som kladde, så slet kladden. Er den der ikke længere, eller var den der aldrig, så sæt hak i eksportvinduet i TimeTrack på nettet, og eksportér igen.",
-    "draftUnfinished": "Et tidligere forsøg på at eksportere fakturaen til {provider} er ikke afsluttet endnu. Vent fem minutter, og prøv igen.",
     "earlierDraftDiffers": "Et tidligere forsøg har måske lavet en kladde i {provider}, som ikke passer til fakturaen. Slet kladden i {provider}, og eksportér igen.",
     "dinero": {
       "expired": "Dinero forbindelse udløbet. Forbind venligst igen i Indstillinger.",
@@ -384,8 +376,8 @@
       "optionGone": "Valget findes ikke længere i {provider} eller har fået en anden momssats. Vælg igen."
     },
     "booking": {
-      "failed": "Eksporten ligger som kladde i {provider}, men blev ikke bogført. Bogfør den i {provider}.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen.{mail, select, unsent { Mailen til kunden er ikke sendt.} other {}} Årsag: {message}",
-      "uncertain": "Eksporten er oprettet i {provider}, men TimeTrack ved ikke, om den også blev bogført. Tjek den i {provider}, og bogfør den dér, hvis den stadig er en kladde.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen.{mail, select, unsent { Mailen til kunden er ikke sendt.} other {}} Årsag: {message}",
+      "failed": "Eksporten ligger som kladde i {provider}, men blev ikke bogført. Bogfør den i {provider}.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
+      "uncertain": "Eksporten er oprettet i {provider}, men TimeTrack ved ikke, om den også blev bogført. Tjek den i {provider}, og bogfør den dér, hvis den stadig er en kladde.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
       "waits": "Den ligger allerede som kladde i {provider}. Bogfør den dér.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}}"
     },
     "paymentPriceMissing": "{provider} melder, at {invoice} er betalt, men en eller flere linjer mangler en pris i TimeTrack. Derfor er den stadig en kladde. Åbn fakturaen, og angiv prisen, eller bekræft, at den er 0. Markér den derefter selv som sendt og betalt."
@@ -569,17 +561,15 @@
     "noOrganization": "Din konto har intet arbejdsområde. Genindlæs siden, og prøv igen.",
     "organizationChanged": "Den aktive organisation er skiftet, siden du åbnede siden. Genindlæs siden, og prøv igen.",
     "planInOtherOrganization": "Din konto er allerede knyttet til en plan i en anden organisation. En anden ejer eller administrator i denne organisation kan vælge planen, eller skriv til os.",
-    "extraSeatsAlreadyBought": "Du har allerede det antal ekstra pladser, så der er ikke startet et nyt køb. Vælg et andet antal, hvis du vil ændre det.",
     "extraSeatsPlanCancelled": "Planen er opsagt, så du kan ikke købe ekstra pladser. Genaktivér planen først.",
     "seatsLookupFailed": "Vi kunne ikke hente dine ekstra pladser lige nu.",
-    "cancelNothingDone": "Opsigelsen gik ikke igennem. Hverken plan eller ekstra pladser er opsagt. Du kan sige op igen om lidt eller skrive til os.",
-    "cancelSeatsFailed": "Opsigelsen er ikke færdig: vi fik ikke bekræftet, at alle dine ekstra pladser er opsagt, og de kan stadig blive fornyet. Tryk på opsig igen, så gør vi resten færdigt, eller skriv til os.",
-    "cancelPlanFailedSeatsStopped": "Opsigelsen er ikke færdig: de ekstra pladser er opsagt, men vi fik ikke bekræftet, at planen er det. Tryk på opsig igen, så gør vi resten færdigt, eller skriv til os.",
-    "reactivateFailed": "Vi fik ikke bekræftet, at planen er genaktiveret. Siden viser den seneste status. De ekstra pladser er ikke rørt. Du kan prøve igen om lidt eller skrive til os.",
-    "reactivateNotSaved": "Vi kunne ikke gemme genaktiveringen, så planen er stadig opsagt, og intet er ændret. Du kan genaktivere igen om lidt, eller skrive til os.",
-    "reactivateSeatsFailed": "Planen fortsætter, men vi fik ikke bekræftet, at de ekstra pladser gør det. Siden viser den seneste status. Du kan prøve igen med Behold pladserne eller skrive til os.",
-    "cancelPlanFailed": "Vi fik ikke bekræftet, at planen er opsagt. Regn med, at den stadig løber, indtil siden viser en slutdato. Tryk på opsig igen, eller skriv til os.",
-    "stopSeatsFailed": "Vi fik ikke bekræftet, at alle dine ekstra pladser er stoppet, og de kan stadig blive fornyet. Prøv igen om lidt, eller skriv til os.",
+    "cancelNothingDone": "Opsigelsen gik ikke igennem. Hverken plan eller ekstra pladser er opsagt. Vi har fået besked. Du kan sige op igen om lidt eller skrive til os.",
+    "cancelSeatsFailed": "Opsigelsen er ikke færdig: vi fik ikke bekræftet, at alle dine ekstra pladser er opsagt, og de kan stadig blive fornyet. Vi har fået besked. Tryk på opsig igen, så gør vi resten færdigt, eller skriv til os.",
+    "cancelPlanFailedSeatsStopped": "Opsigelsen er ikke færdig: de ekstra pladser er opsagt, men vi fik ikke bekræftet, at planen er det. Vi har fået besked. Tryk på opsig igen, så gør vi resten færdigt, eller skriv til os.",
+    "reactivateFailed": "Vi fik ikke bekræftet, at planen er genaktiveret. Siden viser den seneste status. De ekstra pladser er ikke rørt. Vi har fået besked. Du kan prøve igen om lidt eller skrive til os.",
+    "reactivateSeatsFailed": "Planen fortsætter, men vi fik ikke bekræftet, at de ekstra pladser gør det. Siden viser den seneste status. Vi har fået besked. Du kan prøve igen med Behold pladserne eller skrive til os.",
+    "cancelPlanFailed": "Vi fik ikke bekræftet, at planen er opsagt. Regn med, at den stadig løber, indtil siden viser en slutdato. Vi har fået besked. Tryk på opsig igen, eller skriv til os.",
+    "stopSeatsFailed": "Vi fik ikke bekræftet, at alle dine ekstra pladser er stoppet, og de kan stadig blive fornyet. Vi har fået besked. Prøv igen om lidt, eller skriv til os.",
     "seatsNotResumable": "Pladserne kan ikke genoptages. De slutter på deres dato og skal købes igen, hvis du vil beholde dem."
   },
   "tags": {

@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} on kirjattu palveluun {provider}, mutta yhdeltä tai useammalta riviltä puuttuu hinta TimeTrackissa. Siksi se on yhä luonnos. Avaa lasku ja anna hinta, tai vahvista, että se on 0."
     },
-    "paymentPriceMissing": "{provider} ilmoittaa, että {invoice} on maksettu, mutta yhdeltä tai useammalta riviltä puuttuu hinta TimeTrackissa. Siksi se on yhä luonnos. Avaa lasku ja anna hinta, tai vahvista, että se on 0. Merkitse se sitten itse lähetetyksi ja maksetuksi.",
-    "booking": {
-      "failed": "Vienti on luonnoksena kirjanpito-ohjelmassa ({provider}), mutta sitä ei kirjattu. Kirjaa se siellä.{next, select, sync { Valitse sitten TimeTrack-sovelluksessa Asetukset → Integraatiot ja paina Synkronoi nyt.} mark { Merkitse sitten lasku itse lähetetyksi TimeTrack-sovelluksessa.} other {}} Älä vie sitä uudelleen.{mail, select, unsent { Sähköpostia asiakkaalle ei lähetetty.} other {}} Syy: {message}",
-      "uncertain": "Vienti luotiin kirjanpito-ohjelmaan ({provider}), mutta TimeTrack ei tiedä, kirjattiinko se myös. Tarkista se siellä ja kirjaa se, jos se on vielä luonnos.{next, select, sync { Valitse sitten TimeTrack-sovelluksessa Asetukset → Integraatiot ja paina Synkronoi nyt.} mark { Merkitse sitten lasku itse lähetetyksi TimeTrack-sovelluksessa.} other {}} Älä vie sitä uudelleen.{mail, select, unsent { Sähköpostia asiakkaalle ei lähetetty.} other {}} Syy: {message}"
-    }
+    "paymentPriceMissing": "{provider} ilmoittaa, että {invoice} on maksettu, mutta yhdeltä tai useammalta riviltä puuttuu hinta TimeTrackissa. Siksi se on yhä luonnos. Avaa lasku ja anna hinta, tai vahvista, että se on 0. Merkitse se sitten itse lähetetyksi ja maksetuksi."
   },
   "invoices": {
     "companyProfileMissing": "Yrityksen tiedot puuttuvat. Niiden on näyttävä laskussa, joten täytä ne kohdassa Asetukset → Yritysprofiili (tai pyydä ylläpitäjää) ennen ensimmäisen laskun luontia.",

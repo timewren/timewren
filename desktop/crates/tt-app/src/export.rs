@@ -340,7 +340,7 @@ pub fn invoice_pdf(inv: &Invoice, buyer: &Buyer, sender: Option<&InvoiceProfile>
             p.text(left, y, 10.0, false, &l);
         }
         let mut y = 622.0;
-        if let Some(t) = inv.title.as_deref().map(crate::migrate::title_without_mark).filter(|t| !t.trim().is_empty()) {
+        if let Some(t) = inv.title.as_deref().filter(|t| !t.trim().is_empty()) {
             let t: String = t.chars().take(70).collect();
             p.text(left, y, 12.0, true, &t);
         }
@@ -492,7 +492,6 @@ mod tests {
             lines_loaded: true,
             subtotal_hint: 0,
             vat_permille: Some(250),
-            vat_stored: None,
             number_text: None,
             title: None,
             delivery: None,
@@ -582,28 +581,6 @@ mod tests {
         assert!(pdf[xref_pos..].starts_with(b"xref"));
         let first_obj = pdf.windows(7).position(|w| w == b"1 0 obj").unwrap();
         assert!(s.contains(&format!("{first_obj:010} 00000 n")));
-    }
-
-    /// Mærket er til brugeren, ikke til kunden.
-    #[test]
-    fn pdf_viser_ikke_maerket_tjek_beloebet() {
-        let vis = |title: &str| {
-            let inv = Invoice { title: Some(title.into()), ..invoice(1) };
-            String::from_utf8_lossy(&invoice_pdf(&inv, &Buyer::named("Bageriet"), None)).into_owned()
-        };
-        assert!(!vis("Tjek bel\u{f8}bet").contains("Tjek"));
-        let s = vis("Check the amount: April");
-        assert!(s.contains("April") && !s.contains("Check"), "{s}");
-    }
-
-    /// 0 % er en rigtig sats og ikke det samme som ingen sats.
-    #[test]
-    fn pdf_viser_nul_procent_moms() {
-        let inv = Invoice { vat_permille: Some(0), vat_stored: Some(0), ..invoice(1) };
-        let pdf = invoice_pdf(&inv, &Buyer::named("Bageriet"), None);
-        let s = String::from_utf8_lossy(&pdf);
-        assert!(s.contains("Moms 0 %") && !s.contains("Moms 25"), "{s}");
-        assert_eq!(inv.total(), inv.subtotal());
     }
 
     /// PDF'ens antal og beløb er linjens, også når timerne ikke er hele minutter.

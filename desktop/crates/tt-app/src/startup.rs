@@ -7,7 +7,6 @@
 
 use std::sync::Arc;
 
-use crate::app::UserNotice;
 use crate::backend::Backend as _;
 use crate::backend::repo::RepoBackend;
 use crate::backend::services::{Detection, data_dir};
@@ -72,9 +71,7 @@ pub fn demo() -> Startup {
 /// Første start af den nye app (0.2.23): hent indstillinger og lokale data fra 0.2.x
 /// (`migrate`). Med `TT_DATA_DIR` (tests og skærmbilleder) kun, hvis
 /// `TT_OLD_DATA_DIR` også er sat, så rigtige data aldrig havner i en testmappe.
-///
-/// `true`: der blev flyttet noget (eller forsøgt) ved netop denne start.
-fn migrate_from_0_2(dir: &std::path::Path) -> Option<(migrate::MigrationReport, bool)> {
+fn migrate_from_0_2(dir: &std::path::Path) -> Option<migrate::MigrationReport> {
     // TimeWren har aldrig haft en 0.2.x-app: dens datamappe må ikke fyldes med TimeTracks data.
     // App Store-udgaven kan ikke se 0.2.x' mappe uden for sandkassen.
     if !crate::mas::LEGACY_APP {
@@ -85,10 +82,6 @@ fn migrate_from_0_2(dir: &std::path::Path) -> Option<(migrate::MigrationReport, 
     }
     let old = migrate::old_data_dir()?;
     let device = device(dir)?;
-    let tried = migrate::will_try(&old, dir, &device);
-    if tried && let Some(lang) = migrate::language(&old, dir) {
-        crate::i18n::set(lang);
-    }
     let report = migrate::run_once(&old, dir, device.clone());
     if let Some(e) = &report.error {
         eprintln!("TT migrering fra 0.2: {e}");
@@ -101,25 +94,20 @@ fn migrate_from_0_2(dir: &std::path::Path) -> Option<(migrate::MigrationReport, 
             eprintln!("TT migrering af læring fra 0.2: {e}");
         }
     }
-    Some((report, tried))
+    Some(report)
 }
 
 /// Beskeden om overgangen fra 0.2 på brugerens sprog. Sproget kan lige være
-/// flyttet med fra 0.2, så det sættes først. Beskeden vises i onboardingen.
-/// Er den gennemført, vises den kun ved den start, hvor der blev flyttet
-/// noget: en overgang, der før gik i stå, kan lykkes i en senere udgave.
+/// flyttet med fra 0.2, så det sættes først. Beskeden hører til første
+/// start; bagefter er onboarding gennemført.
 fn migration_notice(
-    migration: Option<(migrate::MigrationReport, bool)>,
-    onboarding: bool,
-    cloud: bool,
+    report: Option<migrate::MigrationReport>,
     language: Option<backend::Language>,
-) -> Option<UserNotice> {
+) -> Option<String> {
     if let Some(lang) = language {
         crate::i18n::set(lang);
     }
-    let (report, tried) = migration?;
-    let text = (onboarding || tried).then(|| report.notice_for(cloud)).flatten()?;
-    Some(UserNotice { text: text.into(), error: report.error.is_some() })
+    report?.notice()
 }
 
 fn device(dir: &std::path::Path) -> Option<tt_data::DeviceInfo> {
@@ -183,9 +171,7 @@ pub fn real() -> Startup {
         crate::fejlrapport::set_consent(s.privacy.error_reports);
     }
     // Sproget: det gemte, ellers systemets (første start, se Settings::first_start).
-    let onboarding = std::env::var_os("TT_SKIP_ONBOARDING").is_none() && !dir.join("onboarded").exists();
-    let cloud = matches!(repo.mode(), backend::Mode::Cloud { .. });
-    let migration_notice = migration_notice(migration, onboarding, cloud, repo.settings().ok().map(|s| s.language));
+    let migration_notice = migration_notice(migration, repo.settings().ok().map(|s| s.language));
     // gendan: "Start sporing ved opstart".
     if let Err(e) = crate::autostart::apply_start_on_launch(&repo) {
         eprintln!("TT sporingen kunne ikke slås til ved opstart: {e}");
@@ -225,53 +211,9 @@ mod tests {
             customers: 2,
             ..Default::default()
         };
-        let en = migration_notice(Some((report.clone(), true)), true, false, Some(backend::Language::En)).unwrap();
+        let en = migration_notice(Some(report.clone()), Some(backend::Language::En)).unwrap();
         crate::i18n::set(backend::Language::Da);
-        assert!(en.text.contains("We moved 2 customers"), "{en:?}");
-        assert!(!en.error, "flytningen lykkedes");
-        assert_eq!(migration_notice(None, true, false, Some(backend::Language::Da)), None);
-    }
-
-    /// Gik overgangen i stå før, er onboardingen gennemført, når den lykkes.
-    #[test]
-    fn beskeden_vises_ogsaa_efter_onboardingen_men_kun_en_gang() {
-        let report = migrate::MigrationReport { found: true, customers: 2, ..Default::default() };
-        let notice = |tried, onboarding| {
-            migration_notice(Some((report.clone(), tried)), onboarding, false, Some(backend::Language::Da)).is_some()
-        };
-        assert!(notice(true, false), "flyttet ved denne start");
-        assert!(!notice(false, false), "flyttet tidligere");
-        assert!(notice(false, true), "onboardingen er ikke gennemført");
-    }
-
-    /// De flyttede data ligger lokalt. En bruger, der er logget ind, ser dem
-    /// ikke og skal vide, hvor de er.
-    #[test]
-    fn beskeden_siger_hvor_dataene_er_naar_man_er_logget_ind() {
-        let notice = |entries, cloud| {
-            let report = migrate::MigrationReport { found: true, settings: true, entries, ..Default::default() };
-            migration_notice(Some((report, true)), false, cloud, Some(backend::Language::Da)).unwrap().text
-        };
-        assert!(notice(3, true).ends_with("under Indstillinger → Konto."), "{}", notice(3, true));
-        assert!(!notice(3, false).contains("Konto"));
-        // Før en liste, der kan være lang nok til at skulle rulles.
-        let mut report = migrate::MigrationReport { found: true, entries: 3, ..Default::default() };
-        report.not_moved.other = vec!["Faktura".into()];
-        let text = migration_notice(Some((report, true)), false, true, Some(backend::Language::Da)).unwrap().text;
-        assert!(text.find("Konto").unwrap() < text.find("• Faktura").unwrap(), "{text}");
-        assert!(!notice(0, true).contains("Konto"), "intet flyttet");
-    }
-
-    /// Rød kant er kun til en flytning, der fejlede. Poster, der blev liggende, er ikke en fejl.
-    #[test]
-    fn beskeden_er_kun_en_fejl_naar_flytningen_fejlede() {
-        let error = |error: Option<&str>, entries| {
-            let mut report = migrate::MigrationReport { found: true, customers: 2, ..Default::default() };
-            report.error = error.map(Into::into);
-            report.not_moved.entries = entries;
-            migration_notice(Some((report, true)), false, false, Some(backend::Language::Da)).unwrap().error
-        };
-        assert!(!error(None, 0) && !error(None, 3));
-        assert!(error(Some("disk"), 0));
+        assert!(en.contains("We moved 2 clients"), "{en}");
+        assert_eq!(migration_notice(None, Some(backend::Language::Da)), None);
     }
 }

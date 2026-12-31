@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} is geboekt in {provider}, maar een of meer regels hebben geen prijs in TimeTrack. Daarom is het nog een concept. Open de factuur en vul de prijs in, of bevestig dat die 0 is."
     },
-    "paymentPriceMissing": "{provider} meldt dat {invoice} is betaald, maar een of meer regels hebben geen prijs in TimeTrack. Daarom is het nog een concept. Open de factuur en vul de prijs in, of bevestig dat die 0 is. Markeer hem daarna zelf als verstuurd en betaald.",
-    "booking": {
-      "failed": "De export staat als concept in {provider}, maar is niet geboekt. Boek hem in {provider}.{next, select, sync { Klik daarna in TimeTrack op Nu synchroniseren onder Instellingen → Integraties.} mark { Markeer de factuur daarna zelf als verzonden in TimeTrack.} other {}} Exporteer hem niet opnieuw.{mail, select, unsent { De e-mail aan de klant is niet verzonden.} other {}} Reden: {message}",
-      "uncertain": "De export is aangemaakt in {provider}, maar TimeTrack weet niet of hij ook is geboekt. Controleer hem in {provider} en boek hem daar als het nog een concept is.{next, select, sync { Klik daarna in TimeTrack op Nu synchroniseren onder Instellingen → Integraties.} mark { Markeer de factuur daarna zelf als verzonden in TimeTrack.} other {}} Exporteer hem niet opnieuw.{mail, select, unsent { De e-mail aan de klant is niet verzonden.} other {}} Reden: {message}"
-    }
+    "paymentPriceMissing": "{provider} meldt dat {invoice} is betaald, maar een of meer regels hebben geen prijs in TimeTrack. Daarom is het nog een concept. Open de factuur en vul de prijs in, of bevestig dat die 0 is. Markeer hem daarna zelf als verstuurd en betaald."
   },
   "invoices": {
     "companyProfileMissing": "De bedrijfsgegevens ontbreken. Ze moeten op de factuur staan, dus vul ze in bij Instellingen → Bedrijfsprofiel (of vraag een beheerder) voordat je de eerste factuur aanmaakt.",

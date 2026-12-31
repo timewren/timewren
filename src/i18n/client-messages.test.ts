@@ -100,12 +100,6 @@ describe("tekster til syncT og sharedT", () => {
       PUBLIC_SYNC_SECTIONS,
     ],
     [
-      "invitation, enhed og adgangskode",
-      "src/app/(app)/auth/**/{layout,page}.tsx",
-      PUBLIC_TEXT_NAMESPACES,
-      PUBLIC_SYNC_SECTIONS,
-    ],
-    [
       "appen",
       "{src/app/(app)/{dashboard,admin}/**/{layout,page,error},src/components/**/*}.tsx",
       TEXT_NAMESPACES,

@@ -13,10 +13,6 @@ import {
 import { Upload } from "@aws-sdk/lib-storage";
 import { prefixKey, S3_BUCKET, s3 } from "@/lib/s3";
 import { getStorageDriver, isStorageConfigured } from "@/lib/storage/config";
-import {
-  deleteAllVersions,
-  isVersionsNotSupported,
-} from "@/lib/storage/objects";
 
 export function isExportStorageConfigured(): boolean {
   return isStorageConfigured();
@@ -112,26 +108,11 @@ export async function getOrgExportStream(
   }
 }
 
-const EXPORT_ID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** Stopper et tomt eller forkert id, før det bliver til en sti i lageret. */
-export function assertExportId(requestId: string): void {
-  if (!EXPORT_ID_RE.test(requestId)) throw new Error("Ugyldigt eksport-id");
-}
-
-/**
- * Sletter alle versioner af netop denne eksport; returnerer hvor mange. Har
- * lageret ikke versioner, er en almindelig sletning nok, og antallet er 0.
- */
-export async function deleteOrgExport(requestId: string): Promise<number> {
-  assertExportId(requestId);
-  const key = orgExportKey(requestId);
-  try {
-    return await deleteAllVersions({ key });
-  } catch (err) {
-    if (!isVersionsNotSupported(err)) throw err;
-    await s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }));
-    return 0;
-  }
+export async function deleteOrgExport(requestId: string): Promise<void> {
+  await s3.send(
+    new DeleteObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: orgExportKey(requestId),
+    }),
+  );
 }

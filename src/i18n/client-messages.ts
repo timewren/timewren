@@ -35,10 +35,10 @@ export const APP_SYNC_SECTIONS = [
   "friendly",
 ] as const;
 
-/** Offentlige sider, portalen og /auth har kun de venlige fejltekster. */
+/** Offentlige sider og portalen har kun tRPC-klientens fejltekster. */
 export const PUBLIC_SYNC_SECTIONS = ["friendly"] as const;
 
-/** Navneområder til `sharedT` på offentlige sider, i portalen og på /auth. */
+/** Navneområder til `sharedT` på offentlige sider og i portalen. */
 export const PUBLIC_TEXT_NAMESPACES = ["sharedFormat"] as const;
 export const PORTAL_TEXT_NAMESPACES = ["sharedFormat", "sharedExport"] as const;
 

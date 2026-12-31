@@ -3,7 +3,6 @@ import {
   type AdvisoryLockClient,
   acquireMigrationLock,
   DEFAULT_LOCK_TIMEOUT_MS,
-  isInterrupted,
   lockTimeoutFromEnv,
   MIGRATION_LOCK_KEY,
   postgresLockClient,
@@ -151,36 +150,5 @@ describe("lockTimeoutFromEnv", () => {
 
   it("respekterer en gyldig værdi", () => {
     expect(lockTimeoutFromEnv("120000")).toBe(120_000);
-  });
-});
-
-describe("isInterrupted", () => {
-  const withCode = (code: string) => Object.assign(new Error("x"), { code });
-
-  it.each(["55P03", "57014", "57P01", "CONNECTION_CLOSED"])(
-    "finds %s, also inside Drizzle's error",
-    (code) => {
-      expect(isInterrupted(withCode(code))).toBe(true);
-      expect(
-        isInterrupted(new Error("Failed query", { cause: withCode(code) })),
-      ).toBe(true);
-    },
-  );
-
-  it.each([
-    withCode("42701"),
-    new Error("Failed query", { cause: withCode("42P01") }),
-    new Error("55P03"),
-    undefined,
-    null,
-    "55P03",
-  ])("leaves other errors alone (%s)", (error) => {
-    expect(isInterrupted(error)).toBe(false);
-  });
-
-  it("ends on an error that is its own cause", () => {
-    const error = new Error("x") as Error & { cause?: unknown };
-    error.cause = error;
-    expect(isInterrupted(error)).toBe(false);
   });
 });

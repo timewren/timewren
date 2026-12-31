@@ -281,11 +281,7 @@
     "staysDraft": {
       "priceMissing": "{invoice} は {provider} で記帳されていますが、TimeTrackで価格のない行があります。そのため、まだ下書きです。請求書を開いて価格を入力するか、0であることを確認してください。"
     },
-    "paymentPriceMissing": "{provider} から {invoice} が支払い済みと通知されましたが、TimeTrackで価格のない行があります。そのため、まだ下書きです。請求書を開いて価格を入力するか、0であることを確認してください。その後、送信済みと支払い済みに変更してください。",
-    "booking": {
-      "failed": "エクスポートは{provider}に下書きとして保存されていますが、記帳されていません。{provider}で記帳してください。{next, select, sync {その後、TimeTrackの設定 → 連携で「今すぐ同期」を押してください。} mark {その後、TimeTrackで請求書を自分で送信済みにしてください。} other {}}再度エクスポートしないでください。{mail, select, unsent {クライアントへのメールは送信されていません。} other {}}理由：{message}",
-      "uncertain": "エクスポートは{provider}に作成されましたが、記帳されたかどうかをTimeTrackでは確認できません。{provider}で確認し、まだ下書きの場合はそこで記帳してください。{next, select, sync {その後、TimeTrackの設定 → 連携で「今すぐ同期」を押してください。} mark {その後、TimeTrackで請求書を自分で送信済みにしてください。} other {}}再度エクスポートしないでください。{mail, select, unsent {クライアントへのメールは送信されていません。} other {}}理由：{message}"
-    }
+    "paymentPriceMissing": "{provider} から {invoice} が支払い済みと通知されましたが、TimeTrackで価格のない行があります。そのため、まだ下書きです。請求書を開いて価格を入力するか、0であることを確認してください。その後、送信済みと支払い済みに変更してください。"
   },
   "invoices": {
     "companyProfileMissing": "会社情報が入力されていません。請求書に記載する必要があるため、最初の請求書を作成する前に、設定 → 会社プロフィールで入力してください（または管理者に依頼してください）。",

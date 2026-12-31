@@ -1,9 +1,7 @@
 import {
   addBreadcrumb,
-  breadcrumbsIntegration,
   captureException,
   captureMessage,
-  type Event,
   init,
 } from "@sentry/browser";
 import { BRAND } from "../brand";
@@ -34,49 +32,6 @@ function scrubUrl(url: unknown): string | undefined {
     return url;
   }
 }
-
-const EMAIL =
-  /[^\s@"'<>(),;:=[\]{}]{1,64}@[\p{L}\p{N}.-]{1,190}\.\p{L}{2,24}/gu;
-
-/** Replaces e-mail addresses in every text in a value. */
-function withoutEmails<T>(value: T): T | undefined {
-  if (value === undefined) return undefined;
-  try {
-    return JSON.parse(
-      JSON.stringify(value, (_key, part) =>
-        typeof part === "string" ? part.replace(EMAIL, "[email]") : part,
-      ),
-    ) as T;
-  } catch {
-    // A value that cannot be read is left out; the report is still sent.
-    return undefined;
-  }
-}
-
-/**
- * Reports carry an internal id only. An API error is sent as procedure, kind
- * and status (tags) without its text.
- */
-export const withoutPersonalData = () => ({
-  name: "WithoutPersonalData",
-  processEvent<T extends Event>(event: T): T {
-    if (event.user) {
-      const { id } = event.user;
-      event.user = id === undefined ? undefined : { id };
-    }
-    event.message = withoutEmails(event.message);
-    // The SDK's copy of a rejected value that is not an error.
-    delete event.extra?.__serialized__;
-    event.extra = withoutEmails(event.extra);
-    event.tags = withoutEmails(event.tags);
-    event.breadcrumbs = withoutEmails(event.breadcrumbs);
-    for (const exception of event.exception?.values ?? []) {
-      if (exception.type === "ApiError") exception.value = "API error";
-      else exception.value = withoutEmails(exception.value);
-    }
-    return event;
-  },
-});
 
 const IS_FIREFOX = import.meta.env.MODE === "firefox";
 
@@ -110,14 +65,7 @@ function startSentry(context: "popup" | "newtab" | "background") {
     dsn: DSN,
     environment: import.meta.env.MODE,
     release: `${BRAND.packagePrefix}@${chrome.runtime.getManifest().version}`,
-    // Replaces the default of the same name: no clicks or keys. Console lines
-    // are left out below.
-    integrations: [
-      breadcrumbsIntegration({ dom: false }),
-      withoutPersonalData(),
-    ],
     beforeBreadcrumb(breadcrumb) {
-      if (breadcrumb.category === "console") return null;
       if (
         (breadcrumb.category === "fetch" || breadcrumb.category === "xhr") &&
         breadcrumb.data?.url

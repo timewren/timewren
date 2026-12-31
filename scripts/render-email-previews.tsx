@@ -229,18 +229,6 @@ const previews: Record<string, React.ReactElement> = {
     trialEndDate: "23. september 2026",
     subscriptionUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
   }),
-  "first-payment-changed": createElement(FirstPaymentEmail, {
-    userName: "Mette",
-    when: "om 1 dag",
-    planTier: "solo",
-    amount: "186,25 kr.",
-    hasVat: true,
-    previous: { date: "17. september 2026", amount: "123,75 kr." },
-    interval: 1,
-    paymentDate: "24. september 2026",
-    trialEndDate: "23. september 2026",
-    subscriptionUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
-  }),
   "trial-ending": createElement(TrialEndingEmail, {
     userName: "Mette",
     daysRemaining: 7,

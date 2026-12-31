@@ -325,140 +325,15 @@ try {
     const password = (await readFile(path.join(dir, ".env"), "utf8")).match(
       /^POSTGRES_PASSWORD=(.*)$/m,
     )[1];
-    const migrate = async () => {
-      const { stdout, stderr } = await run(
-        "npx",
-        ["tsx", "scripts/migrate-safe.ts"],
-        {
-          cwd: ROOT,
-          env: {
-            ...process.env,
-            NODE_ENV: "production",
-            DATABASE_URL: `postgresql://timetrack:${password}@${address}/timetrack`,
-          },
-          maxBuffer: 64 * 1024 * 1024,
-          timeout: 120_000,
-        },
-      );
-      return stdout + stderr;
-    };
-    const statusKey = () =>
-      sql(`select string_agg(oid::text || confdeltype::text, ',') from pg_constraint
-        where conrelid = 'tasks'::regclass and contype = 'f' and conname like 'tasks_status_id%'`);
-    const profileIndex = () =>
-      sql(`select indexrelid::text || case when indisunique and indisvalid then ' unique' else ' other' end
-        from pg_index where indexrelid = to_regclass('employee_profiles_org_user_idx')`);
-    const keyBefore = await statusKey();
-    const indexBefore = await profileIndex();
-    const output = await migrate();
+    const output = await command("npx", ["tsx", "scripts/migrate-safe.ts"], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        DATABASE_URL: `postgresql://timetrack:${password}@${address}/timetrack`,
+      },
+    });
     check("no schema patch was skipped", !output.includes("Patch warning"));
-    check(
-      "deleting a task status clears it on its tasks",
-      /^\d+n$/.test(keyBefore),
-      keyBefore,
-    );
-    check(
-      "a correct key on tasks is left alone",
-      (await statusKey()) === keyBefore,
-    );
-    check(
-      "a correct index on employee profiles is left alone",
-      / unique$/.test(indexBefore) && (await profileIndex()) === indexBefore,
-      indexBefore,
-    );
-
-    log("--- interrupted while an index is replaced");
-    // The old index without UNIQUE, and a trigger that fails like the lock
-    // timeout at the moment the index is gone and the new one is not there yet.
-    await sql(`
-      drop index employee_profiles_org_user_idx;
-      create index employee_profiles_org_user_idx on employee_profiles (organization_id, user_id);
-      create function smoke_interrupt() returns event_trigger language plpgsql as $$
-      begin
-        if to_regclass('employee_profiles_org_user_idx') is null then
-          raise exception 'smoke: lock timeout' using errcode = '55P03';
-        end if;
-      end $$;
-      create event trigger smoke_interrupt on ddl_command_start
-        when tag in ('CREATE INDEX') execute function smoke_interrupt();`);
-    const oldIndex = await profileIndex();
-    const interrupted = await migrate().then(
-      () => "exit 0",
-      (error) => `exit ${error.code}`,
-    );
-    check(
-      "the interruption stops the run",
-      interrupted === "exit 75",
-      interrupted,
-    );
-    check(
-      "the table keeps its index when the replacement is interrupted",
-      oldIndex.endsWith(" other") && (await profileIndex()) === oldIndex,
-    );
-    await sql(
-      "drop event trigger smoke_interrupt; drop function smoke_interrupt()",
-    );
-    await migrate();
-    check(
-      "the next start replaces the index",
-      / unique$/.test(await profileIndex()),
-    );
-
-    log("--- a backup is running: customers do not wait for the migration");
-    // Like pg_dump: a read lock that is held until the transaction ends.
-    const backup = sql(
-      `begin; lock table "user" in access share mode; select pg_sleep(601)`,
-    ).catch(() => {});
-    const running = `from pg_stat_activity where query like '%pg_sleep(601)%' and pid <> pg_backend_pid()`;
-    const until = async (label, query) => {
-      for (let i = 0; i < 150; i++) {
-        if ((await sql(query)) === "1") return true;
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-      check(label, false);
-      return false;
-    };
-    await until("the backup is running", `select count(*) ${running}`);
-    const busy = migrate();
-    busy.catch(() => {});
-    await until(
-      "the migration waits under its own name",
-      `select count(*) from pg_stat_activity
-        where application_name = 'timetrack-migrate' and wait_event_type = 'Lock'`,
-    );
-    const asked = Date.now();
-    await sql(`select count(*) from "user"`);
-    const waited = Date.now() - asked;
-    check("a customer waits at most 10 s", waited < 10_000, `${waited} ms`);
-    // 75 = REPAIRS_INTERRUPTED_EXIT_CODE: startup.sh alerts and starts the app.
-    const stoppedWaiting = await busy.then(
-      () => "exit 0",
-      (error) => `exit ${error.code} ${error.stderr}`,
-    );
-    check(
-      "it stops waiting, and the app may start",
-      stoppedWaiting.startsWith("exit 75 ") &&
-        stoppedWaiting.includes("No migration is missing"),
-      stoppedWaiting.split(" ", 2).join(" "),
-    );
-
-    const newest = "(select max(created_at) from drizzle.__drizzle_migrations)";
-    const move = (by) =>
-      sql(
-        `update drizzle.__drizzle_migrations set created_at = created_at ${by} where created_at = ${newest}`,
-      );
-    await move("- 1");
-    const failed = await migrate().then(
-      () => "",
-      (error) => `exit ${error.code} ${error.stderr}`,
-    );
-    await move("+ 1");
-    check(
-      "with a migration missing it fails",
-      failed.startsWith("exit 1 ") && failed.includes("lock timeout"),
-    );
-    await sql(`select pg_terminate_backend(pid) ${running}`);
-    await backup;
   } else {
     log("backing up with scripts/backup.sh");
     const backups = path.join(dir, "backups");

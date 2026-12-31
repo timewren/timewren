@@ -2,12 +2,7 @@
  * CSV Import utilities for time entries
  * Supports Effihub format auto-detection and manual column mapping
  */
-import type { Locale } from "@/i18n/config";
-import { currentSyncLocale, syncT } from "@/i18n/sync-text";
-import { type LineError, readTable } from "@/lib/enterprise/import";
-import { matchColumns } from "@/lib/imports/columns";
-import { parseImportDay, parseImportHours } from "@/lib/imports/values";
-import { restoreFromSpreadsheet } from "@/lib/utils/spreadsheet";
+import { toLocalDateStr } from "@/lib/format";
 
 export interface CSVRow {
   [key: string]: string;
@@ -38,110 +33,215 @@ export interface ColumnMapping {
   clientName?: string;
 }
 
-/** Two columns with one name are both kept: the second "Dato" becomes "Dato (2)". */
-function uniqueHeaders(names: string[]): string[] {
-  const used = new Set(names);
-  const seen = new Set<string>();
-  return names.map((name) => {
-    let header = name;
-    if (name && seen.has(name)) {
-      for (let n = 2; used.has(header); n++) header = `${name} (${n})`;
-      used.add(header);
-    }
-    seen.add(header);
-    return header;
-  });
-}
-
-/** The error with its line in the file in front. */
-export const lineText = ({ line, message }: LineError): string =>
-  syncT("enterprise.import.atLine", { line, message });
+// Known Effihub column headers (Danish)
+const EFFIHUB_HEADERS = {
+  date: ["Dato", "Date", "dato"],
+  hours: ["Timer", "Hours", "timer", "Tid", "tid"],
+  description: [
+    "Beskrivelse",
+    "Description",
+    "beskrivelse",
+    "Kommentar",
+    "kommentar",
+  ],
+  projectName: ["Projekt", "Project", "projekt"],
+  clientName: ["Klient", "Client", "klient", "Kunde", "kunde"],
+};
 
 /**
- * Parse CSV content into rows. `lines` has the line in the file of each row. Lines that
- * cannot be read for sure are left out and reported in `errors`.
+ * Parse CSV content into rows
  */
 export function parseCSV(content: string): {
   headers: string[];
   rows: CSVRow[];
-  lines: number[];
-  errors: LineError[];
 } {
-  const { header, rows, errors } = readTable(content);
-  const headers = uniqueHeaders(header);
-  return {
-    headers,
-    rows: rows.map(({ cells }) =>
-      Object.fromEntries(
-        headers.map((name, i) => [
-          name,
-          restoreFromSpreadsheet(cells[i]).trim(),
-        ]),
-      ),
-    ),
-    lines: rows.map(({ line }) => line),
-    errors,
-  };
+  // Detect delimiter (semicolon for Danish CSV, comma otherwise)
+  const firstLine = content.split("\n")[0] || "";
+  const delimiter = firstLine.includes(";") ? ";" : ",";
+
+  const lines = content.split("\n").filter((line) => line.trim());
+  if (lines.length < 2) {
+    return { headers: [], rows: [] };
+  }
+
+  const headers = parseCSVLine(lines[0], delimiter);
+  const rows: CSVRow[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const values = parseCSVLine(lines[i], delimiter);
+    if (values.length === headers.length) {
+      const row: CSVRow = {};
+      headers.forEach((header, index) => {
+        row[header] = values[index]?.trim() || "";
+      });
+      rows.push(row);
+    }
+  }
+
+  return { headers, rows };
 }
 
 /**
- * Detect if CSV is Effihub format, or our own export, and suggest column mapping
+ * Parse a single CSV line handling quoted values
+ */
+function parseCSVLine(line: string, delimiter: string): string[] {
+  const values: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === delimiter && !inQuotes) {
+      values.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+
+  values.push(current.trim());
+  return values;
+}
+
+/**
+ * Detect if CSV is Effihub format and suggest column mapping
  */
 export function detectFormat(headers: string[]): {
   format: "effihub" | "unknown";
   mapping: ColumnMapping | null;
 } {
-  const { date, hours, description, projectName, clientName } = matchColumns(
-    headers,
-    "timeEntries",
+  const _normalizedHeaders = headers.map((h) => h.toLowerCase().trim());
+
+  // Check for Effihub-like headers
+  const dateCol = headers.find((h) =>
+    EFFIHUB_HEADERS.date.some((eh) =>
+      h.toLowerCase().includes(eh.toLowerCase()),
+    ),
   );
-  return date && hours && description
-    ? {
-        format: "effihub",
-        mapping: { date, hours, description, projectName, clientName },
-      }
-    : { format: "unknown", mapping: null };
+  const hoursCol = headers.find((h) =>
+    EFFIHUB_HEADERS.hours.some((eh) =>
+      h.toLowerCase().includes(eh.toLowerCase()),
+    ),
+  );
+  const descCol = headers.find((h) =>
+    EFFIHUB_HEADERS.description.some((eh) =>
+      h.toLowerCase().includes(eh.toLowerCase()),
+    ),
+  );
+  const projectCol = headers.find((h) =>
+    EFFIHUB_HEADERS.projectName.some((eh) =>
+      h.toLowerCase().includes(eh.toLowerCase()),
+    ),
+  );
+  const clientCol = headers.find((h) =>
+    EFFIHUB_HEADERS.clientName.some((eh) =>
+      h.toLowerCase().includes(eh.toLowerCase()),
+    ),
+  );
+
+  // If we found date, hours and description, it's likely Effihub or similar
+  if (dateCol && hoursCol && descCol) {
+    return {
+      format: "effihub",
+      mapping: {
+        date: dateCol,
+        hours: hoursCol,
+        description: descCol,
+        projectName: projectCol,
+        clientName: clientCol,
+      },
+    };
+  }
+
+  return { format: "unknown", mapping: null };
 }
 
-/** What the server takes in one row. */
-const MAX_LENGTH = { description: 500, projectName: 255, clientName: 255 };
+/**
+ * Parse date string to ISO format
+ */
+function parseDate(dateStr: string): string | null {
+  if (!dateStr) return null;
+
+  // Try common formats
+  // DD-MM-YYYY (Danish)
+  const danishMatch = dateStr.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (danishMatch) {
+    const [, day, month, year] = danishMatch;
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
+
+  // DD/MM/YYYY
+  const slashMatch = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slashMatch) {
+    const [, day, month, year] = slashMatch;
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
+
+  // YYYY-MM-DD (ISO)
+  const isoMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    return dateStr;
+  }
+
+  // Try JavaScript Date parsing as fallback
+  const parsed = new Date(dateStr);
+  if (!Number.isNaN(parsed.getTime())) {
+    return toLocalDateStr(parsed);
+  }
+
+  return null;
+}
 
 /**
- * Convert CSV rows to time entry data using column mapping. The language decides
- * whether 05-11-2026 is read with the day first.
+ * Parse hours string (handles both "1.5" and "1,5" formats)
+ */
+function parseHours(hoursStr: string): number | null {
+  if (!hoursStr) return null;
+
+  // Replace comma with dot for Danish format
+  const normalized = hoursStr.replace(",", ".").trim();
+  const hours = parseFloat(normalized);
+
+  if (Number.isNaN(hours) || hours < 0) return null;
+  return hours;
+}
+
+/**
+ * Convert CSV rows to time entry data using column mapping
  */
 export function mapRowsToTimeEntries(
   rows: CSVRow[],
   mapping: ColumnMapping,
-  locale: Locale = currentSyncLocale(),
 ): ParsedTimeEntry[] {
   return rows.map((row) => {
     const errors: string[] = [];
 
     // Parse date
-    const dateStr = row[mapping.date] ?? "";
-    const parsedDate = parseImportDay(dateStr, locale);
+    const dateStr = row[mapping.date];
+    const parsedDate = parseDate(dateStr);
     if (!parsedDate) {
-      errors.push(
-        syncT("enterprise.import.invalidDate", { value: dateStr }, locale),
-      );
+      errors.push(`Ugyldig dato: "${dateStr}"`);
     }
 
     // Parse hours
-    const hoursStr = row[mapping.hours] ?? "";
-    const parsedHours = parseImportHours(hoursStr);
+    const hoursStr = row[mapping.hours];
+    const parsedHours = parseHours(hoursStr);
     if (parsedHours === null) {
-      errors.push(
-        syncT("enterprise.import.hoursUnclear", { value: hoursStr }, locale),
-      );
+      errors.push(`Ugyldige timer: "${hoursStr}"`);
     }
 
     // Get description
     const description = row[mapping.description]?.trim() || "";
     if (!description) {
-      errors.push(
-        syncT("enterprise.import.descriptionMissing", undefined, locale),
-      );
+      errors.push("Beskrivelse mangler");
     }
 
     // Get optional project and client names
@@ -151,20 +251,6 @@ export function mapRowsToTimeEntries(
     const clientName = mapping.clientName
       ? row[mapping.clientName]?.trim()
       : undefined;
-
-    const texts = { description, projectName, clientName };
-    for (const field of ["description", "projectName", "clientName"] as const) {
-      const length = texts[field]?.length ?? 0;
-      if (length > MAX_LENGTH[field]) {
-        errors.push(
-          syncT(
-            "enterprise.import.textTooLong",
-            { column: mapping[field] ?? "", length, max: MAX_LENGTH[field] },
-            locale,
-          ),
-        );
-      }
-    }
 
     return {
       date: parsedDate || "",

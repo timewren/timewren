@@ -1,6 +1,6 @@
 {
   "name": "timetrack",
-  "version": "0.47.3",
+  "version": "0.48.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "engines": {
@@ -70,9 +70,9 @@
     "screenshots:seed": "tsx scripts/screenshots/seed-demo.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.126",
-    "@ai-sdk/openai": "4.0.142",
-    "@ai-sdk/openai-compatible": "3.0.110",
+    "@ai-sdk/anthropic": "4.0.125",
+    "@ai-sdk/openai": "4.0.141",
+    "@ai-sdk/openai-compatible": "3.0.109",
     "@apple/app-store-server-library": "^3.1.0",
     "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/lib-storage": "^3.1194.0",
@@ -106,7 +106,7 @@
     "@trpc/client": "^11.37.2",
     "@trpc/react-query": "^11.37.2",
     "@trpc/server": "^11.37.2",
-    "ai": "7.1.16",
+    "ai": "7.1.15",
     "bcryptjs": "^3.0.3",
     "better-auth": "1.7.27",
     "bugbottle": "1.1.0",
@@ -133,7 +133,7 @@
     "next": "^16.5.3",
     "next-intl": "^4.17.4",
     "nodemailer": "10.6.8",
-    "openai": "^7.80.0",
+    "openai": "^7.79.0",
     "pg": "^8.23.1",
     "postgres": "^3.4.11",
     "qrcode": "^1.5.4",

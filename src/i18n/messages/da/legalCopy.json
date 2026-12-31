@@ -53,19 +53,7 @@
     "hetzner": {
       "name": "Hetzner Online GmbH (Tyskland)",
       "purpose": "Server, database, filer og backup. Også TimeTracks egen mailserver, statistik og fejlrapportering.",
-      "location": "Tyskland og Finland (Helsinki)",
-      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
-    },
-    "netcup": {
-      "name": "netcup GmbH (Tyskland)",
-      "purpose": "TimeTracks anden mailserver. Den kan modtage og have en kopi af mails, der sendes til TimeTracks egne adresser, også mails, du sender til TimeTrack for at oprette opgaver.",
-      "location": "Tyskland",
-      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
-    },
-    "scaleway": {
-      "name": "Scaleway SAS (Frankrig)",
-      "purpose": "Backup af mailserveren, som krypteres, før den sendes, og automatisk spamkontrol med en sprogmodel af nogle mails, der sendes til TimeTracks egne adresser.",
-      "location": "Frankrig",
+      "location": "Tyskland (Nürnberg) og Finland (Helsinki)",
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
     },
     "alunta": {
@@ -75,9 +63,9 @@
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
     },
     "resend": {
-      "name": "Resend (Plus Five Five, Inc., USA)",
+      "name": "Resend, Inc. (USA)",
       "purpose": "Sender og modtager e-mails fra TimeTrack, fx login-links, notifikationer og påmindelser.",
-      "location": "Mails sendes fra Irland. Resend gemmer mails, også indholdet, og logge i USA",
+      "location": "Resends EU-region i Irland. Virksomheden er amerikansk",
       "basis": "EU-U.S. Data Privacy Framework og EU's standardkontraktbestemmelser"
     },
     "fejlspor": {
@@ -85,12 +73,6 @@
       "purpose": "Fejlrapporter, så fejl kan rettes. Mahopes egen tjeneste på egne servere. En rapport kan indeholde bruger-id og teknisk kontekst.",
       "location": "Hetzner i EU",
       "basis": "EU, intet tredjelandsgrundlag nødvendigt"
-    },
-    "sentry": {
-      "name": "Functional Software, Inc. / Sentry (USA)",
-      "purpose": "Fejlrapporter fra mobilappen i version 1.0.2 og tidligere.",
-      "location": "USA",
-      "basis": "EU-U.S. Data Privacy Framework, med EU-standardkontraktbestemmelser som reserve"
     },
     "umami": {
       "name": "Umami (Mahope, Danmark)",
@@ -112,7 +94,7 @@
     },
     "cloudflare": {
       "name": "Cloudflare, Inc. (USA)",
-      "purpose": "DNS for timetrack.dk. Fejlrapporter og besøg på www.timetrack.dk går gennem Cloudflares netværk, også fejlrapporter fra kundeportaler på egne domæner. timetrack.dk, app.timetrack.dk og statistikken gør ikke.",
+      "purpose": "DNS for timetrack.dk og netværksbeskyttelse foran statistikserveren. Selve TimeTrack går ikke gennem Cloudflare.",
       "location": "Globalt netværk",
       "basis": "EU-U.S. Data Privacy Framework"
     },
@@ -204,13 +186,9 @@
   "trust": {
     "usProcessors": "Mail og interne driftsbeskeder går gennem amerikanske virksomheder, og annoncer måles med Google. De står alle nedenfor med land og grundlag."
   },
-  "corrections": {
-    "backup": "Rettet {date}: Vi skrev før, at slettede data er væk fra vores backup senest efter 30 dage. Det passede ikke, for nogle ældre kopier ligger der stadig.",
-    "scaleway": "Vi har også tilføjet netcup i Tyskland og Scaleway i Frankrig til listen over databehandlere. De var allerede i brug, men manglede på listen. Oplysningen om Resend er også rettet: De gemmer vores mails i USA, også indholdet."
-  },
   "deletion": {
     "gdpr": "Du kan selv slette din konto. Er du alene i din organisation, slettes alt med det samme, også fakturaer og tidsregistreringer. Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn. Hent dine data først: de kan ikke hentes bagefter.",
-    "backup": "Slettede data kan ligge i vores backup bagefter. Den daglige backup af databasen er krypteret og gemmes i omkring en måned. Nogle ældre kopier ligger der stadig. Kopier af mailserveren hos Scaleway kan ligge i op til cirka 65 dage.",
+    "backup": "Slettede data forsvinder fra vores backup senest 30 dage efter.",
     "bookkeeping": "Skal du selv gemme fakturaer og timer i 5 år efter bogføringsloven, så hent dem, før du sletter kontoen. TimeTrack gemmer dem ikke for dig.",
     "own": "Vi gemmer vores egne bilag for det, du har betalt til os, i 5 år efter bogføringsloven. Har du købt en livstidslicens til desktop-appen, gemmer vi købsmailen på licensen, så den bliver ved med at virke.",
     "privacy": "Vi gemmer dine data, så længe du har en konto. Når du sletter kontoen, slettes dine data i databasen med det samme. Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn.",

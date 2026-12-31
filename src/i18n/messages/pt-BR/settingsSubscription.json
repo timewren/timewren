@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr./mês sem IVA",
     "adjust": "Ajustar licenças",
     "buy": "Comprar licenças",
-    "note": "Você paga pelo novo número completo, não só pelas licenças que adiciona. O novo número vale imediatamente e substitui suas licenças extras atuais. Elas não serão renovadas, e o que você pagou por elas não é descontado. Seu plano permite até {max} licenças no total."
+    "note": "Seu adicional de licenças atual é substituído pelo novo número. Você faz uma nova compra e o adicional antigo é cancelado automaticamente. Seu plano permite até {max} licenças no total."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Faça upgrade do seu plano",
     "blocked": "{count, plural, one {Você tem # licença extra que ainda não pode ser movida} other {Você tem # licenças extras que ainda não podem ser movidas}} automaticamente para o plano {plan}. Fale com a gente em support@timetrack.dk e faremos o upgrade sem você perder nenhuma licença.",
     "to": "Fazer upgrade para {plan}",
-    "note": "O novo plano vale imediatamente e você paga pelo plano completo. Sua assinatura atual não será renovada, e o que você pagou por ela não é descontado. As licenças extras não incluídas no novo plano precisam ser compradas novamente. Se você está em um teste gratuito, só paga quando ele terminar."
+    "note": "Ao fazer upgrade, você faz uma nova compra. Sua assinatura atual é cancelada automaticamente assim que a nova estiver ativa."
   },
   "choose": {
     "title": "Escolha seu plano",

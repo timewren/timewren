@@ -15,7 +15,7 @@
 
 TimeWren tracks your hours, keeps an eye on prepaid hour packages and turns time into invoices in your accounting system. The same code runs the Danish TimeTrack Cloud service. There is no closed enterprise edition and no CLA.
 
-[Compare time tracking tools for client billing, attendance and automatic tracking](https://timewren.com/alternatives) or see [where TimeWren Cloud stores your data](https://timewren.com/european-alternative). See [six options for European freelancers](https://timewren.com/best-time-tracking-europe).
+[Compare time tracking tools for client billing, attendance and automatic tracking](https://timewren.com/alternatives) or see [where TimeWren Cloud stores your data in the EU](https://timewren.com/european-alternative). See [six options for European freelancers](https://timewren.com/best-time-tracking-europe).
 
 [Free calculators and timesheet templates](https://timewren.com/calculators) cover work hours, freelance rates, gross pay, overtime and utilization. They run in your browser without an account. [Sharing and exports](docs/timewren-calculators.md).
 

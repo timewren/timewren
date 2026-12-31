@@ -25,7 +25,7 @@ export default function ClockifyAlternativPage() {
           "Clockify har en gratis plan og mange funktioner til hold. TimeTrack er på dansk, har klippekort og sender timerne til Billy eller Dinero.",
       }}
       comparedAt={
-        "Sammenligningen er lavet 22. december 2026 ud fra Clockifys egne sider på clockify.me. Priserne er listepriser i dollar. Gratisplanen er tjekket igen 27. december 2026."
+        "Sammenligningen er lavet 22. december 2026 ud fra Clockifys egne sider på clockify.me. Priserne er listepriser i dollar."
       }
       sources={[
         {
@@ -33,21 +33,12 @@ export default function ClockifyAlternativPage() {
           url: "https://clockify.me/pricing",
         },
         { label: "Clockify: apps", url: "https://clockify.me/apps" },
-        {
-          label: "Clockifys ejer: ændringer i gratisplanen, april 2026",
-          url: "https://cake.com/blog/news/clockify-announces-free-plan-changes/",
-        },
       ]}
       quickComparison={[
         {
           feature: "Gratis plan",
           us: `Op til ${FREE_MAX_SEATS} brugere`,
-          them: "Op til 5 brugere",
-        },
-        {
-          feature: "Eksport af timer til CSV",
-          us: true,
-          them: "Fra Basic",
+          them: true,
         },
         { feature: "Fakturaer ud fra timerne", us: true, them: "Fra Standard" },
         {
@@ -93,11 +84,7 @@ export default function ClockifyAlternativPage() {
         {
           category: "Kunder og projekter",
           items: [
-            {
-              name: "Historik over timepriser",
-              us: true,
-              them: "Fra Basic",
-            },
+            { name: "Historik over timepriser", us: true, them: true },
             { name: "Kundeportal", us: true, them: "Ikke nævnt" },
             {
               name: "Planlægning af medarbejdere",
@@ -115,15 +102,14 @@ export default function ClockifyAlternativPage() {
           "Clockify er billigst. Med årsbetaling koster Standard 5,49 dollar om måneden. TimeTrack har klippekort og de danske regnskabsprogrammer med.",
       }}
       betterFit={[
-        "I er fire eller fem og vil have et gratis værktøj, der kun skal registrere tid.",
+        "Du vil have et gratis værktøj til et stort hold, der kun skal registrere tid.",
         "I arbejder på engelsk og bruger QuickBooks.",
         "I har brug for vagtplaner, GPS eller stempelur på en fælles skærm.",
       ]}
       migrationSteps={[
         {
           title: "Eksportér dine data fra Clockify",
-          description:
-            "Hent den detaljerede rapport som CSV-fil i Clockify. Det kræver en betalt plan hos Clockify, for på gratisplanen kan rapporter kun hentes som PDF.",
+          description: "Hent den detaljerede rapport som CSV-fil i Clockify.",
         },
         {
           title: "Importér i TimeTrack",
@@ -145,7 +131,7 @@ export default function ClockifyAlternativPage() {
         {
           question: "Kan jeg importere fra Clockify?",
           answer:
-            "Ja, med en CSV-rapport fra Clockify. Den kræver en betalt plan hos Clockify. Kunder, projekter og tidsregistreringer følger med. Siden april 2026 kan gratisplanen kun eksportere rapporter som PDF, og dem kan TimeTrack ikke læse. Gem i så fald en PDF-rapport for hver måned som arkiv, og start i TimeTrack fra en ny måned.",
+            "Ja. Eksportér timerne som CSV-fil fra Clockify, og indlæs den i TimeTrack. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
           question: "Hvad er klippekort?",

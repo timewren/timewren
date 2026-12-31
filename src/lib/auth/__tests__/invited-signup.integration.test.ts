@@ -38,7 +38,6 @@ const h = vi.hoisted(() => {
   process.env.MICROSOFT_CLIENT_ID = "test-client";
   process.env.MICROSOFT_CLIENT_SECRET = crypto.randomUUID();
   process.env.ALUNTA_PLAN_TEAM_SEATS = "team-seats";
-  process.env.ALUNTA_PLAN_TEAM_MONTHLY = "team-base";
   process.env.ENCRYPTION_KEY =
     `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", "");
   return {
@@ -55,12 +54,7 @@ const h = vi.hoisted(() => {
     /** Pladsabonnementet i Alunta og ændringerne af det. */
     quantity: 0,
     quantities: [] as number[],
-    /** Planen hos Alunta, og om fornyelsen af pladserne er stoppet. */
-    planUuid: "",
-    seatsEnd: null as string | null,
-    seatCalls: [] as string[],
-    seatCancelledAt: null as string | null,
-    onCancel: undefined as (() => Promise<void>) | undefined,
+    onQuantity: undefined as (() => Promise<void>) | undefined,
   };
 });
 vi.mock("next/server", async (importOriginal) => ({
@@ -98,57 +92,23 @@ vi.mock("@/lib/org-seats", async (importOriginal) => {
 });
 vi.mock("@/lib/alunta", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/alunta")>();
-  const end = () => new Date(Date.now() + 10 * 86_400_000).toISOString();
-  const plan = () => ({
-    uuid: h.planUuid,
-    status: "active",
-    plan: { uuid: "team-base", name: "Team" },
-  });
-  const seats = () => ({
-    uuid: "seats",
-    status: h.seatsEnd ? "under_cancellation" : "active",
-    end_date: h.seatsEnd,
-    plan: { uuid: "team-seats", name: "Pladser" },
-    quantity: h.quantity,
-  });
   return {
     ...real,
     alunta: {
       subscriptions: {
-        listAllForCustomer: async () => [plan(), seats()],
-        get: async (uuid: string) => ({
-          data: uuid === "seats" ? seats() : plan(),
-        }),
-        // Aluntas API kræver mindst 1.
+        listAllForCustomer: async () => [
+          {
+            uuid: "seats",
+            status: "active",
+            plan: { uuid: "team-seats", name: "Pladser" },
+            quantity: h.quantity,
+          },
+        ],
         updateQuantity: async (_uuid: string, quantity: number) => {
-          if (quantity < 1) throw new real.AluntaApiError(422, "Alunta 422");
+          await h.onQuantity?.();
           h.quantity = quantity;
           h.quantities.push(quantity);
         },
-        cancelPreview: async () => ({ data: { end_date: end() } }),
-        cancel: async () => {
-          await h.onCancel?.();
-          h.seatCalls.push("cancel");
-          h.seatsEnd = end();
-          h.seatCancelledAt = new Date().toISOString();
-          return { data: seats() };
-        },
-        resume: async () => {
-          h.seatCalls.push("resume");
-          h.seatsEnd = null;
-          return { data: seats() };
-        },
-      },
-      events: {
-        cancellations: async (uuid: string) => ({
-          data: [
-            {
-              type: "membership_cancelled",
-              created_at: h.seatCancelledAt,
-              membership: { uuid },
-            },
-          ],
-        }),
       },
     },
   };
@@ -217,9 +177,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       h.onSeatsCounted = undefined;
       h.quantity = 0;
       h.quantities = [];
-      h.onCancel = undefined;
-      h.seatCalls = [];
-      h.seatsEnd = null;
+      h.onQuantity = undefined;
     });
     afterAll(async () => {
       await pg.end();
@@ -1028,16 +986,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     describe("pladser, når invitationen er udløbet", () => {
-      afterEach(() => vi.unstubAllEnvs());
       const own = { ...waiting, otherOrgs: 1 };
       /** Organisationens pladser betales efter forbrug i Alunta. */
-      const paySeats = (orgId: string) => {
-        h.planUuid = randomUUID();
-        return db
+      const paySeats = (orgId: string) =>
+        db
           .update(schema.subscriptions)
-          .set({ aluntaSubscriptionId: h.planUuid })
+          .set({ aluntaSubscriptionId: randomUUID() })
           .where(eq(schema.subscriptions.organizationId, orgId));
-      };
       const maxSeats = async (orgId: string) =>
         (
           await db.query.subscriptions.findFirst({
@@ -1064,10 +1019,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       async function ownerCookie(orgId: string) {
         const { auth } = await import("@/lib/auth");
         const owner = await db.query.members.findFirst({
-          where: and(
-            eq(schema.members.organizationId, orgId),
-            eq(schema.members.role, "owner"),
-          ),
+          where: eq(schema.members.organizationId, orgId),
           with: { user: true },
         });
         const { password: hasher } = await auth.$context;
@@ -1087,7 +1039,6 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
 
       it("bekræftet under afstemningen: antallet af betalte pladser stiger ikke", async () => {
-        vi.stubEnv("AUTOMATIC_SEAT_STOPS", "true");
         const { orgId, invitationId, email } = await invite({ seats: 3 });
         await paySeats(orgId);
         const colleague = randomUUID();
@@ -1107,71 +1058,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await expire(invitationId);
 
         const update = pause();
-        h.onCancel = update.hold;
+        h.onQuantity = update.hold;
         const syncing = sync(orgId);
         await update.reached;
         await verify(email, cookie);
         update.release();
         await syncing;
-        // Fornyelsen er stoppet, så der er intet at regulere næste gang.
-        const { syncSeatsToUsage } = await import("@/lib/billing/auto-seats");
-        expect(await syncSeatsToUsage(orgId, { reason: "test" })).toMatchObject(
-          {
-            ok: false,
-          },
-        );
+        await sync(orgId);
 
-        expect(h.quantities).toEqual([]);
-        expect(h.seatCalls).toEqual(["cancel"]);
+        expect(h.quantities).toEqual([0]);
         expect(await state(email, orgId, invitationId)).toEqual(own);
         expect(await signIn(email)).toBe(200);
         expect(await seatsUsed(orgId)).toBe(2);
-        // Pladsen er betalt til slutdatoen
-        expect(await maxSeats(orgId)).toBe(3);
-      });
-
-      it("fjernes den sidste ekstra bruger, stopper fornyelsen, og en ny invitation får den til at fortsætte", async () => {
-        vi.stubEnv("AUTOMATIC_SEAT_STOPS", "true");
-        const { orgId } = await invite({ seats: 3 });
-        await paySeats(orgId);
-        h.quantity = 1;
-        const colleague = randomUUID();
-        await db.insert(schema.users).values({
-          id: colleague,
-          email: `${colleague}@example.test`,
-          name: "Kollega",
-        });
-        await db.insert(schema.members).values({
-          id: colleague,
-          organizationId: orgId,
-          userId: colleague,
-          role: "member",
-        });
-        const owner = await ownerCookie(orgId);
-
-        const removed = await request(
-          "organization/remove-member",
-          { memberIdOrEmail: colleague, organizationId: orgId },
-          owner,
-        );
-        expect(removed.status).toBe(200);
-        await vi.waitFor(() => expect(h.seatCalls).toEqual(["cancel"]));
-        expect(h.quantities).toEqual([]);
-
-        const invited = await request(
-          "organization/invite-member",
-          {
-            email: `${randomUUID()}@example.test`,
-            role: "member",
-            organizationId: orgId,
-          },
-          owner,
-        );
-        expect(invited.status).toBe(200);
-        await vi.waitFor(() =>
-          expect(h.seatCalls).toEqual(["cancel", "resume"]),
-        );
-        expect(await maxSeats(orgId)).toBe(3);
+        expect(await maxSeats(orgId)).toBe(2);
       });
 
       it("bekræftet, mens en anden inviteres: den nye invitation får pladsen", async () => {

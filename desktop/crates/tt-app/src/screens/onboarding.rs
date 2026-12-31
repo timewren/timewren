@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::ui::Icon;
-use crate::app::{AppCtx, UserNotice};
+use crate::app::AppCtx;
 use crate::backend::{ImportReport, LoginStart, Permission, PermissionState, Permissions};
 use crate::brand::{self, Brand, brand};
 use crate::i18n::{t, tf};
@@ -66,14 +66,6 @@ pub fn import_summary(r: &ImportReport) -> String {
                 &[("n", &n.to_string()), ("failed", &r.failed.to_string())],
             )
         };
-    }
-    let kept = [("n", &*n.to_string()), ("kept", &*r.kept.to_string())];
-    if r.kept > 0 {
-        let key = if r.dry_run { "onboarding.import.summary_dry_kept" } else { "onboarding.import.summary_done_kept" };
-        return tf(key, &kept);
-    }
-    if !r.errors.is_empty() {
-        return tf("onboarding.import.summary_done_wrong", &kept[..1]);
     }
     match (r.dry_run, n, r.skipped) {
         (true, 0, 0) => t("onboarding.import.summary_dry_nothing").into(),
@@ -296,7 +288,7 @@ pub struct OnboardingView {
     note: Option<SharedString>,
     busy: bool,
     /// Besked om overgangen fra 0.2.x (pakning, `migrate::MigrationReport::notice`).
-    migration_notice: Option<UserNotice>,
+    migration_notice: Option<SharedString>,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -371,8 +363,8 @@ impl OnboardingView {
     }
 
     /// Vis, hvad der er flyttet fra 0.2.x, og om man skal logge ind igen.
-    pub fn set_migration_notice(&mut self, notice: Option<UserNotice>, cx: &mut Context<Self>) {
-        self.migration_notice = notice;
+    pub fn set_migration_notice(&mut self, text: Option<String>, cx: &mut Context<Self>) {
+        self.migration_notice = text.map(SharedString::from);
         cx.notify();
     }
 
@@ -648,12 +640,10 @@ impl OnboardingView {
         v_flex()
             .gap_4()
             .child(ui::heading(b, "velkommen-titel", t("onboarding.choose.title"), 1))
-            .when_some(self.migration_notice.clone(), |el, notice| {
+            .when_some(self.migration_notice.clone(), |el, text| {
                 el.child(
                     ui::card(b, "migrering", t("onboarding.migration.title"))
-                        // Som i vinduet: rød kant, når flytningen fejlede.
-                        .when(notice.error, |card| card.role(Role::Alert).border_color(b.danger))
-                        .child(ui::text("migrering-tekst", notice.text).text_sm()),
+                        .child(ui::text("migrering-tekst", text).text_sm()),
                 )
             })
             .child(ui::muted(
@@ -1303,11 +1293,6 @@ mod tests {
         );
         let failed = ImportReport { failed: 2, errors: vec!["entry e1: Kunde k1 blev ikke importeret".into()], ..r.clone() };
         assert_eq!(import_summary(&failed), "12 ting er flyttet, men 2 blev afvist. Ret fejlene, og flyt igen");
-        // Overskriften siger ikke, at alt er flyttet, når noget ikke er.
-        let kept = ImportReport { kept: 3, ..r.clone() };
-        assert_eq!(import_summary(&kept), "12 ting er flyttet, men 3 fakturaer bliver i appen. Se hvorfor herunder");
-        let wrong = ImportReport { errors: vec!["Faktura F-1 står i web med 1000,00 kr.".into()], ..r.clone() };
-        assert_eq!(import_summary(&wrong), "12 ting er flyttet, men noget skal rettes i web. Se hvad herunder");
         assert_eq!(import_rows(&r).len(), 6);
         assert_eq!(import_rows(&r)[2], ("poster", "Registreringer", 10));
     }
@@ -1403,20 +1388,6 @@ mod probe_tests {
 
     fn has(cx: &mut TestAppContext, h: AnyWindowHandle, part: &str) -> bool {
         testing::a11y(cx, h).has_label_containing(part)
-    }
-
-    /// En flytning fra 0.2, der fejlede, er en advarsel og ikke et almindeligt kort.
-    #[gpui_kit::test]
-    fn en_fejlet_flytning_er_en_advarsel(cx: &mut TestAppContext) {
-        use gpui_kit::Role;
-        let (h, v) = open_onboarding(cx, testing::mock());
-        for (error, role) in [(false, Role::Group), (true, Role::Alert)] {
-            let notice = crate::app::UserNotice { text: "Om flytningen".into(), error };
-            v.update(cx, |v, cx| v.set_migration_notice(Some(notice), cx));
-            settle(cx, h);
-            let set = cx.update_window(h, |_, w, _| w.find("migrering").role()).unwrap();
-            assert_eq!(set, Some(role), "fejl: {error}");
-        }
     }
 
     #[gpui_kit::test]

@@ -173,14 +173,6 @@ export interface AluntaSubscription {
   [key: string]: unknown;
 }
 
-/** En hændelse i Aluntas log (GET /events), kun de felter, vi bruger. */
-export interface AluntaEvent {
-  uuid: string;
-  type: string;
-  created_at: string | null;
-  membership: { uuid: string } | null;
-}
-
 export interface AluntaPaginatedResponse<T> {
   data: T[];
   meta?: {
@@ -535,19 +527,6 @@ export const alunta = {
       }
       return new Uint8Array(await res.arrayBuffer());
     },
-  },
-
-  /** /events */
-  events: {
-    /** Hver gang abonnementet er opsagt, nyeste først. */
-    cancellations: (subscriptionUuid: string) =>
-      aluntaFetch<AluntaPaginatedResponse<AluntaEvent>>(
-        `/events?${new URLSearchParams({
-          membership_uuid: subscriptionUuid,
-          "types[]": "membership_cancelled",
-          per_page: "100",
-        })}`,
-      ),
   },
 
   /** /subscription-transactions */

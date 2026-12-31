@@ -63,21 +63,6 @@ export function readProviderError(body: unknown): ProviderError {
   return { texts: [...texts], codes: [...codes] };
 }
 
-/**
- * Whether the accounting system itself wrote this error: Billy, Dinero and
- * e-conomic answer with an error code or `errorMessage`. A gateway in front of
- * them answers with a web page, nothing, or JSON with only a `message`.
- */
-export function isProviderRefusal(body: unknown): boolean {
-  if (!body || typeof body !== "object") return false;
-  return Object.entries(body).some(
-    ([key, value]) =>
-      /^(code|errorCode|errorMessage)$/i.test(key) &&
-      (typeof value === "number" ||
-        (typeof value === "string" && value.trim() !== "")),
-  );
-}
-
 /** The texts as one short message without the credentials we sent. */
 export function providerErrorText(
   { texts }: ProviderError,

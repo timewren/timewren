@@ -2,14 +2,12 @@
 //! og `Backend`'s typer (øre, minutter, lokal tid). Ingen IO, så alt kan
 //! testes uden database.
 
-use tt_core::faktura::is_draft_invoice_number;
-use chrono::{DateTime, Duration, Local, NaiveDate, NaiveTime, Timelike, Utc};
+use chrono::{DateTime, Duration, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::{Decimal, RoundingStrategy};
 use tt_core::afrunding::ClientRounding;
 use tt_data as td;
 
-use crate::backend::aktivitet::local_instants;
 use crate::backend::{
     BackendError, CardChoice, Customer, CustomerInput, Entry, EntryInput, Invoice, InvoiceLine, InvoiceStatus,
     Project, ProjectInput, ProjectStatus, PunchCard, PunchCardInput, PunchUsage, Report, ReportGrouping, StoredLine,
@@ -88,9 +86,14 @@ pub fn local_date(dt: DateTime<Utc>) -> NaiveDate {
 /// Lokal dato + tid → UTC. Et tidspunkt i sommertidens hul rykkes en time frem.
 pub fn local_to_utc(date: NaiveDate, time: NaiveTime) -> DateTime<Utc> {
     let naive = date.and_time(time);
-    local_instants(naive)
-        .or_else(|| local_instants(naive + Duration::hours(1)))
-        .map_or_else(|| naive.and_utc(), |(first, _)| first)
+    match Local.from_local_datetime(&naive).earliest() {
+        Some(dt) => dt.with_timezone(&Utc),
+        None => Local
+            .from_local_datetime(&(naive + Duration::hours(1)))
+            .earliest()
+            .map(|dt| dt.with_timezone(&Utc))
+            .unwrap_or_else(|| naive.and_utc()),
+    }
 }
 
 /// En kalenderdag gemt som middag UTC (samme danske dato i hele Europa).
@@ -274,9 +277,6 @@ pub fn entry(e: &td::TimeEntry) -> Entry {
     }
 }
 
-/// Start og slut som øjeblikke.
-pub type Span = (DateTime<Utc>, DateTime<Utc>);
-
 /// Start og slut som UTC. Ligger slutningen på eller før starten, regnes den
 /// som næste dag (en post over midnat).
 fn time_range(input: &EntryInput) -> (Option<DateTime<Utc>>, Option<DateTime<Utc>>) {
@@ -306,7 +306,7 @@ pub fn new_entry(input: &EntryInput) -> td::NewTimeEntry {
         project_id: input.project_id.clone(),
         client_id: empty_to_none(&input.customer_id),
         description: input.description.trim().to_owned(),
-        hours: minutes_to_hours(real_minutes(input, start_time.zip(end_time))),
+        hours: minutes_to_hours(input.minutes),
         date: input.date,
         start_time,
         end_time,
@@ -316,165 +316,15 @@ pub fn new_entry(input: &EntryInput) -> td::NewTimeEntry {
     }
 }
 
-/// Er klokkeslættet det viste? Formularen sender hele minutter.
-fn same_clock(input: NaiveTime, shown: NaiveTime) -> bool {
-    input == shown || Some(input) == shown.with_second(0).and_then(|t| t.with_nanosecond(0))
-}
-
-/// De øjeblikke, et klokkeslæt kan betyde på dagen: to i timen, der findes
-/// to gange, når vintertiden begynder, ellers ét.
-fn instants(date: NaiveDate, time: NaiveTime) -> [DateTime<Utc>; 2] {
-    match local_instants(date.and_time(time)) {
-        Some((first, last)) => [first, last],
-        None => [local_to_utc(date, time); 2],
-    }
-}
-
-/// Tidspunkterne efter en rettelse. `None`: brugeren har ikke rørt dem.
-///
-/// `cur` er gemt som øjeblikke, men vises som klokkeslæt. Vejen tilbage er
-/// ikke entydig: timen 02-03 findes to gange, når vintertiden begynder, og i
-/// en anden tidszone kan starten ligge på en anden dag end postens dato. Et
-/// klokkeslæt, brugeren ikke har rørt, beholder derfor sit øjeblik, og et
-/// rettet lægges ved siden af det urørte.
-fn edited_range(
-    (s, e): (NaiveTime, NaiveTime),
-    (cur_start, cur_end): (DateTime<Utc>, DateTime<Utc>),
-) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-    let start_kept = same_clock(s, local_time(cur_start));
-    let end_kept = same_clock(e, local_time(cur_end));
-    if start_kept && end_kept {
-        return None;
-    }
-    let day = local_date(cur_start);
-    // Kan klokkeslættet betyde to øjeblikke, vælges det nærmest det gamle.
-    let near_start = |t: &DateTime<Utc>| (*t - cur_start).abs();
-    let near_end = |t: &DateTime<Utc>| (*t - cur_end).abs();
-    let starts = instants(day, s);
-    if end_kept {
-        let fits = |t: &DateTime<Utc>| *t < cur_end && cur_end - *t <= Duration::days(1);
-        if let Some(start) = starts.into_iter().filter(fits).min_by_key(near_start) {
-            return Some((start, cur_end));
-        }
-    }
-    let start = if start_kept {
-        cur_start
-    } else {
-        starts.into_iter().min_by_key(near_start).unwrap_or(starts[0])
-    };
-    // Er begge rettet, er det en ny plads, og slutningen er den første efter
-    // starten, som på en ny post.
-    let end = instants(day, e)
-        .into_iter()
-        .filter(|t| *t > start)
-        .min_by_key(|t| if start_kept { near_end(t) } else { *t - start })
-        .unwrap_or_else(|| local_to_utc(day + Duration::days(1), e));
-    Some((start, end))
-}
-
-/// Minutterne i `input`, regnet af øjeblikkene, når de er regnet af
-/// klokkeslættene: hen over et skift til eller fra sommertid er forskellen
-/// på klokkeslættene ikke varigheden. Kun hele kvarterer lægges til, så
-/// sekunder i tidspunkterne ikke flytter minuttallet.
-fn real_minutes(input: &EntryInput, range: Option<Span>) -> u32 {
-    let (Some((s, e)), Some((a, b))) = (input.start.zip(input.end), range) else {
-        return input.minutes;
-    };
-    let off = i64::from(input.minutes) - clock_minutes(s, e);
-    // Kalenderen viser 24.00 som 23.59, men regner minutterne til 24.00.
-    if off != 0 && !(off == 1 && (e.hour(), e.minute()) == (23, 59)) {
-        return input.minutes;
-    }
-    const QUARTER: i64 = 15 * 60;
-    let clock = (e - s).num_seconds() + if e <= s { 24 * 3600 } else { 0 };
-    let shift = ((b - a).num_seconds() - clock + QUARTER / 2).div_euclid(QUARTER) * 15;
-    u32::try_from(i64::from(input.minutes) + shift).unwrap_or(0)
-}
-
-/// Øjeblikkene og minutterne for et forslag, hvis kilde kender `source`. Et
-/// klokkeslæt, brugeren har rettet, lægges ved siden af det urørte. `None`:
-/// forslaget er klippet (en aftale over flere dage), så klokkeslættene gælder.
-pub fn suggested_range(
-    input: &EntryInput,
-    edited: bool,
-    source: Span,
-) -> Option<(Span, u32)> {
-    let clock = input.start.zip(input.end)?;
-    let (a, b) = source;
-    if b <= a || b - a >= Duration::days(1) {
-        return None;
-    }
-    // Uden en rettelse sammenlignes klokkeslættene ikke: de kan være vist i
-    // en anden tidszone end den, computeren har nu.
-    match edited_range(clock, source).filter(|_| edited) {
-        None => Some((source, u32::try_from((b - a).num_minutes()).unwrap_or(0))),
-        Some(_) if local_date(a) != input.date => None,
-        Some(range) => Some((range, real_minutes(input, Some(range)))),
-    }
-}
-
-/// Er dag, tider og timer de samme? Ikke hvis posten er rettet et andet sted,
-/// eller hvis computeren har skiftet tidszone, siden den ene blev vist.
-pub fn same_times(a: &Entry, b: &Entry) -> bool {
-    (a.date, a.start, a.end, a.minutes) == (b.date, b.start, b.end, b.minutes)
-}
-
-/// Har brugeren ladet dag, tider og timer stå, som de blev vist?
-pub fn times_untouched(input: &EntryInput, shown: &Entry) -> bool {
-    input.date == shown.date
-        && match (input.start.zip(input.end), shown.start.zip(shown.end)) {
-            (Some((s, e)), Some((a, b))) => same_clock(s, a) && same_clock(e, b),
-            (None, None) => input.minutes == shown.minutes,
-            _ => false,
-        }
-}
-
-/// Minutterne mellem to klokkeslæt, som editoren regner dem. Er slutningen
-/// før starten, ligger den på næste dag.
-pub fn clock_minutes(start: NaiveTime, end: NaiveTime) -> i64 {
-    let m = (end - start).num_minutes();
-    if end < start { m + 24 * 60 } else { m }
-}
-
-/// Fuld rettelse af `cur`: alle felter sættes, så en post kan miste sit
-/// tidspunkt eller sit projekt.
-///
-/// Uændrede tider og minutter beholder postens præcise timer. Er en tid
-/// rettet, og er minutterne regnet af klokkeslættene, regnes de af
-/// øjeblikkene i stedet: hen over et skift til eller fra sommertid er
-/// forskellen på klokkeslættene ikke varigheden.
-pub fn entry_patch(input: &EntryInput, cur: &td::TimeEntry) -> td::TimeEntryPatch {
-    let clock = input.start.zip(input.end);
-    let old = cur.start_time.zip(cur.end_time);
-    let by_clock = clock.is_some_and(|(s, e)| clock_minutes(s, e) == i64::from(input.minutes));
-    let same_minutes = input.minutes == hours_to_minutes(cur.hours);
-    let (range, hours) = match (clock, old) {
-        (Some(clock), Some(old)) if input.date == cur.date => match edited_range(clock, old) {
-            None => (Some(old), (by_clock || same_minutes).then_some(cur.hours)),
-            Some(range) => (Some(range), None),
-        },
-        // Flyttet til en anden dag med samme tider: de præcise timer følger
-        // med, medmindre tiderne går hen over et skift på den nye dag.
-        (Some((s, e)), Some((a, b))) => {
-            let (start, end) = time_range(input);
-            let kept = same_clock(s, local_time(a)) && same_clock(e, local_time(b)) && same_minutes;
-            let plain = real_minutes(input, start.zip(end)) == input.minutes;
-            (None, (kept && plain).then_some(cur.hours))
-        }
-        (Some(_), None) => (None, None),
-        (None, None) => (None, same_minutes.then_some(cur.hours)),
-        (None, Some(_)) => (None, None),
-    };
-    let (start_time, end_time) = match range {
-        Some((a, b)) => (Some(a), Some(b)),
-        None => time_range(input),
-    };
-    let hours = hours.unwrap_or_else(|| minutes_to_hours(real_minutes(input, start_time.zip(end_time))));
+/// Fuld rettelse: alle felter sættes, så en post kan miste sit tidspunkt eller
+/// sit projekt.
+pub fn entry_patch(input: &EntryInput) -> td::TimeEntryPatch {
+    let (start_time, end_time) = time_range(input);
     td::TimeEntryPatch {
         project_id: Some(input.project_id.clone()),
         client_id: Some(empty_to_none(&input.customer_id)),
         description: Some(input.description.trim().to_owned()),
-        hours: Some(hours),
+        hours: Some(minutes_to_hours(input.minutes)),
         date: Some(input.date),
         start_time: Some(start_time),
         end_time: Some(end_time),
@@ -664,7 +514,7 @@ pub fn invoice_status(s: td::InvoiceStatus) -> InvoiceStatus {
 
 /// Fakturanummeret som tal. Kladder ("Kladde") har ingen.
 pub fn invoice_number(raw: &str) -> Option<u32> {
-    if is_draft_invoice_number(Some(raw)) {
+    if tt_core::faktura::is_draft_invoice_number(Some(raw)) {
         return None;
     }
     tt_core::faktura::trailing_number(raw).and_then(|n| u32::try_from(n).ok())
@@ -687,11 +537,6 @@ pub fn invoice_line(l: &td::InvoiceLine) -> InvoiceLine {
     }
 }
 
-/// Procent ("12.5") som promille (125).
-fn permille(rate: Decimal) -> Option<u32> {
-    (rate * Decimal::TEN).round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero).to_u32()
-}
-
 /// `vat_permille`: momssatsen, når appen selv afgør momsen (lokal tilstand),
 /// `None` i cloud (se `Invoice::vat_permille`).
 pub fn invoice(
@@ -701,11 +546,9 @@ pub fn invoice(
     vat_permille: Option<u32>,
 ) -> Invoice {
     let issued = i.issue_date.map(local_date).unwrap_or(today);
-    let number = invoice_number(&i.invoice_number);
-    let sent = i.status != td::InvoiceStatus::Draft && !i.invoice_number.trim().is_empty();
     Invoice {
         id: i.id.clone(),
-        number,
+        number: invoice_number(&i.invoice_number),
         customer_id: i.client_id.clone(),
         status: invoice_status(i.status),
         issued,
@@ -716,13 +559,9 @@ pub fn invoice(
         lines: lines.iter().map(invoice_line).collect(),
         lines_loaded: true,
         subtotal_hint: kroner_to_ore(i.amount),
-        // Satsen fra 0.2, når appen selv afgør momsen.
-        vat_permille: vat_permille.map(|standard| i.vat_rate.and_then(permille).unwrap_or(standard)),
-        vat_stored: vat_permille.and(i.vat_amount).map(kroner_to_ore),
-        // Kladder hedder "Kladde" eller "UDKAST-…". Et nummer på en sendt
-        // faktura vises, som det er, også når det ikke slutter på et tal.
-        number_text: (number.is_some() || (sent && i.invoice_number != "Kladde" && !is_draft_invoice_number(Some(&i.invoice_number))))
-            .then(|| i.invoice_number.clone()),
+        vat_permille,
+        // Kun rigtige numre (kladder hedder "Kladde" eller "UDKAST-…").
+        number_text: invoice_number(&i.invoice_number).map(|_| i.invoice_number.clone()),
         title: i.title.clone(),
         notes: i.notes.clone(),
         delivery: None,
@@ -740,7 +579,10 @@ pub fn web_invoice_totals(t: &td::InvoiceTotals) -> WebInvoiceTotals {
         subtotal: kroner_to_ore(t.subtotal),
         vat: kroner_to_ore(t.vat_amount),
         total: kroner_to_ore(t.total),
-        vat_permille: permille(t.vat_rate).unwrap_or(0),
+        vat_permille: (t.vat_rate * Decimal::TEN)
+            .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)
+            .to_u32()
+            .unwrap_or(0),
         show_vat: t.show_vat,
         currency: t.currency.clone(),
     }
@@ -1309,7 +1151,7 @@ mod tests {
         input.end = None;
         let n = new_entry(&input);
         assert!(n.start_time.is_none() && n.end_time.is_none());
-        let p = entry_patch(&input, &td::TimeEntry::default());
+        let p = entry_patch(&input);
         assert_eq!(p.start_time, Some(None), "tidspunktet fjernes ved rettelse");
 
         let mut over = sample_input();
@@ -1340,7 +1182,7 @@ mod tests {
         let n = new_entry(&input);
         assert_eq!(n.client_id, None);
         assert_eq!(n.is_billable, Some(false));
-        assert_eq!(entry_patch(&input, &td::TimeEntry::default()).client_id, Some(None));
+        assert_eq!(entry_patch(&input).client_id, Some(None));
         let e = entry(&td::TimeEntry {
             is_billable: None,
             ..td::TimeEntry::default()

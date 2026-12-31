@@ -4,7 +4,6 @@
   "kalender.fejl.start": "Ungültige Uhrzeit, z. B. 9:30",
   "kalender.fejl.slut": "Ungültige Uhrzeit, z. B. 11:00",
   "kalender.fejl.slut_foer_start": "Das Ende muss nach dem Start liegen",
-  "kalender.fejl.aendret_imens": "Die Zeiten des Eintrags haben sich seit dem Öffnen geändert. Schließe ihn und öffne ihn erneut, um die neuen Zeiten zu bearbeiten",
   "kalender.periode.uge": "Woche {uge} · {fra} - {til} {aar}",
   "kalender.ukendt_kunde": "Unbekannter Kunde",
   "kalender.valg.intet_projekt": "Kein Projekt",

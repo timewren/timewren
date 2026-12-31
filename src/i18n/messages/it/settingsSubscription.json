@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr./mese IVA esclusa",
     "adjust": "Modifica postazioni",
     "buy": "Acquista postazioni",
-    "note": "Paghi per l'intero nuovo numero, non solo per le postazioni che aggiungi. Il nuovo numero vale da subito e sostituisce le tue attuali postazioni extra. Non verranno rinnovate e quanto hai pagato per esse non viene detratto. Il tuo piano consente fino a {max} postazioni in totale."
+    "note": "L'attuale componente aggiuntiva di postazioni viene sostituita dal nuovo numero. Effettui un nuovo acquisto e la vecchia componente viene annullata automaticamente. Il tuo piano consente fino a {max} postazioni in totale."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Passa a un piano superiore",
     "blocked": "Hai {count, plural, one {# postazione extra} many {# postazioni extra} other {# postazioni extra}} che non possono ancora essere spostate automaticamente su {plan}. Contattaci a support@timetrack.dk e ti passeremo al piano superiore senza perdere nessuna postazione.",
     "to": "Passa a {plan}",
-    "note": "Il nuovo piano vale da subito e lo paghi per intero. Il tuo abbonamento attuale non verrà rinnovato e quanto hai pagato per esso non viene detratto. Le postazioni extra non incluse nel nuovo piano vanno acquistate di nuovo. Se sei in prova gratuita, paghi solo al termine della prova."
+    "note": "Quando passi a un piano superiore effettui un nuovo acquisto. Il tuo abbonamento attuale viene annullato automaticamente appena quello nuovo è attivo."
   },
   "choose": {
     "title": "Scegli il tuo piano",

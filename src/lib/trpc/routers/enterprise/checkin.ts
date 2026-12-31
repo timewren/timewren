@@ -18,13 +18,11 @@ import {
   recordDeletionTombstones,
   type TombstoneRow,
 } from "@/lib/desktop-sync-tombstones";
-import { lockCheckIn } from "@/lib/enterprise/check-in-lock";
 import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
-import { lockEmployeeDay, recalculateFlexDay } from "@/lib/enterprise/flex";
+import { recalculateFlexDay } from "@/lib/enterprise/flex";
 import { ownTimeEntriesInOrg } from "@/lib/enterprise/time-entry-scope";
 import {
-  fitsTimeEntry,
   resolveBreakMinutes,
   unpaidBreakDeduction,
 } from "@/lib/enterprise/timesheet";
@@ -117,40 +115,29 @@ export const enterpriseCheckInRouter = router({
   checkIn: organizationProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    return ctx.db.transaction(async (tx) => {
-      // Databasen har ingen regel om højst én åben stempling, så to samtidige
-      // check-ind (dobbeltklik, to faner) tager én ad gangen.
-      await lockCheckIn(tx, { orgId: ctx.orgId, userId });
-      // FOR UPDATE venter på en check-ud i gang og ser så, at den er lukket
-      const [open] = await tx
-        .select({ id: checkIns.id })
-        .from(checkIns)
-        .where(
-          and(
-            eq(checkIns.userId, userId),
-            eq(checkIns.organizationId, ctx.orgId),
-            isNull(checkIns.checkedOutAt),
-          ),
-        )
-        .limit(1)
-        .for("update");
-      if (open) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: await tr("serverErrors", "enterprise.checkin.already"),
-        });
-      }
-
-      const [created] = await tx
-        .insert(checkIns)
-        .values({
-          userId,
-          organizationId: ctx.orgId,
-          checkedInAt: new Date(),
-        })
-        .returning();
-      return created;
+    const open = await ctx.db.query.checkIns.findFirst({
+      where: and(
+        eq(checkIns.userId, userId),
+        eq(checkIns.organizationId, ctx.orgId),
+        isNull(checkIns.checkedOutAt),
+      ),
     });
+    if (open) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: await tr("serverErrors", "enterprise.checkin.already"),
+      });
+    }
+
+    const [created] = await ctx.db
+      .insert(checkIns)
+      .values({
+        userId,
+        organizationId: ctx.orgId,
+        checkedInAt: new Date(),
+      })
+      .returning();
+    return created;
   }),
 
   /**
@@ -190,36 +177,11 @@ export const enterpriseCheckInRouter = router({
           });
         }
 
-        // Samme danske dag som posten dateres på (#734)
-        const day = toCopenhagenDateStr(open.checkedInAt);
-        await lockEmployeeDay(tx, { userId, orgId: ctx.orgId, date: day });
-
         const now = new Date();
         const rawHours =
           Math.round(
             ((now.getTime() - open.checkedInAt.getTime()) / 3_600_000) * 100,
           ) / 100;
-
-        // Glemt check-ud i over 41 dage: så mange timer kan en post ikke
-        // rumme, og de er heller ikke arbejdet. Luk uden post og uden pause,
-        // også i en låst uge, for ellers sidder medarbejderen fast (#1741).
-        if (!fitsTimeEntry(rawHours)) {
-          const [updated] = await tx
-            .update(checkIns)
-            .set({ checkedOutAt: now })
-            .where(eq(checkIns.id, open.id))
-            .returning();
-          return {
-            deletedEntries: [],
-            result: {
-              ...updated,
-              hours: 0,
-              breakDeductedHours: 0,
-              complianceWarnings: [],
-              hoursNotRecorded: true,
-            },
-          };
-        }
 
         // Fælles redigeringsguard (#467): en check-ud skriver en tidspost på
         // check-ind-dagen — indsendt/godkendt uge eller lås afviser
@@ -308,7 +270,8 @@ export const enterpriseCheckInRouter = router({
           await recalculateFlexDay(tx, {
             userId,
             orgId: ctx.orgId,
-            date: day,
+            // Samme danske dag som posten dateres på (#734)
+            date: toCopenhagenDateStr(open.checkedInAt),
           });
         }
 
@@ -319,7 +282,6 @@ export const enterpriseCheckInRouter = router({
             hours: timeEntryId ? hours : 0,
             breakDeductedHours: timeEntryId ? breakDeductedHours : 0,
             complianceWarnings: timeEntryId ? complianceWarnings : [],
-            hoursNotRecorded: false,
           },
         };
       };

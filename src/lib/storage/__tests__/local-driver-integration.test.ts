@@ -37,36 +37,33 @@ async function readAll(stream: ReadableStream): Promise<string> {
   return Buffer.concat(chunks).toString();
 }
 
-const EXPORT_ID = "11111111-1111-4111-8111-111111111111";
-const OTHER_EXPORT_ID = "22222222-2222-4222-8222-222222222222";
-
 describe("dataeksport på lokalt lager", () => {
   it("putOrgExportStream → getOrgExportStream → deleteOrgExport", async () => {
     const storage = await import("@/lib/export/org-export/storage");
     expect(storage.isExportStorageConfigured()).toBe(true);
 
     const enc = new TextEncoder();
-    await storage.putOrgExportStream(EXPORT_ID, async (out) => {
+    await storage.putOrgExportStream("req-1", async (out) => {
       await out.write(enc.encode("ZIP"));
       await out.write(enc.encode("DATA"));
     });
-    const got = await storage.getOrgExportStream(EXPORT_ID);
+    const got = await storage.getOrgExportStream("req-1");
     expect(got?.size).toBe(7);
     expect(await readAll(got?.stream as ReadableStream)).toBe("ZIPDATA");
 
-    await storage.deleteOrgExport(EXPORT_ID);
-    expect(await storage.getOrgExportStream(EXPORT_ID)).toBeNull();
+    await storage.deleteOrgExport("req-1");
+    expect(await storage.getOrgExportStream("req-1")).toBeNull();
   });
 
   it("en fejlet eksport efterlader hverken objekt eller midlertidig fil", async () => {
     const storage = await import("@/lib/export/org-export/storage");
     await expect(
-      storage.putOrgExportStream(OTHER_EXPORT_ID, async (out) => {
+      storage.putOrgExportStream("req-2", async (out) => {
         await out.write(new TextEncoder().encode("HALV"));
         throw new Error("produce fejlede");
       }),
     ).rejects.toThrow("produce fejlede");
-    expect(await storage.getOrgExportStream(OTHER_EXPORT_ID)).toBeNull();
+    expect(await storage.getOrgExportStream("req-2")).toBeNull();
   });
 
   it("uden driver og uden S3_ENDPOINT er lageret ikke konfigureret", async () => {

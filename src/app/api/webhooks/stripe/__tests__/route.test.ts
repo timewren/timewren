@@ -40,7 +40,6 @@ vi.mock("@/lib/db", () => ({
       values: (values: Record<string, unknown>) => {
         inserts.push({ table, values });
         return Object.assign(Promise.resolve(), {
-          returning: async () => [{ id: "lic_new" }],
           // Awaited: registrér udfaldet. .returning(): TimeWrens krav på
           // eventet før behandling (claimWebhookEvent).
           onConflictDoUpdate: (opts: unknown) => ({
@@ -76,41 +75,12 @@ vi.mock("@/lib/db", () => ({
 }));
 
 const sendLicenseKeyEmail = vi.fn(async () => undefined);
-vi.mock("@/lib/email/desktop-license", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/email/desktop-license")>()),
+vi.mock("@/lib/email/desktop-license", () => ({
   sendLicenseKeyEmail: (...args: unknown[]) =>
     (sendLicenseKeyEmail as (...a: unknown[]) => unknown)(...args),
 }));
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
-
-// Hvad Stripe svarer lige nu, uanset hvad beskeden siger.
-const currentSubscription = vi.fn(
-  async (_id: string): Promise<Record<string, unknown>> => ({
-    status: "active",
-  }),
-);
-const currentPayment = vi.fn(
-  async (_id: string): Promise<Record<string, unknown>> => ({
-    latest_charge: { refunded: false },
-  }),
-);
-const stripeOptions = vi.fn();
-vi.mock("@/lib/stripe", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/stripe")>();
-  return {
-    ...original,
-    createStripe: (...args: Parameters<typeof original.createStripe>) => {
-      stripeOptions(args[1]);
-      const client = original.createStripe(...args);
-      client.subscriptions.retrieve = ((id: string) =>
-        currentSubscription(id)) as never;
-      client.paymentIntents.retrieve = ((id: string) =>
-        currentPayment(id)) as never;
-      return client;
-    },
-  };
-});
 
 // TimeWren-handleren testes for sig (timewren-stripe-webhook.test.ts); her
 // kun at route'en sender brandede events dertil og ikke til desktop-flowet.
@@ -196,10 +166,6 @@ describe("POST /api/webhooks/stripe", () => {
     deletes.length = 0;
     existingLicense = undefined;
     sendLicenseKeyEmail.mockClear();
-    currentSubscription.mockReset().mockResolvedValue({ status: "active" });
-    currentPayment
-      .mockReset()
-      .mockResolvedValue({ latest_charge: { refunded: false } });
     process.env.STRIPE_SECRET_KEY = "sk_test_dummy_not_a_real_key";
     process.env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
   });
@@ -248,7 +214,6 @@ describe("POST /api/webhooks/stripe", () => {
   it.each(["updated", "deleted"])(
     "ændrer kun licensen knyttet til det konkrete abonnement (%s)",
     async (action) => {
-      currentSubscription.mockResolvedValueOnce({ status: "canceled" });
       const res = await POST(
         signedRequest({
           id: `evt_desktop_${action}`,
@@ -269,116 +234,6 @@ describe("POST /api/webhooks/stripe", () => {
       expect(updates).toEqual([{ isActive: false }]);
     },
   );
-
-  describe("beskeder, der kommer for sent", () => {
-    const event = (type: string, object: Record<string, unknown>) =>
-      signedRequest({
-        id: `evt_late_${type}`,
-        object: "event",
-        type,
-        data: { object: { metadata: {}, ...object } },
-      });
-    const subscriptionUpdated = () =>
-      event("customer.subscription.updated", {
-        id: "sub_test_1",
-        object: "subscription",
-        status: "active",
-        items: { data: [{ current_period_end: 4_000_000_000 }] },
-      });
-    const subscriptionCheckout = () =>
-      event("checkout.session.completed", {
-        ...checkoutCompleted.data.object,
-        mode: "subscription",
-        subscription: "sub_test_1",
-        payment_intent: null,
-      });
-
-    beforeEach(() => {
-      vi.mocked(captureRouteError).mockClear();
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-    });
-
-    it("en gammel 'aktiv' gør ikke en afsluttet licens aktiv igen", async () => {
-      currentSubscription.mockResolvedValue({ status: "canceled" });
-      expect((await POST(subscriptionUpdated())).status).toBe(200);
-      expect(updates).toEqual([{ isActive: false }]);
-    });
-
-    it("slutter abonnementet, mens beskeden behandles, ender licensen slukket", async () => {
-      currentSubscription
-        .mockResolvedValueOnce({ status: "active" })
-        .mockResolvedValueOnce({ status: "canceled" });
-      await POST(subscriptionUpdated());
-      expect(updates).toEqual([{ isActive: true }, { isActive: false }]);
-    });
-
-    it("et løbende abonnement får den udløbsdato, Stripe har nu", async () => {
-      currentSubscription.mockResolvedValue({
-        status: "active",
-        items: { data: [{ current_period_end: 4_100_000_000 }] },
-      });
-      await POST(subscriptionUpdated());
-      expect(updates).toEqual([
-        { isActive: true, expiresAt: new Date(4_100_000_000_000) },
-      ]);
-    });
-
-    it("kan Stripe ikke svare, ændres intet, og beskeden prøves igen", async () => {
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      currentSubscription.mockRejectedValue(new Error("Stripe nede"));
-      expect((await POST(subscriptionUpdated())).status).toBe(500);
-      expect(updates).toEqual([]);
-    });
-
-    it("et køb, der allerede er refunderet, giver ingen aktiv licens", async () => {
-      currentPayment.mockResolvedValue({ latest_charge: { refunded: true } });
-      const res = await POST(signedRequest(checkoutCompleted));
-      expect(res.status).toBe(200);
-      expect(currentPayment).toHaveBeenCalledWith("pi_test_1");
-      expect(updates).toEqual([{ isActive: false }]);
-      expect(sendLicenseKeyEmail).not.toHaveBeenCalled();
-    });
-
-    it("et gentaget køb efter en refundering sender ikke nøglen igen", async () => {
-      existingLicense = { id: "lic_1", licenseKey: "TT-A", isActive: false };
-      currentPayment.mockResolvedValue({ latest_charge: { refunded: true } });
-      await POST(signedRequest(checkoutCompleted));
-      expect(updates).toEqual([{ isActive: false }]);
-      expect(sendLicenseKeyEmail).not.toHaveBeenCalled();
-    });
-
-    it("et abonnement, der allerede er slut, giver ingen aktiv licens", async () => {
-      currentSubscription.mockResolvedValue({ status: "canceled" });
-      await POST(subscriptionCheckout());
-      expect(updates).toEqual([{ isActive: false }]);
-      expect(sendLicenseKeyEmail).not.toHaveBeenCalled();
-    });
-
-    it("en delvis refundering ændrer ikke købet", async () => {
-      currentPayment.mockResolvedValue({
-        latest_charge: { refunded: false, amount_refunded: 100 },
-      });
-      await POST(signedRequest(checkoutCompleted));
-      expect(updates).toEqual([]);
-      expect(sendLicenseKeyEmail).toHaveBeenCalledTimes(1);
-    });
-
-    it("et opslag hos Stripe har en tidsgrænse", async () => {
-      await POST(signedRequest(checkoutCompleted));
-      const options = stripeOptions.mock.lastCall?.[0];
-      expect(options?.timeout ?? 80_000).toBeLessThanOrEqual(10_000);
-      expect(options?.maxNetworkRetries ?? 2).toBeLessThanOrEqual(1);
-    });
-
-    it("kan betalingen ikke slås op, får køberen stadig sin licens", async () => {
-      currentPayment.mockRejectedValue(new Error("Stripe nede"));
-      const res = await POST(signedRequest(checkoutCompleted));
-      expect(res.status).toBe(200);
-      expect(updates).toEqual([]);
-      expect(sendLicenseKeyEmail).toHaveBeenCalledTimes(1);
-      expect(captureRouteError).toHaveBeenCalledTimes(1);
-    });
-  });
 
   it("opretter licens og sender mail på signeret checkout.session.completed", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

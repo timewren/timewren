@@ -35,7 +35,7 @@ Alle tabeller (ca. 170) er defineret i `src/lib/db/schema.ts` (Drizzle). Det er 
 Tidsplanen står i `cron/entrypoint.sh`, og imaget bygges af `cron/`. Intet skal bygges eller pushes i hånden:
 
 1. Push til `main` bygger og pusher `ghcr.io/mahope/timetrack-cron:main` (`.github/workflows/docker-build.yml`). Det deployes ikke.
-2. Autodeploy er slået fra på appen og cron-sidecaren, så prod får først en ny version, når nogen udlægger den i Dokploy, se [RELEASING.md](RELEASING.md#deploying-production). Et udgivelses-tag (`vX.Y.Z`) pusher `:latest`, og deploy-jobbet i `ci.yml` beder derefter Dokploy om at udlægge appen og cron-sidecaren igen med de images, der er valgt dér, efter de samme checks. Det kræver secret'en `DOKPLOY_CRON_APP_ID`; mangler den, viser kørslen en advarsel, og sidecaren bliver på det gamle image.
+2. Et udgivelses-tag (`vX.Y.Z`) pusher `:latest`, og deploy-jobbet i `ci.yml` redeployer derefter både appen og cron-sidecaren i Dokploy, efter de samme checks. Det kræver secret'en `DOKPLOY_CRON_APP_ID`; mangler den, viser kørslen en advarsel, og sidecaren bliver på det gamle image.
 
 En ændring i `cron/**` når altså først prod ved næste udgivelse.
 

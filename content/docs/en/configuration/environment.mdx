@@ -92,7 +92,6 @@ The transport is chosen in this order: `MAIL_TRANSPORT` if set to a valid value,
 | `SMTP_HOST` | none | conditional | no | SMTP server. Setting it selects SMTP unless `RESEND_API_KEY` is set or `MAIL_TRANSPORT` says otherwise. |
 | `SMTP_PORT` | `587` | no | no | SMTP port. Port `465` uses implicit TLS. |
 | `SMTP_SECURE` | `true` on port 465, else `false` | no | no | `true` for implicit TLS, `false` for STARTTLS. Empty uses the port rule. |
-| `SMTP_ALLOW_INSECURE_LOGIN` | `false` | no | no | With `SMTP_USER` or `SMTP_PASSWORD` set, mail is only sent over TLS. `true` sends the login unencrypted when the server does not offer TLS. Not recommended. |
 | `SMTP_USER` | none | no | no | SMTP username. Authentication is only used when this is set. |
 | `SMTP_PASSWORD` | none | no | no | SMTP password. |
 | `SMTP_FROM` | the sender chosen by the app | no | no | Sender address for all SMTP mails, for example `TimeWren <mail@timewren.example.com>`. Recommended with SMTP. |
@@ -326,7 +325,6 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `ALUNTA_PLAN_LEGACY_BUSINESS` | empty | no | no | Alunta plan IDs of the legacy Business plan. |
 | `ALUNTA_PLAN_LEGACY_TEAM_SEATS` | empty | no | no | Alunta plan ID for extra seats on the legacy Team plan. |
 | `ALUNTA_PLAN_LEGACY_BUSINESS_SEATS` | empty | no | no | Alunta plan ID for extra seats on the legacy Business plan. |
-| `AUTOMATIC_SEAT_STOPS` | none | no | no | Alunta only. `true` lets the app stop renewing the last extra seat when nobody uses it, and seats that a paid purchase has replaced. Anything else: off, and nothing is cancelled. When nobody uses the extra seats, the number is still lowered to one, which keeps renewing, and the daily check counts it. |
 | `STRIPE_SECRET_KEY` | none | no | no | Turns billing on and enables Stripe. |
 | `STRIPE_WEBHOOK_SECRET` | none | no | no | Verifies Stripe webhooks. |
 | `STRIPE_TAX_ENABLED` | `false` | no | no | `true` enables Stripe Tax. |

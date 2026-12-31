@@ -26,18 +26,6 @@ export type DeleteTarget =
   /** Alle nøgler under præfikset. Skal ende på "/" (user1/ matcher ikke user10/). */
   | { prefix: string };
 
-/** Lageret kender ikke opslag af versioner (S3-koden NotImplemented). */
-export class VersionsNotSupportedError extends Error {
-  constructor(cause: unknown) {
-    super("Lageret understøtter ikke opslag af versioner", { cause });
-    this.name = "VersionsNotSupportedError";
-  }
-}
-
-/** Matcher på navn: med Turbopack kan klassen findes i flere chunks. */
-export const isVersionsNotSupported = (err: unknown): boolean =>
-  err instanceof Error && err.name === "VersionsNotSupportedError";
-
 /**
  * Sletter ALLE versioner (og delete markers) af en nøgle eller et præfiks.
  * Returnerer antal slettede versioner. Fejl kastes videre, så kalderen kan
@@ -64,22 +52,14 @@ export async function deleteAllVersions(target: DeleteTarget): Promise<number> {
   let versionIdMarker: string | undefined;
 
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
-    const listing = await s3
-      .send(
-        new ListObjectVersionsCommand({
-          Bucket: S3_BUCKET,
-          Prefix: prefix,
-          KeyMarker: keyMarker,
-          VersionIdMarker: versionIdMarker,
-        }),
-      )
-      .catch((err: unknown) => {
-        // Kun lagerets egen kode: en netfejl, en proxy eller manglende
-        // rettighed siger intet om, hvorvidt der ligger gamle versioner.
-        throw err instanceof Error && err.name === "NotImplemented"
-          ? new VersionsNotSupportedError(err)
-          : err;
-      });
+    const listing = await s3.send(
+      new ListObjectVersionsCommand({
+        Bucket: S3_BUCKET,
+        Prefix: prefix,
+        KeyMarker: keyMarker,
+        VersionIdMarker: versionIdMarker,
+      }),
+    );
 
     // Prefix=nøgle matcher også nøgler som "<nøgle>.bak": filtrér eksakt.
     const entries = [

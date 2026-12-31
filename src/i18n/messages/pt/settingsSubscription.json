@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr./mês sem IVA",
     "adjust": "Ajustar lugares",
     "buy": "Comprar lugares",
-    "note": "Pagas pelo novo número completo, não só pelos lugares que acrescentas. O novo número aplica-se de imediato e substitui os teus lugares extra atuais. Não serão renovados, e o que pagaste por eles não é descontado. O teu plano permite até {max} lugares no total."
+    "note": "O teu complemento de lugares atual é substituído pelo novo número. Fazes uma nova compra e o complemento antigo é cancelado automaticamente. O teu plano permite até {max} lugares no total."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Faz upgrade do teu plano",
     "blocked": "{count, plural, one {Tens # lugar extra que ainda não pode ser movido} other {Tens # lugares extra que ainda não podem ser movidos}} automaticamente para o plano {plan}. Contacta-nos em support@timetrack.dk e fazemos o upgrade sem perderes nenhum lugar.",
     "to": "Fazer upgrade para {plan}",
-    "note": "O novo plano aplica-se de imediato e pagas pelo plano completo. A tua subscrição atual não será renovada, e o que pagaste por ela não é descontado. Os lugares extra não incluídos no novo plano têm de ser comprados novamente. Se estiveres num período de teste gratuito, só pagas quando ele terminar."
+    "note": "Ao fazeres upgrade, fazes uma nova compra. A tua subscrição atual é cancelada automaticamente assim que a nova estiver ativa."
   },
   "choose": {
     "title": "Escolhe o teu plano",

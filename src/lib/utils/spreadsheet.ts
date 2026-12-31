@@ -9,24 +9,11 @@ function isNumberLike(value: string): boolean {
   return NUMBER_LIKE.test(text) && /\d/.test(text);
 }
 
-/**
- * Neutralize spreadsheet formulas without changing ordinary text. A text that already has
- * apostrophes in front of a formula gets one more, so an import can remove exactly the one
- * from here. Use it once for each value; escapeCsv does it already.
- */
+/** Neutralize spreadsheet formulas without changing ordinary text. */
 export function sanitizeForSpreadsheet(value: string): string {
-  const text = value.replace(/^'+/, "");
-  if (isNumberLike(text)) return value;
-  return /^[=+\-@\t\r]/.test(text) || /^\s+[=+\-@]/.test(text)
+  if (isNumberLike(value)) return value;
+  return /^[=+\-@\t\r]/.test(value) || /^\s+[=+\-@]/.test(value)
     ? `'${value}`
-    : value;
-}
-
-/** The text as it was before sanitizeForSpreadsheet put an apostrophe in front of it. */
-export function restoreFromSpreadsheet(value: string): string {
-  const text = value.slice(1);
-  return value.startsWith("'") && sanitizeForSpreadsheet(text) === value
-    ? text
     : value;
 }
 

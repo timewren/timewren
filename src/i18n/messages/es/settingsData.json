@@ -132,7 +132,6 @@
     "totalRows": "{count} filas en total",
     "mapping": "Asignación de columnas",
     "choose": "-- Elegir --",
-    "unusedColumns": "Estas columnas no se importan: {columns}",
     "skipDuplicates": "Omitir duplicados",
     "colStatus": "Estado",
     "showing": "Mostrando 50 de {count} filas",

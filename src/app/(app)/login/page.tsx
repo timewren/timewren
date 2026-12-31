@@ -51,12 +51,17 @@ function LoginForm() {
     setIsLoading(true);
 
     try {
-      // Use Better Auth's built-in callbackURL for redirect
-      const result = await signIn.email({
-        email,
-        password,
-        callbackURL: redirectTo,
-      });
+      const result = await signIn.email(
+        { email, password, callbackURL: redirectTo },
+        {
+          // Better Auth's client also follows callbackURL by itself. With our
+          // own redirect below, that cancels one of two page loads, and Chrome
+          // then closes the browser extension's sign-in window.
+          onSuccess({ data }) {
+            if (data?.redirect) data.redirect = false;
+          },
+        },
+      );
 
       const resultAny = result as {
         data?: {

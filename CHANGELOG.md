@@ -21,8 +21,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Added
 
-- Projects can have their own payment terms and invoice text, such as a purchase order number. They are used when all the time on an invoice belongs to that project; an invoice that mixes projects uses the client's terms as before. The due date is the one you type, or else the project's, the client's or the template's terms, or 14 days. Notes you type replace the project's text. The text is not sent to Billy, Dinero or e-conomic. If a project has moved to another client, older entries for the first client use that client's terms. The fields are on the project form and in the API (`paymentTermsDays` and `invoiceNote` on `POST` and `PATCH /api/v1/projects`, and in the MCP tools `create_project` and `update_project`). Thanks to @jvengin.
-- The API answers with the invoice's due date (`invoiceDueDate`) when a line is added, changed or removed, when a missing price is set and when the invoice is sent, and the MCP tool `send_invoice` answers with `dueDate`. The due date of a draft does not change when its lines do.
 
 ### Changed
 
@@ -36,7 +34,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: when a customer with an unpaid invoice at Alunta cancels in the app, payment reminders wait up to two days for the message from Alunta that closes the subscription. If it does not come, the reminders continue, so nobody loses access without being told. TimeWren subscriptions at Stripe get reminders as before.
 - Cloud: the emails before a first payment, which are off by default, say so when the amount has changed since an earlier one in the same trial. If the price changes after an email two days before the payment, the one the day before is also sent.
 - Cloud: when those emails are on, a customer whose subscription Alunta reports as cancelled gets no email about an upcoming payment.
-- Webhooks: an invoice imported from the desktop app as sent, overdue or paid, with time but without a due date or lines, is now made as a draft and then issued. It sends `invoice.created` with the status `draft` and then `invoice.sent`, as imported invoices with lines do. Before, it was issued at once, without `invoice.sent`.
 - The check for the latest desktop version goes through TimeTrack's own server. The download itself still comes from GitHub.
 - Profile pictures from Google, GitHub and Discord are shown through TimeTrack's own server. A picture from another address is no longer shown; the initials are shown instead.
 
@@ -53,8 +50,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Export files are deleted in all versions when the link expires after seven days. In storage that keeps old versions, one stayed behind before. Self-hosted: storage that says it cannot list versions gets a plain delete, as before.
 - An export that is given up after three hours can no longer become ready afterwards. The three hours count from when it starts, not from when it was requested.
 - Error reports identify the user by internal id only.
-- A new invoice is refused when one of its time entries gets other hours or moves to another project while the invoice is being made. The message says what happened, and the form fetches the time again, so the old amount does not stay. Invoices from time entries were already refused.
-- Recurring invoices leave out time that moves to another client, project or period while the invoice is being made.
 - The CSV exports of the project list, the team's day, the time report in the client portal, expenses and mileage write text the same way as the other exports. Text such as `-5` or a phone number that starts with `+` no longer gets an apostrophe in front, text that already has one before a formula gets one more, and text with spaces before a formula sign gets one.
 - Importing dates from a file: 05-11-2026 is read as 5 November in languages that write the day first, and 05.11.2026 in all languages. A date that can be read in two ways, such as 05/11/2026, is reported and not imported. This covers the import of tasks, invoices and prepaid packages under Settings, time entries from CSV, and employees and TimeLog time under Enterprise. Dates that earlier imports saved with day and month swapped are not corrected, and those tasks and packages are not recognised as duplicates if the file is imported again.
 - Importing clients, projects, tasks, invoices and prepaid packages under Settings understands amounts such as 1000,00, 1.000,00 and 1.000,00 kr, also as the hourly rate of a client. An amount such as 1.000, which can be one or one thousand, is reported and not imported.
@@ -77,9 +72,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: the founding member discount is shown for the organization whose subscription has it. Before, it followed the signed-in person, also into other organizations.
 - Late messages about a desktop license purchase that has ended or been refunded are ignored: the license follows the current state of the purchase. If the email with the license key cannot be sent after a purchase, it is tried again, also when the buyer's name or language has changed in the meantime. Administrators are told once if it keeps failing.
 - Website: the Clockify comparison, the guide to moving from Clockify and the article on choosing a time tracker describe Clockify's current free plan.
-- An invoice can be due on the day it is made, also when the client has 0 days of payment terms or the draft comes from the desktop app. Before, saving it could fail.
-- Checking out works when the unpaid break is longer than a short attendance earlier the same day. Before, it could fail, and you stayed checked in. The short entry is removed, and the change is in the activity log.
-- Checking out twice at once, with a double click or in two tabs, makes one time entry and takes one break. Before, it could make two entries or take the break twice. If something fails, nothing is saved, and you are still checked in.
 - Cloud: cancelling with an unpaid invoice no longer promises access until the end of the period. Before the customer confirms, on the subscription page, in the confirmation email and on the help page, it now says that the account moves to Free when the cancellation has been processed, unless the invoice is paid before then, that moving to Free deletes no data, and where the invoice is. When the account changes is the same as before.
 - Checking out works when the check-in is more than 999.99 hours old, about 41 days. Before, it failed, and the employee stayed checked in. No hours are recorded, because a time entry cannot hold that many, and a message shows the date and asks the employee to add the missing hours. The attendance and breaks in reports and payroll do not count such a check-in. Earlier check-ins that have a time entry are counted as before.
 - Checking in twice at once, with a double click or in two tabs, makes one check-in. Before, it could make two, and the same time could be counted twice when both were checked out. Check-ins that are already double are not changed by the update; see Migration.
@@ -87,13 +79,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - If you are already checked in or out, for example in another tab, the attendance box says so and is updated. Before, checking out showed an error, and the box still said you were checked in.
 - Attendance, unpaid breaks and overtime in reports and payroll follow the Danish day on every server. Before, on a server running in UTC, a check-in or a change to the overtime balance in the first one or two hours after midnight counted on the day before, and could end up in the period before.
 - The rules for daily rest, weekly rest and 48 hours a week follow the Danish day on every server. Before, on a server running in UTC, work that started in the first one or two hours after midnight counted on the day before, and a warning could be missing. In the two weeks a year when the clock changes, weekly rest is measured until midnight Danish time. This can add or remove a warning, also on a server in Danish time.
-- Time of a few seconds is saved as 0.01 hours when it comes from the desktop app, and when the segments of an entry are changed or deleted. Before, saving it could fail.
 - Signing out only says it worked when the session has ended. If it could not be ended, `POST /api/auth/sign-out` answers 503. When you sign out in the web app, you then stay on the page with a message that you are still signed in, so you can try again. This also applies to the page shown after a trial and to changing account from an invitation.
 - The page for accepting an invitation shows error messages as text. Before, some of them could show an internal name instead.
-- Making a time entry from a calendar event without a duration shows a message that says so.
-- Importing from the desktop app saves an invoice, its lines, its time and the link to the app together. If the import is interrupted, the next one continues, and the invoice is made only once, with its own invoice date and due date also on a later day. If one of the dates has been changed since, the invoice is not issued, and the import says that the two differ. Webhooks and emails are sent after the invoice is saved.
-- Importing from the desktop app again does not change an invoice that is already imported. An invoice that is later sent or paid in the app is no longer updated by importing again; the import says that the two differ. A status that could not be set the first time is still set by the next import.
-- If an earlier interrupted import left an invoice without a link to the app, the import names it and does not make another one. If the same invoice was imported twice, the import names both. It does not change either of them.
 - At start, the app waits at most 5 seconds for a database table that is in use. Before, a restart or an upgrade during a database backup could make every page wait until the backup had finished.
 
 ### Security
@@ -101,6 +88,34 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Website: page statistics only receive the addresses of our own public pages. Every other address is counted as `/404`.
 - Pages send only the site's own domain as referrer, never the page address, also when the link leads to another of our own pages.
 - Error reports and feedback notices remove codes from links in more places, including encoded and joined links.
+
+## [0.48.0] - 2026-12-31
+
+### Added
+
+- Projects can have their own payment terms and invoice text, such as a purchase order number. They are used when all the time on an invoice belongs to that project; an invoice that mixes projects uses the client's terms as before. The due date is the one you type, or else the project's, the client's or the template's terms, or 14 days. Notes you type replace the project's text. The text is not sent to Billy, Dinero or e-conomic. If a project has moved to another client, older entries for the first client use that client's terms. The fields are on the project form and in the API (`paymentTermsDays` and `invoiceNote` on `POST` and `PATCH /api/v1/projects`, and in the MCP tools `create_project` and `update_project`). Thanks to @jvengin.
+- The API answers with the invoice's due date (`invoiceDueDate`) when a line is added, changed or removed, when a missing price is set and when the invoice is sent, and the MCP tool `send_invoice` answers with `dueDate`. The due date of a draft does not change when its lines do.
+
+### Changed
+
+- Webhooks: an invoice imported from the desktop app as sent, overdue or paid, with time but without a due date or lines, is now made as a draft and then issued. It sends `invoice.created` with the status `draft` and then `invoice.sent`, as imported invoices with lines do. Before, it was issued at once, without `invoice.sent`.
+
+### Fixed
+
+- An invoice can be due on the day it is made, also when the client has 0 days of payment terms or the draft comes from the desktop app. Before, saving it could fail.
+- Checking out works when the unpaid break is longer than a short attendance earlier the same day. Before, it could fail, and you stayed checked in. The short entry is removed, and the change is in the activity log.
+- Checking out twice at once, with a double click or in two tabs, makes one time entry and takes one break. Before, it could make two entries or take the break twice. If something fails, nothing is saved, and you are still checked in.
+- Time of a few seconds is saved as 0.01 hours when it comes from the desktop app, and when the segments of an entry are changed or deleted. Before, saving it could fail.
+- Making a time entry from a calendar event without a duration shows a message that says so.
+- Importing from the desktop app again does not change an invoice that is already imported. An invoice that is later sent or paid in the app is no longer updated by importing again; the import says that the two differ. A status that could not be set the first time is still set by the next import.
+- If an earlier interrupted import left an invoice without a link to the app, the import names it and does not make another one. If the same invoice was imported twice, the import names both. It does not change either of them.
+- A new invoice is refused when one of its time entries gets other hours or moves to another project while the invoice is being made. The message says what happened, and the form fetches the time again, so the old amount does not stay. Invoices from time entries were already refused.
+- Recurring invoices leave out time that moves to another client, project or period while the invoice is being made.
+- Importing from the desktop app saves an invoice, its lines, its time and the link to the app together. If the import is interrupted, the next one continues, and the invoice is made only once, with its own invoice date and due date also on a later day. If one of the dates has been changed since, the invoice is not issued, and the import says that the two differ. Webhooks and emails are sent after the invoice is saved.
+- Browser extension: when you signed in with email and password, Chrome could close the sign-in window before the extension was connected. The page after sign-in now loads only once, so the window stays open and you can approve the connection.
+- A time entry that reached the server late could be saved while its time stayed on the resumed timer, so the same time was saved again at the next stop. The time is now taken off the timer when the entry arrives.
+- Time worked after a stop is no longer lost when the entry for that stop arrives late and the timer has been paused again.
+- An entry from another device that arrives late no longer clears a paused timer that holds more time than the entry. The rest stays on the timer.
 
 ## [0.47.3] - 2026-12-27
 

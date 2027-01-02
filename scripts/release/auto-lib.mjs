@@ -24,21 +24,40 @@ export const isReleasedPath = (path) =>
   !NOT_RELEASED.some((pattern) => pattern.test(path));
 
 /**
- * What can keep an installation from starting or change its data: migrations,
- * startup, and the files an operator's own setup is built on. A change here is
- * only released after a maintainer has run it in production first.
+ * Changes an automatic release may contain: the app's own pages and logic, its
+ * content and its dependencies, and tools that never reach an installation.
  */
-const NEEDS_MAINTAINER = [
-  /^drizzle\//,
-  /^scripts\/(startup\.sh|migrate[^/]*\.ts|cron\.mjs|build-runtime-scripts\.mjs|notify-migration-failure\.mjs)$/,
-  /^scripts\/(install|upgrade|backup|restore)\.sh$/,
-  /^(cron|charts|deploy)\//,
-  /^(Dockerfile|\.dockerignore|docker-compose[^/]*\.yml|\.env\.example|render\.yaml|railway\.json|init\.sql)$/,
-  /^src\/instrumentation\.ts$/,
+const AUTOMATIC = [
+  /^(src|content|public|licenses)\//,
+  /^(package|package-lock|components|biome)\.json$/,
+  /^LICENSE$/,
+  /^scripts\/(release|ci|i18n|brand|seo|marketing|launch|screenshots|perf|e2e|ai-spike)\//,
+  /^scripts\/(render|lint|count|check|capture|generate|measure|react-compiler)-[^/]*$/,
+  /^(vitest|playwright)[^/]*\.config\.ts$/,
 ];
 
+/**
+ * The files in src/ that the migration, its repair scripts or the server's start
+ * use. auto.test.ts follows their imports and fails when one is missing here.
+ */
+const RUNS_AT_START = [
+  /^src\/instrumentation\.ts$/,
+  /^src\/lib\/(db|sentry)\//,
+  /^src\/lib\/(health\/schema|reports\/(seed|defaults)|brand\/tokens)\.ts$/,
+  /^src\/lib\/enterprise\/(check-in-lock|double-check-ins)\.ts$/,
+  /^src\/lib\/(brand-id|brands\/registry|demo\/demo-mode|offline\/queue|runtime-env)\.ts$/,
+  /^src\/lib\/utils\/(redact-error|sentry-environment|sentry-filter)\.ts$/,
+];
+
+/**
+ * Whether a change needs a release made by a maintainer, after it has run in
+ * production. True for everything that is not known to be safe, so a new
+ * migration helper, backup script or setup file stops the automation by itself.
+ */
 export const needsMaintainer = (path) =>
-  NEEDS_MAINTAINER.some((pattern) => pattern.test(path));
+  isReleasedPath(path) &&
+  (!AUTOMATIC.some((pattern) => pattern.test(path)) ||
+    RUNS_AT_START.some((pattern) => pattern.test(path)));
 
 const stable = (names) =>
   names
@@ -244,6 +263,7 @@ export function notes({
  *   pulls:       merged pull requests the highest tag lacks: { number, paths, checks: {name: conclusion} }
  *   breaking:    whether the new changelog entries have a Breaking group
  *   changed:     paths that differ from the highest tag, from pull requests and syncs alike
+ *   main:        conclusion of the newest finished "Source checks" on main
  *
  * none = nothing to release, wait = another release comes first (not an error),
  * stop = a maintainer must act, finish = complete a half-made version,
@@ -256,6 +276,7 @@ export function decide({
   pulls,
   breaking,
   changed,
+  main,
 }) {
   if (!tag.released) {
     return tag.automatic
@@ -297,6 +318,12 @@ export function decide({
         };
       }
     }
+  }
+  if (main !== "success") {
+    return {
+      action: "stop",
+      reason: `The newest finished "Source checks" on main is not green (${main ?? "none found"}). This runs again when the next one is done.`,
+    };
   }
   if (breaking) {
     return {

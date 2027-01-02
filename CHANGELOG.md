@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.48.1] - 2027-01-02
+
 ### Breaking
 
 - Self-hosted: signing in to a mail server (`SMTP_USER` or `SMTP_PASSWORD`) now requires TLS. If the server does not offer it, the mail is not sent, and the log says why. A mail server without a login works as before.
@@ -18,9 +20,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 - Self-hosted: nothing to do unless your mail server needs a login and does not offer TLS. Then turn on TLS on the server or use a port that has it (587 or 465). To keep the earlier behaviour, set `SMTP_ALLOW_INSECURE_LOGIN=true`. If your server needs no login, remove any leftover `SMTP_USER` and `SMTP_PASSWORD`.
 - Self-hosted with attendance: two check-ins at once in an earlier version may have left an extra open check-in, also after checking out, and checking out again counts the same time twice. `node scripts/runtime/close-double-check-ins.mjs` in the container counts them and changes nothing. What to do about them is in [the runbook](docs/runbooks/double-check-ins.md).
-
-### Added
-
 
 ### Changed
 

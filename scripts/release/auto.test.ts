@@ -417,7 +417,11 @@ describe("decisions", () => {
     ["a cancelled check", { "Source checks": "cancelled", DCO: "success" }],
   ])("stops after %s", async (_, checks) => {
     merge(
-      open(1, { "src/app.ts": "2" }, checks as unknown as Record<string, string>),
+      open(
+        1,
+        { "src/app.ts": "2" },
+        checks as unknown as Record<string, string>,
+      ),
     );
     expect((await decide()).action).toBe("stop");
   });
@@ -500,7 +504,11 @@ describe("decisions", () => {
   it("prepares only the commit that was reviewed", async () => {
     open(1, { "src/app.ts": "2" });
     await expect(
-      planPull(api, { sha: git("rev-parse", "main"), pr: 1, head: "b".repeat(40) }),
+      planPull(api, {
+        sha: git("rev-parse", "main"),
+        pr: 1,
+        head: "b".repeat(40),
+      }),
     ).rejects.toThrow();
   });
 
@@ -556,7 +564,13 @@ fi`,
           ]);
         }
         mkdirSync(join(bin, "tags"));
-        execFileSync("git", ["clone", "-q", "--bare", dir, join(bin, "remote")]);
+        execFileSync("git", [
+          "clone",
+          "-q",
+          "--bare",
+          dir,
+          join(bin, "remote"),
+        ]);
       }
       writeFileSync(join(bin, "log"), "");
       writeFileSync(join(bin, "pulls.json"), JSON.stringify(plan.pulls));
@@ -614,7 +628,12 @@ fi`,
       expect(first.output).toContain("- Title 1 (#1), by ann");
       expect(first.code).toBe(0);
       expect(first.remoteTags).toEqual(["v0.49.0", "v0.49.1"]);
-      expect(tagsIn(first.log)).toEqual(["0.49.1", "v0.49.1", "0.49", "latest"]);
+      expect(tagsIn(first.log)).toEqual([
+        "0.49.1",
+        "v0.49.1",
+        "0.49",
+        "latest",
+      ]);
       expect(first.log.at(-1)).toBe("release v0.49.1 --latest=true");
       // Main did not move, and the tag is exactly the planned files.
       expect(git("rev-parse", "main")).toBe(plan.base);
@@ -666,7 +685,10 @@ fi`,
 
 describe("workflows", () => {
   const read = (name: string) => {
-    for (const base of ["scripts/oss/overlay/.github/workflows", ".github/workflows"]) {
+    for (const base of [
+      "scripts/oss/overlay/.github/workflows",
+      ".github/workflows",
+    ]) {
       try {
         return readFileSync(resolve(ROOT, base, name), "utf8");
       } catch {}

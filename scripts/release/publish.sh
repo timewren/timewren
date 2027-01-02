@@ -17,6 +17,7 @@
 set -euo pipefail
 : "${VERSION:?}" "${PREVIOUS:?}" "${BASE:?}" "${TREE:?}" "${PULLS:?}" "${IMAGES:?}" "${IMAGE_DIR:?}"
 REMOTE=${REMOTE:-origin}
+read -ra skopeo_flags <<< "--retry-times 3 ${SKOPEO_FLAGS:-}"
 here=$(cd "$(dirname "$0")" && pwd)
 tag=v$VERSION
 work=$(mktemp -d)
@@ -49,7 +50,7 @@ for arch in amd64 arm64; do
   found=$(skopeo inspect --config "oci:$work/$arch" --override-os linux --override-arch "$arch" | jq -r '[.architecture, (.config.Env[] | select(startswith("APP_VERSION=")))] | join(" ")')
   [ "$found" = "$arch APP_VERSION=$VERSION-${TREE:0:7}" ] || stop "$arch.tar is another image: $found"
   for image in $IMAGES; do
-    skopeo copy -q --all --preserve-digests --retry-times 3 ${SKOPEO_FLAGS:-} "oci:$work/$arch" "docker://$image@$digest"
+    skopeo copy -q --all --preserve-digests "${skopeo_flags[@]}" "oci:$work/$arch" "docker://$image@$digest"
   done
   digests+=("$digest")
 done

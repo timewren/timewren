@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "La registrazione è stata salvata, ma lo scalo dal pacchetto non è riuscito, quindi nulla è stato scalato dal pacchetto.",
   "entryNotSavedTitle": "Impossibile salvare le ore",
   "entryNotSavedBody": "Impossibile inviare a TimeTrack {duration} del {date}. Registrale a mano.",
+  "entryKeptBody": "{duration} del {date} non è stato salvato. Apri l'estensione per vedere la registrazione e riprovare.",
   "idlePausedTitle": "Timer in pausa",
   "idlePausedBody": "Il timer è stato messo in pausa alle {clock} dopo {away} di inattività. Quel tempo di inattività non è stato conteggiato.{clickToAnswer}",
   "resumeButton": "Riprendi timer",

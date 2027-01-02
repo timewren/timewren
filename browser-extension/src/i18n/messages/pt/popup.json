@@ -55,7 +55,15 @@
     "noDescription": "(sem descrição)",
     "timerUpdate": "Atualização do cronómetro",
     "timerStop": "Paragem do cronómetro",
-    "tries": "{count, plural, one {# tentativa} other {# tentativas}}"
+    "tries": "{count, plural, one {# tentativa} other {# tentativas}}",
+    "notSaved": "Não guardado: {reason}",
+    "checkAccount": "Ainda não foi enviado. A conta ou a organização podem ter mudado desde que o registo foi guardado localmente. Confirma que estás no sítio certo e tenta novamente.",
+    "orgsUnknown": "Não foi possível verificar a que organizações pertences. O registo fica aqui sem alterações. Tenta novamente quando tiveres ligação.",
+    "moveTo": "A organização deste registo não está na tua conta. Queres enviá-lo para {organization}?",
+    "send": "Enviar",
+    "otherAccount": "Um registo pertence a outra conta. Será enviado quando essa conta voltar a iniciar sessão.",
+    "remove": "Remover",
+    "removeConfirm": "Remover o registo? Não está guardado em mais lado nenhum."
   },
   "mini": {
     "timerLabel": "Cronómetro",

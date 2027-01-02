@@ -55,7 +55,15 @@
     "noDescription": "(sans description)",
     "timerUpdate": "Mise à jour du chronomètre",
     "timerStop": "Arrêt du chronomètre",
-    "tries": "{count, plural, one {# tentative} many {# de tentatives} other {# tentatives}}"
+    "tries": "{count, plural, one {# tentative} many {# de tentatives} other {# tentatives}}",
+    "notSaved": "Non enregistré : {reason}",
+    "checkAccount": "Pas encore envoyé. Le compte ou l'organisation a pu changer depuis l'enregistrement local de cette saisie. Vérifie que tu es au bon endroit, puis réessaie.",
+    "orgsUnknown": "Impossible de vérifier à quelles organisations tu appartiens. La saisie reste ici, inchangée. Réessaie une fois la connexion rétablie.",
+    "moveTo": "L'organisation de cette saisie ne figure pas dans ton compte. L'envoyer à {organization} à la place ?",
+    "send": "Envoyer",
+    "otherAccount": "Une saisie appartient à un autre compte. Elle sera envoyée quand ce compte se reconnectera.",
+    "remove": "Supprimer",
+    "removeConfirm": "Supprimer la saisie ? Elle n'est enregistrée nulle part ailleurs."
   },
   "mini": {
     "timerLabel": "Chronomètre",

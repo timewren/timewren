@@ -1,4 +1,5 @@
 import { useT } from "../../i18n";
+import { needsUser } from "../../lib/queue-owner";
 import { useOfflineStore } from "../../stores/offlineStore";
 import { useTimerStore } from "../../stores/timerStore";
 
@@ -9,7 +10,9 @@ export function useLogoutWarnings(): string[] {
   const hasSession = useTimerStore(
     (s) => !!s.timer?.isRunning || s.displayTime > 0,
   );
-  const queueLength = useOfflineStore((s) => s.queue.length);
+  const queueLength = useOfflineStore(
+    (s) => s.queue.filter((a) => !needsUser(a)).length,
+  );
   const warnings: string[] = [];
   if (hasSession) {
     warnings.push(

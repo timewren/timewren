@@ -55,7 +55,15 @@
     "noDescription": "(ingen beskrivelse)",
     "timerUpdate": "Tidtakeroppdatering",
     "timerStop": "Tidtakerstopp",
-    "tries": "{count, plural, one {forsøkt # gang} other {forsøkt # ganger}}"
+    "tries": "{count, plural, one {forsøkt # gang} other {forsøkt # ganger}}",
+    "notSaved": "Ikke lagret: {reason}",
+    "checkAccount": "Ikke sendt ennå. Kontoen eller organisasjonen kan være endret siden registreringen ble lagret lokalt. Sjekk at du er på rett sted, og prøv igjen.",
+    "orgsUnknown": "Vi kunne ikke se hvilke organisasjoner du er med i. Registreringen blir liggende uendret. Prøv igjen når du har forbindelse.",
+    "moveTo": "Organisasjonen til registreringen finnes ikke på kontoen din. Vil du sende den til {organization} i stedet?",
+    "send": "Send",
+    "otherAccount": "En registrering hører til en annen konto. Den sendes når den kontoen logger inn igjen.",
+    "remove": "Fjern",
+    "removeConfirm": "Fjerne registreringen? Den er ikke lagret noe annet sted."
   },
   "mini": {
     "timerLabel": "Tidtaker",

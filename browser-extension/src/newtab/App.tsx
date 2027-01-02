@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { invalidateEntryQueries } from "../lib/query-invalidation";
 import { LoginPrompt } from "../popup/components/LoginPrompt";
 import { OrgSwitcher } from "../popup/components/OrgSwitcher";
+import { SyncStatus } from "../popup/components/SyncStatus";
 import { TimerErrorBanner } from "../popup/components/TimerErrorBanner";
 import { useAuthStore } from "../stores/authStore";
 import { type NewTabTab, useSettingsStore } from "../stores/settingsStore";
@@ -145,6 +146,8 @@ function Overview() {
 
       {/* Organization switcher (only shown with >1 org) */}
       <OrgSwitcher />
+
+      <SyncStatus />
 
       {/* Fejl fra fx Start i historikken. Dashboardets Timer viser selv sin. */}
       {activeTab !== "dashboard" && <TimerErrorBanner className="mx-6 mt-3" />}

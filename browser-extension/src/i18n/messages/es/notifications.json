@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "El registro se ha guardado, pero ha fallado el descuento del bono, así que no se ha descontado nada.",
   "entryNotSavedTitle": "No se ha podido guardar el tiempo",
   "entryNotSavedBody": "{duration} del {date} no se han podido enviar a TimeTrack. Regístralos manualmente.",
+  "entryKeptBody": "{duration} del {date} no se guardó. Abre la extensión para ver el registro e intentarlo de nuevo.",
   "idlePausedTitle": "Cronómetro en pausa",
   "idlePausedBody": "El cronómetro se pausó a las {clock} tras {away} sin actividad. Ese tiempo de inactividad no se ha contado.{clickToAnswer}",
   "resumeButton": "Reanudar cronómetro",

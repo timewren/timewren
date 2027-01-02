@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Registreringen er gemt, men klippekort-trækket fejlede, så kortet er ikke trukket.",
   "entryNotSavedTitle": "Tid kunne ikke gemmes",
   "entryNotSavedBody": "{duration} fra {date} kunne ikke sendes til TimeTrack. Registrér den manuelt.",
+  "entryKeptBody": "{duration} fra {date} blev ikke gemt. Åbn udvidelsen for at se registreringen og prøve igen.",
   "idlePausedTitle": "Timer sat på pause",
   "idlePausedBody": "Timeren blev sat på pause kl. {clock} efter {away} uden aktivitet. Den stilstand er ikke talt med.{clickToAnswer}",
   "resumeButton": "Genoptag timer",

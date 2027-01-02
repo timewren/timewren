@@ -55,7 +55,15 @@
     "noDescription": "(ingen beskrivelse)",
     "timerUpdate": "Timer-opdatering",
     "timerStop": "Stop af timer",
-    "tries": "{count, plural, one {forsøgt # gang} other {forsøgt # gange}}"
+    "tries": "{count, plural, one {forsøgt # gang} other {forsøgt # gange}}",
+    "notSaved": "Ikke gemt: {reason}",
+    "checkAccount": "Ikke sendt endnu. Kontoen eller organisationen kan være ændret, siden registreringen blev gemt lokalt. Tjek, at du er det rigtige sted, og prøv igen.",
+    "orgsUnknown": "Vi kunne ikke se, hvilke organisationer du er med i. Registreringen bliver liggende uændret. Prøv igen, når der er forbindelse.",
+    "moveTo": "Registreringens organisation findes ikke på din konto. Send den til {organization} i stedet?",
+    "send": "Send",
+    "otherAccount": "En registrering hører til en anden konto. Den sendes, når den konto logger ind igen.",
+    "remove": "Fjern",
+    "removeConfirm": "Fjern registreringen? Den er ikke gemt andre steder."
   },
   "mini": {
     "timerLabel": "Timer",

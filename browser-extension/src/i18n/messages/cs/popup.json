@@ -55,7 +55,15 @@
     "noDescription": "(bez popisu)",
     "timerUpdate": "Aktualizace stopek",
     "timerStop": "Zastavení stopek",
-    "tries": "{count, plural, one {# pokus} few {# pokusy} many {# pokusu} other {# pokusů}}"
+    "tries": "{count, plural, one {# pokus} few {# pokusy} many {# pokusu} other {# pokusů}}",
+    "notSaved": "Neuloženo: {reason}",
+    "checkAccount": "Zatím neodesláno. Účet nebo organizace se od místního uložení záznamu mohly změnit. Zkontroluj, že jsi na správném místě, a zkus to znovu.",
+    "orgsUnknown": "Nepodařilo se ověřit, do kterých organizací patříš. Záznam zůstává beze změny. Zkus to znovu, až budeš mít připojení.",
+    "moveTo": "Organizace tohoto záznamu není ve tvém účtu. Odeslat ho místo toho do {organization}?",
+    "send": "Odeslat",
+    "otherAccount": "Jeden záznam patří k jinému účtu. Odešle se, až se ten účet znovu přihlásí.",
+    "remove": "Odebrat",
+    "removeConfirm": "Odebrat záznam? Nikde jinde není uložený."
   },
   "mini": {
     "timerLabel": "Stopky",

@@ -55,7 +55,15 @@
     "noDescription": "(bez opisu)",
     "timerUpdate": "Aktualizacja stopera",
     "timerStop": "Zatrzymanie stopera",
-    "tries": "{count, plural, one {# próba} few {# próby} many {# prób} other {# próby}}"
+    "tries": "{count, plural, one {# próba} few {# próby} many {# prób} other {# próby}}",
+    "notSaved": "Nie zapisano: {reason}",
+    "checkAccount": "Jeszcze nie wysłano. Konto lub organizacja mogły się zmienić, odkąd wpis zapisano lokalnie. Sprawdź, czy jesteś we właściwym miejscu, i spróbuj ponownie.",
+    "orgsUnknown": "Nie udało się sprawdzić, do których organizacji należysz. Wpis pozostaje tu bez zmian. Spróbuj ponownie, gdy będzie połączenie.",
+    "moveTo": "Organizacji tego wpisu nie ma na Twoim koncie. Wysłać go zamiast tego do {organization}?",
+    "send": "Wyślij",
+    "otherAccount": "Jeden wpis należy do innego konta. Zostanie wysłany, gdy to konto znów się zaloguje.",
+    "remove": "Usuń",
+    "removeConfirm": "Usunąć wpis? Nie jest zapisany nigdzie indziej."
   },
   "mini": {
     "timerLabel": "Stoper",

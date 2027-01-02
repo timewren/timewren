@@ -88,9 +88,10 @@ export function CreateEntryPopup({
   const createMutation = useMutation({
     // offlineClient queues the entry when offline instead of throwing/losing it.
     mutationFn: offlineClient.createTimeEntry,
-    onSuccess: () => {
+    onSuccess: (data) => {
       invalidateEntryQueries(queryClient);
-      onClose();
+      // Ligger posten i køen, skal brugeren se det, før dialogen lukkes.
+      if (!("queued" in data)) onClose();
     },
   });
 
@@ -143,8 +144,10 @@ export function CreateEntryPopup({
   };
 
   const needsDescription = !selectedClientId && !selectedProjectId;
+  const savedOffline = !!createMutation.data && "queued" in createMutation.data;
   const canSubmit =
     !createMutation.isPending &&
+    !savedOffline &&
     times.ok &&
     (!needsDescription || !!description.trim());
 
@@ -331,6 +334,15 @@ export function CreateEntryPopup({
             )}
           </div>
 
+          {savedOffline && (
+            <p
+              className="text-xs text-[var(--color-warning-text)] text-center"
+              role="status"
+            >
+              {t("quick.savedOffline")}
+            </p>
+          )}
+
           {/* Error */}
           {createMutation.error && (
             <p className="text-xs text-red-700 text-center" role="alert">
@@ -345,7 +357,7 @@ export function CreateEntryPopup({
               onClick={onClose}
               className="py-2 px-4 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] rounded-lg hover:bg-[var(--color-surface-sunken)] transition-colors"
             >
-              {t("entry.form.cancel")}
+              {savedOffline ? t("entry.form.close") : t("entry.form.cancel")}
             </button>
             <button
               type="submit"

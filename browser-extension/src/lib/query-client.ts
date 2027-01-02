@@ -14,6 +14,10 @@ export function createQueryClient(): QueryClient {
         retry: (failureCount, error) =>
           failureCount < 1 && !isDefiniteRejection(error),
       },
+      // Som standard sættes en skrivning på pause i hukommelsen, når nettet er
+      // væk, og går tabt, hvis vinduet lukkes. Den skal køre, så offlineClient
+      // kan lægge tiden i køen, og andre skrivninger kan melde fejlen.
+      mutations: { networkMode: "always" },
     },
   });
 }

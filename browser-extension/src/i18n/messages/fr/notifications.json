@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "La saisie a été enregistrée, mais la déduction du forfait a échoué : rien n'a été déduit du forfait.",
   "entryNotSavedTitle": "Temps non enregistré",
   "entryNotSavedBody": "Le temps ({duration}) du {date} n'a pas pu être envoyé à TimeTrack. Saisissez-le manuellement.",
+  "entryKeptBody": "{duration} du {date} n'a pas été enregistré. Ouvre l'extension pour voir la saisie et réessayer.",
   "idlePausedTitle": "Chronomètre en pause",
   "idlePausedBody": "Le chronomètre a été mis en pause à {clock} après {away} d'inactivité. Ce temps d'inactivité n'a pas été compté.{clickToAnswer}",
   "resumeButton": "Reprendre",

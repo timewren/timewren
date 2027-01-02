@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Kayıt kaydedildi ama paketten düşme başarısız oldu, bu yüzden paketten bir şey düşülmedi.",
   "entryNotSavedTitle": "Süre kaydedilemedi",
   "entryNotSavedBody": "{date} tarihli {duration} TimeTrack'e gönderilemedi. Elle kaydet.",
+  "entryKeptBody": "{date} tarihli {duration} kaydedilmedi. Kaydı görmek ve tekrar denemek için uzantıyı aç.",
   "idlePausedTitle": "Zamanlayıcı duraklatıldı",
   "idlePausedBody": "Zamanlayıcı, {away} etkinlik olmadığı için {clock} saatinde duraklatıldı. Bu boşta geçen süre sayılmadı.{clickToAnswer}",
   "resumeButton": "Zamanlayıcıyı sürdür",

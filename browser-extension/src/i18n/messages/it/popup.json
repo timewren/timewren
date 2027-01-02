@@ -55,7 +55,15 @@
     "noDescription": "(nessuna descrizione)",
     "timerUpdate": "Aggiornamento timer",
     "timerStop": "Arresto timer",
-    "tries": "{count, plural, one {# tentativo} many {# di tentativi} other {# tentativi}}"
+    "tries": "{count, plural, one {# tentativo} many {# di tentativi} other {# tentativi}}",
+    "notSaved": "Non salvato: {reason}",
+    "checkAccount": "Non ancora inviato. L'account o l'organizzazione potrebbero essere cambiati da quando la registrazione è stata salvata localmente. Controlla di essere nel posto giusto e riprova.",
+    "orgsUnknown": "Non è stato possibile verificare a quali organizzazioni appartieni. La registrazione resta qui invariata. Riprova quando sei connesso.",
+    "moveTo": "L'organizzazione di questa registrazione non è presente nel tuo account. Vuoi inviarla a {organization}?",
+    "send": "Invia",
+    "otherAccount": "Una registrazione appartiene a un altro account. Verrà inviata quando quell'account accederà di nuovo.",
+    "remove": "Rimuovi",
+    "removeConfirm": "Rimuovere la registrazione? Non è salvata da nessun'altra parte."
   },
   "mini": {
     "timerLabel": "Timer",

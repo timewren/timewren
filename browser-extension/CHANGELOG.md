@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 2.9.2
+
+**Tid uden net**
+- Hurtig registrering og ny registrering i kalenderen lægges i udvidelsens
+  egen kø, før nettet bruges. Før kunne tiden forsvinde, hvis forbindelsen røg,
+  mens vinduet var åbent, og vinduet blev lukket, før den var tilbage.
+- Svarer serveren ikke i tide, bliver registreringen i køen med samme nøgle og
+  prøves igen. Er den allerede gemt, kommer der ikke en post mere.
+- Ligger en registrering i køen, står der "Gemt lokalt", også i kalenderen.
+- Siger serveren nej til en registrering fra køen, bliver den liggende med
+  serverens svar. Den kan prøves igen eller fjernes.
+- En registrering sendes kun fra den konto og til den organisation, den blev
+  skrevet i. Poster, der lå i køen fra en ældre udgave, sendes først, når du
+  trykker "Prøv igen". Findes organisationen ikke på kontoen, spørger
+  udvidelsen, før registreringen flyttes, og viser, hvor den ender. Kan
+  organisationerne ikke hentes, bliver den stående uændret.
+- Login-skærmen og oversigten viser nu også, om noget venter på at blive sendt.
+- Ret, flyt og slet uden net viser fejlen med det samme i stedet for at vente
+  uden besked.
 
 **Fejlrapporter**
 - Fejlrapporter indeholder hverken klik, konsollinjer eller teksten fra serverens svar.

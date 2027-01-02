@@ -55,7 +55,15 @@
     "noDescription": "(keine Beschreibung)",
     "timerUpdate": "Timer-Aktualisierung",
     "timerStop": "Timer-Stopp",
-    "tries": "{count, plural, one {# Versuch} other {# Versuche}}"
+    "tries": "{count, plural, one {# Versuch} other {# Versuche}}",
+    "notSaved": "Nicht gespeichert: {reason}",
+    "checkAccount": "Noch nicht gesendet. Konto oder Organisation können sich geändert haben, seit der Eintrag lokal gespeichert wurde. Prüfe, ob du am richtigen Ort bist, und versuche es erneut.",
+    "orgsUnknown": "Wir konnten nicht prüfen, zu welchen Organisationen du gehörst. Der Eintrag bleibt unverändert hier. Versuche es erneut, wenn du verbunden bist.",
+    "moveTo": "Die Organisation dieses Eintrags gibt es in deinem Konto nicht. Stattdessen an {organization} senden?",
+    "send": "Senden",
+    "otherAccount": "Ein Eintrag gehört zu einem anderen Konto. Er wird gesendet, wenn sich dieses Konto wieder anmeldet.",
+    "remove": "Entfernen",
+    "removeConfirm": "Eintrag entfernen? Er ist sonst nirgends gespeichert."
   },
   "mini": {
     "timerLabel": "Timer",

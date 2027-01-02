@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "기록은 저장되었지만 패키지 차감에 실패해서 패키지에서 차감되지 않았어요.",
   "entryNotSavedTitle": "시간을 저장할 수 없어요",
   "entryNotSavedBody": "{date}의 {duration}을(를) TimeTrack으로 보낼 수 없었어요. 직접 기록하세요.",
+  "entryKeptBody": "{date}의 {duration}이(가) 저장되지 않았어요. 확장 프로그램을 열어 기록을 확인하고 다시 시도하세요.",
   "idlePausedTitle": "타이머 일시정지됨",
   "idlePausedBody": "{away} 동안 활동이 없어서 {clock}에 타이머가 일시정지되었어요. 그 유휴 시간은 계산되지 않았어요.{clickToAnswer}",
   "resumeButton": "타이머 다시 시작",

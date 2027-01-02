@@ -55,7 +55,15 @@
     "noDescription": "(ei kuvausta)",
     "timerUpdate": "Ajastimen päivitys",
     "timerStop": "Ajastimen pysäytys",
-    "tries": "{count, plural, one {yritetty # kerran} other {yritetty # kertaa}}"
+    "tries": "{count, plural, one {yritetty # kerran} other {yritetty # kertaa}}",
+    "notSaved": "Ei tallennettu: {reason}",
+    "checkAccount": "Ei vielä lähetetty. Tili tai organisaatio on voinut vaihtua sen jälkeen, kun kirjaus tallennettiin paikallisesti. Tarkista, että olet oikeassa paikassa, ja yritä uudelleen.",
+    "orgsUnknown": "Emme voineet tarkistaa, mihin organisaatioihin kuulut. Kirjaus säilyy täällä muuttumattomana. Yritä uudelleen, kun yhteys toimii.",
+    "moveTo": "Kirjauksen organisaatiota ei ole tililläsi. Lähetetäänkö se organisaatioon {organization}?",
+    "send": "Lähetä",
+    "otherAccount": "Yksi kirjaus kuuluu toiselle tilille. Se lähetetään, kun kyseinen tili kirjautuu uudelleen sisään.",
+    "remove": "Poista",
+    "removeConfirm": "Poistetaanko kirjaus? Sitä ei ole tallennettu muualle."
   },
   "mini": {
     "timerLabel": "Ajastin",

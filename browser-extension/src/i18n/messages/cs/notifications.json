@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Záznam byl uložen, ale odečet z balíčku selhal, takže z balíčku nebylo nic odečteno.",
   "entryNotSavedTitle": "Čas se nepodařilo uložit",
   "entryNotSavedBody": "{duration} z {date} se nepodařilo odeslat do TimeTrack. Zapiš ho ručně.",
+  "entryKeptBody": "{duration} z {date} se neuložilo. Otevři rozšíření, kde záznam uvidíš a můžeš to zkusit znovu.",
   "idlePausedTitle": "Stopky pozastaveny",
   "idlePausedBody": "Stopky byly pozastaveny v {clock} po {away} bez aktivity. Tato nečinnost se nepočítá.{clickToAnswer}",
   "resumeButton": "Obnovit stopky",

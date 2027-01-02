@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Wpis został zapisany, ale odliczenie od pakietu nie powiodło się, więc nic nie odliczono z pakietu.",
   "entryNotSavedTitle": "Nie udało się zapisać czasu",
   "entryNotSavedBody": "Nie udało się wysłać do TimeTrack: {duration} z dnia {date}. Zarejestruj ten czas ręcznie.",
+  "entryKeptBody": "{duration} z {date} nie zapisano. Otwórz rozszerzenie, aby zobaczyć wpis i spróbować ponownie.",
   "idlePausedTitle": "Stoper wstrzymany",
   "idlePausedBody": "Stoper został wstrzymany o {clock} po {away} bez aktywności. Ten czas bezczynności nie został naliczony.{clickToAnswer}",
   "resumeButton": "Wznów stoper",

@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "O registo foi guardado, mas a dedução na bolsa falhou, por isso nada foi deduzido da bolsa de horas.",
   "entryNotSavedTitle": "Não foi possível guardar o tempo",
   "entryNotSavedBody": "Não foi possível enviar {duration} de {date} para o TimeTrack. Regista-o manualmente.",
+  "entryKeptBody": "{duration} de {date} não foi guardado. Abre a extensão para ver o registo e tentar novamente.",
   "idlePausedTitle": "Cronómetro em pausa",
   "idlePausedBody": "O cronómetro foi pausado às {clock} após {away} sem atividade. Esse tempo de inatividade não foi contabilizado.{clickToAnswer}",
   "resumeButton": "Retomar cronómetro",

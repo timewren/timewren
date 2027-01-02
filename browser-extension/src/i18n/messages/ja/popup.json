@@ -55,7 +55,15 @@
     "noDescription": "(説明なし)",
     "timerUpdate": "タイマーの更新",
     "timerStop": "タイマーの停止",
-    "tries": "{count, plural, other {#回試行}}"
+    "tries": "{count, plural, other {#回試行}}",
+    "notSaved": "保存されていません：{reason}",
+    "checkAccount": "まだ送信されていません。この記録をローカルに保存した後に、アカウントまたは組織が変わった可能性があります。正しい場所にいることを確認して、もう一度お試しください。",
+    "orgsUnknown": "所属している組織を確認できませんでした。この記録は変更されずにここに残ります。接続できたら、もう一度お試しください。",
+    "moveTo": "この記録の組織はアカウントにありません。代わりに {organization} に送信しますか？",
+    "send": "送信",
+    "otherAccount": "別のアカウントの記録があります。そのアカウントで再度ログインすると送信されます。",
+    "remove": "削除",
+    "removeConfirm": "この記録を削除しますか？ほかの場所には保存されていません。"
   },
   "mini": {
     "timerLabel": "タイマー",

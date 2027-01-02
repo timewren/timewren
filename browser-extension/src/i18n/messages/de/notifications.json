@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Der Eintrag wurde gespeichert, aber der Abzug vom Stundenpaket ist fehlgeschlagen, daher wurde nichts abgezogen.",
   "entryNotSavedTitle": "Zeit konnte nicht gespeichert werden",
   "entryNotSavedBody": "{duration} vom {date} konnten nicht an TimeTrack gesendet werden. Erfasse sie manuell.",
+  "entryKeptBody": "{duration} vom {date} wurde nicht gespeichert. Öffne die Erweiterung, um den Eintrag zu sehen und es erneut zu versuchen.",
   "idlePausedTitle": "Timer pausiert",
   "idlePausedBody": "Der Timer wurde um {clock} nach {away} ohne Aktivität pausiert. Diese Leerlaufzeit wurde nicht mitgezählt.{clickToAnswer}",
   "resumeButton": "Timer fortsetzen",

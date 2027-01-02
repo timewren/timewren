@@ -1,15 +1,19 @@
 // TimeTrack Browser Extension - Background Service Worker
 
-import { SAVE_TIMEOUT_MS, trpcMutation, trpcQuery } from "../api/client";
+import {
+  expireSession,
+  SAVE_TIMEOUT_MS,
+  trpcMutation,
+  trpcQuery,
+} from "../api/client";
 import { loginWithOAuth } from "../api/oauth";
 import { BRAND } from "../brand";
 import { resolveWebAppUrl } from "../config";
 import { getLocale, t, toIntlLocale } from "../i18n/core";
 import { initLocale } from "../i18n/init";
 import {
-  type ApiError,
   isClientTooOld,
-  isDefiniteRejection,
+  isFinalRejection,
   userErrorMessage,
 } from "../lib/api-error";
 import { formatHoursShort } from "../lib/format-hours";
@@ -43,6 +47,15 @@ import {
   CACHED_PROJECTS_KEY,
   PROJECTS_CACHE_KEYS,
 } from "../lib/projects-cache";
+import {
+  isSingleEntry,
+  needsUser,
+  needsUserLookup,
+  type QueueBlock,
+  type QueueOwner,
+  replayGate,
+  tokenTag,
+} from "../lib/queue-owner";
 import { quickEntryPath } from "../lib/quick-entry-draft";
 import { initSentry } from "../lib/sentry";
 import {
@@ -594,6 +607,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           extensionTokenServer: serverUrl,
         };
         if (orgId) toStore.selectedOrgId = orgId;
+        // Navnet hører til det forrige token; popup'en henter det nye.
+        await chrome.storage.local.remove(["cachedUser"]);
         await chrome.storage.local.set(toStore);
         sendResponse({ success: true });
       })
@@ -697,7 +712,35 @@ type ReplayAction = {
   retryCount: number;
   notBefore?: string | null;
   group?: string | null;
+  owner?: QueueOwner | null;
+  blocked?: QueueBlock | null;
 };
+
+/** Kontoen bag tokenet, slået op på serveren, hvis køen kræver det. */
+async function replayAccount(token: string, due: ReplayAction[]) {
+  const tag = await tokenTag(token);
+  let user: string | null = null;
+  if (due.some((a) => needsUserLookup(a, tag))) {
+    const res = await trpcQuery<{
+      valid: boolean;
+      user: { id: string } | null;
+    }>("extension.validateToken", { token });
+    if (!res.valid || !res.user) {
+      await expireSession();
+      return null;
+    }
+    user = res.user.id;
+  }
+  // Serveren gemmer i den primære organisation, hvis den sendte ikke findes.
+  const orgIds = due.some(isSingleEntry)
+    ? (
+        await trpcQuery<Array<{ id: string }>>("extension.listOrganizations", {
+          token,
+        })
+      ).map((o) => o.id)
+    : [];
+  return { token: tag, user, orgIds };
+}
 
 // Afspil offline-køen. Højst én afspilning ad gangen: alarmen og popup'ens
 // "Synkronisér nu" må ikke sende de samme poster to gange samtidig.
@@ -717,6 +760,17 @@ async function replayOfflineQueue() {
     const retried: string[] = [];
 
     const now = Date.now();
+    const tag = await tokenTag(token);
+    // Poster, der venter på brugeren eller på en anden konto, røres ikke.
+    const rests = (a: ReplayAction) =>
+      needsUser(a) ||
+      (a.blocked?.reason === "account" && a.blocked.token === tag);
+    const due = queue.filter((a) => !rests(a) && !isNotYetDue(a, now));
+    if (due.length === 0) return;
+    const account = await replayAccount(token, due);
+    if (!account) return;
+    const blocked = new Map<string, QueueBlock>();
+
     // Gem der er opgivet i denne runde — deres parrede confirmStop må ikke
     // nulstille serverens række (så forsvandt tiden helt).
     const gaveUpGroups = new Set<string>();
@@ -733,9 +787,27 @@ async function replayOfflineQueue() {
         }
         continue;
       }
+      const gate = rests(action) ? "rests" : replayGate(action, account);
+      if (gate !== "send") {
+        if (gate === "account") {
+          blocked.set(action.id, { reason: "account", token: tag });
+        } else if (gate === "check") {
+          blocked.set(action.id, { reason: "check" });
+        }
+        if (action.type === "createTimeEntry" && action.group) {
+          unsavedGroups.add(action.group);
+        }
+        continue;
+      }
       try {
         if (action.type === "createTimeEntry") {
-          const input = { token, ...action.payload };
+          const input = {
+            // Uden organisation vælger serveren kontoens primære, ikke den,
+            // der tilfældigvis er valgt nu.
+            organizationId: undefined,
+            ...action.payload,
+            token,
+          };
           try {
             await trpcMutation(
               "extension.createTimeEntry",
@@ -822,13 +894,23 @@ async function replayOfflineQueue() {
             : MAX_REPLAY_RETRIES;
         // En sikker afvisning (4xx) bliver ikke bedre af at vente et døgn —
         // undtagen 401, hvor brugeren kan logge ind igen og køen så lander.
-        const givesUp =
-          action.retryCount >= maxRetries ||
-          (action.type === "createTimeEntry" &&
-            isDefiniteRejection(error) &&
-            (error as ApiError).status !== 401);
+        const final =
+          action.type === "createTimeEntry" && isFinalRejection(error);
+        // En enkelt registrering findes kun i køen. Den bliver liggende: efter
+        // en afvisning med serverens besked, ellers til den er sendt.
+        const single = isSingleEntry(action);
+        const givesUp = single
+          ? final
+          : final || action.retryCount >= maxRetries;
         if (givesUp) {
-          failed.push(action.id);
+          if (single) {
+            blocked.set(action.id, {
+              reason: "rejected",
+              message: userErrorMessage(error, t("errors.api.fallback")),
+            });
+          } else {
+            failed.push(action.id);
+          }
           if (action.type === "createTimeEntry") {
             if (action.group) gaveUpGroups.add(action.group);
             const hours = Number(action.payload.hours) || 0;
@@ -837,10 +919,15 @@ async function replayOfflineQueue() {
                 type: "basic",
                 iconUrl: "icons/icon-128.png",
                 title: t("notifications.entryNotSavedTitle"),
-                message: t("notifications.entryNotSavedBody", {
-                  duration: formatHoursShort(hours),
-                  date: formatShortDate(String(action.payload.date ?? "")),
-                }),
+                message: t(
+                  single
+                    ? "notifications.entryKeptBody"
+                    : "notifications.entryNotSavedBody",
+                  {
+                    duration: formatHoursShort(hours),
+                    date: formatShortDate(String(action.payload.date ?? "")),
+                  },
+                ),
               })
               .catch(() => {});
           }
@@ -863,14 +950,17 @@ async function replayOfflineQueue() {
       current
         .filter((a) => !processed.includes(a.id) && !failed.includes(a.id))
         .map((a) =>
-          retried.includes(a.id)
-            ? {
-                ...a,
-                // confirmStop-replay kan have fået en ny version fra serveren
-                payload: replayedPayloads.get(a.id) ?? a.payload,
-                retryCount: (a.retryCount || 0) + 1,
-              }
-            : a,
+          blocked.has(a.id)
+            ? { ...a, blocked: blocked.get(a.id) }
+            : retried.includes(a.id)
+              ? {
+                  ...a,
+                  blocked: null,
+                  // confirmStop-replay kan have fået en ny version fra serveren
+                  payload: replayedPayloads.get(a.id) ?? a.payload,
+                  retryCount: (a.retryCount || 0) + 1,
+                }
+              : a,
         ),
     );
 

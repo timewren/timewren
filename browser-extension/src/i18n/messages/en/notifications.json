@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "The entry was saved, but the package deduction failed, so nothing was deducted from the package.",
   "entryNotSavedTitle": "Time could not be saved",
   "entryNotSavedBody": "{duration} from {date} could not be sent to TimeTrack. Log it manually.",
+  "entryKeptBody": "{duration} from {date} was not saved. Open the extension to see the entry and try again.",
   "idlePausedTitle": "Timer paused",
   "idlePausedBody": "The timer was paused at {clock} after {away} without activity. That idle time has not been counted.{clickToAnswer}",
   "resumeButton": "Resume timer",

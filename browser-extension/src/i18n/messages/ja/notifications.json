@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "記録は保存されましたが、パッケージからの差し引きに失敗したため、パッケージからは何も差し引かれていません。",
   "entryNotSavedTitle": "時間を保存できませんでした",
   "entryNotSavedBody": "{date}の{duration}をTimeTrackに送信できませんでした。手動で記録してください。",
+  "entryKeptBody": "{date}の{duration}は保存されませんでした。拡張機能を開いて記録を確認し、もう一度お試しください。",
   "idlePausedTitle": "タイマーを一時停止しました",
   "idlePausedBody": "操作がないまま{away}が経過したため、{clock}にタイマーを一時停止しました。その放置時間はカウントされていません。{clickToAnswer}",
   "resumeButton": "タイマーを再開",

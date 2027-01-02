@@ -55,7 +55,15 @@
     "noDescription": "(açıklama yok)",
     "timerUpdate": "Zamanlayıcı güncellemesi",
     "timerStop": "Zamanlayıcı durdurma",
-    "tries": "{count, plural, one {# kez denendi} other {# kez denendi}}"
+    "tries": "{count, plural, one {# kez denendi} other {# kez denendi}}",
+    "notSaved": "Kaydedilmedi: {reason}",
+    "checkAccount": "Henüz gönderilmedi. Kayıt yerel olarak saklandıktan sonra hesap veya kuruluş değişmiş olabilir. Doğru yerde olduğunu kontrol edip tekrar dene.",
+    "orgsUnknown": "Hangi kuruluşlara üye olduğunu kontrol edemedik. Kayıt değişmeden burada kalır. Bağlantı gelince tekrar dene.",
+    "moveTo": "Bu kaydın kuruluşu hesabında yok. Bunun yerine {organization} kuruluşuna gönderilsin mi?",
+    "send": "Gönder",
+    "otherAccount": "Bir kayıt başka bir hesaba ait. O hesap tekrar giriş yaptığında gönderilir.",
+    "remove": "Kaldır",
+    "removeConfirm": "Kayıt kaldırılsın mı? Başka hiçbir yerde kayıtlı değil."
   },
   "mini": {
     "timerLabel": "Zamanlayıcı",

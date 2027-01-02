@@ -89,6 +89,18 @@ export function isDefiniteRejection(error: unknown): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
+/**
+ * En afvisning, som et nyt forsøg ikke ændrer. Et udløbet login (401) og en
+ * for gammel version løses uden for posten, så den skal blive i køen.
+ */
+export function isFinalRejection(error: unknown): boolean {
+  return (
+    isDefiniteRejection(error) &&
+    !isClientTooOld(error) &&
+    (error as ApiError).status !== 401
+  );
+}
+
 /** Den del af et tRPC-fejlsvar, vi læser (med og uden superjson). */
 interface TrpcErrorBody {
   error?: {

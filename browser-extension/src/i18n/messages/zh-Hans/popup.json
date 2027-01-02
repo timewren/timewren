@@ -55,7 +55,15 @@
     "noDescription": "（无说明）",
     "timerUpdate": "计时器更新",
     "timerStop": "计时器停止",
-    "tries": "{count, plural, other {已尝试 # 次}}"
+    "tries": "{count, plural, other {已尝试 # 次}}",
+    "notSaved": "未保存：{reason}",
+    "checkAccount": "尚未发送。自本地保存该记录以来，账户或组织可能已更改。请确认您处于正确的位置，然后重试。",
+    "orgsUnknown": "无法确认您所属的组织。该记录会原样保留在这里。请在恢复连接后重试。",
+    "moveTo": "该记录所属的组织不在您的账户中。要改为发送到 {organization} 吗？",
+    "send": "发送",
+    "otherAccount": "有一条记录属于另一个账户。该账户重新登录后会发送。",
+    "remove": "移除",
+    "removeConfirm": "要移除这条记录吗？它没有保存在其他任何地方。"
   },
   "mini": {
     "timerLabel": "计时器",

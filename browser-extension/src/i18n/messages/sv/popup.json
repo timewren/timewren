@@ -55,7 +55,15 @@
     "noDescription": "(ingen beskrivning)",
     "timerUpdate": "Timeruppdatering",
     "timerStop": "Timerstopp",
-    "tries": "{count, plural, one {försökt # gång} other {försökt # gånger}}"
+    "tries": "{count, plural, one {försökt # gång} other {försökt # gånger}}",
+    "notSaved": "Inte sparat: {reason}",
+    "checkAccount": "Inte skickat ännu. Kontot eller organisationen kan ha ändrats sedan registreringen sparades lokalt. Kontrollera att du är på rätt ställe och försök igen.",
+    "orgsUnknown": "Vi kunde inte se vilka organisationer du är med i. Registreringen ligger kvar oförändrad. Försök igen när du har anslutning.",
+    "moveTo": "Registreringens organisation finns inte på ditt konto. Skicka den till {organization} i stället?",
+    "send": "Skicka",
+    "otherAccount": "En registrering hör till ett annat konto. Den skickas när det kontot loggar in igen.",
+    "remove": "Ta bort",
+    "removeConfirm": "Ta bort registreringen? Den är inte sparad någon annanstans."
   },
   "mini": {
     "timerLabel": "Timer",

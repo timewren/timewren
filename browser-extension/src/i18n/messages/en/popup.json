@@ -55,7 +55,15 @@
     "noDescription": "(no description)",
     "timerUpdate": "Timer update",
     "timerStop": "Timer stop",
-    "tries": "{count, plural, one {tried # time} other {tried # times}}"
+    "tries": "{count, plural, one {tried # time} other {tried # times}}",
+    "notSaved": "Not saved: {reason}",
+    "checkAccount": "Not sent yet. The account or organization may have changed since this entry was saved locally. Check that you are in the right place, and try again.",
+    "orgsUnknown": "We could not check which organizations you belong to. The entry stays here unchanged. Try again when you are connected.",
+    "moveTo": "The organization of this entry is not on your account. Send it to {organization} instead?",
+    "send": "Send",
+    "otherAccount": "An entry belongs to another account. It will be sent when that account signs in again.",
+    "remove": "Remove",
+    "removeConfirm": "Remove the entry? It is not saved anywhere else."
   },
   "mini": {
     "timerLabel": "Timer",

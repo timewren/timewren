@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Kirjaus tallennettiin, mutta paketista vähennys epäonnistui, joten paketista ei vähennetty mitään.",
   "entryNotSavedTitle": "Aikaa ei voitu tallentaa",
   "entryNotSavedBody": "Ajankohdan {date} {duration} ei voitu lähettää TimeTrackiin. Kirjaa se käsin.",
+  "entryKeptBody": "{duration} päivältä {date} ei tallentunut. Avaa laajennus, niin näet kirjauksen ja voit yrittää uudelleen.",
   "idlePausedTitle": "Ajastin keskeytetty",
   "idlePausedBody": "Ajastin keskeytettiin kello {clock}, kun toimintaa ei ollut {away}. Joutilasta aikaa ei ole laskettu mukaan.{clickToAnswer}",
   "resumeButton": "Jatka ajastinta",

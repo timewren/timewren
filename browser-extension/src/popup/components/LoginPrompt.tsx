@@ -1,9 +1,11 @@
 import { AlertCircle, ChevronDown, ExternalLink, Key } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BRAND } from "../../brand";
 import { deriveWebAppUrl } from "../../config";
 import { useT } from "../../i18n";
+import { needsUser } from "../../lib/queue-owner";
 import { useAuthStore } from "../../stores/authStore";
+import { useOfflineStore } from "../../stores/offlineStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { BrandIcon } from "./BrandIcon";
 import { ServerConnection } from "./ServerConnection";
@@ -20,6 +22,13 @@ export function LoginPrompt() {
   } = useAuthStore();
   const { settings } = useSettingsStore();
   const webAppUrl = deriveWebAppUrl(settings.apiUrl);
+  const loadQueue = useOfflineStore((s) => s.loadQueue);
+  const waiting = useOfflineStore(
+    (s) => s.queue.filter((a) => !needsUser(a)).length,
+  );
+  useEffect(() => {
+    void loadQueue();
+  }, [loadQueue]);
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,6 +52,14 @@ export function LoginPrompt() {
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto p-4">
+        {waiting > 0 && (
+          <p
+            className="mb-3 text-xs text-[var(--color-warning-text)] text-center"
+            role="status"
+          >
+            {t("popup.logoutWarnings.queue", { count: waiting })}
+          </p>
+        )}
         <ServerConnection />
         <button
           type="button"

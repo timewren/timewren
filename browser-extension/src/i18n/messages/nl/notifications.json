@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "De boeking is opgeslagen, maar de aftrek van het pakket is mislukt, dus er is niets van het pakket afgetrokken.",
   "entryNotSavedTitle": "Tijd kon niet worden opgeslagen",
   "entryNotSavedBody": "{duration} van {date} kon niet naar TimeTrack worden verstuurd. Boek de tijd handmatig.",
+  "entryKeptBody": "{duration} van {date} is niet opgeslagen. Open de extensie om de registratie te bekijken en het opnieuw te proberen.",
   "idlePausedTitle": "Timer gepauzeerd",
   "idlePausedBody": "De timer is om {clock} gepauzeerd na {away} zonder activiteit. Die inactieve tijd is niet meegeteld.{clickToAnswer}",
   "resumeButton": "Timer hervatten",

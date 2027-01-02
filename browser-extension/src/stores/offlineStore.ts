@@ -1,5 +1,10 @@
 import { create } from "zustand";
 import { readStoredQueue, updateStoredQueue } from "../lib/offline-queue";
+import {
+  currentOwner,
+  type QueueBlock,
+  type QueueOwner,
+} from "../lib/queue-owner";
 
 export interface QueuedAction {
   id: string;
@@ -11,6 +16,10 @@ export interface QueuedAction {
   notBefore?: string | null;
   /** Binder et write-ahead-gem og dets confirmStop sammen (clientEntryId). */
   group?: string | null;
+  /** Kontoen, posten hører til (mangler fra 2.9.1 og ældre). */
+  owner?: QueueOwner | null;
+  /** Sat af baggrunden, når posten ikke kan sendes. */
+  blocked?: QueueBlock | null;
 }
 
 interface OfflineState {
@@ -50,7 +59,14 @@ export const useOfflineStore = create<OfflineState>((set) => ({
     }));
 
     // Gem i storage under køens lås (baggrunden kan skrive samtidig)
-    void updateStoredQueue<QueuedAction>((queue) => [...queue, newAction])
+    void currentOwner()
+      .catch(() => null)
+      .then((owner) =>
+        updateStoredQueue<QueuedAction>((queue) => [
+          ...queue,
+          { ...newAction, owner },
+        ]),
+      )
       .then((queue) => set({ queue }))
       .catch((error) => console.error("Failed to save offline queue:", error));
   },
@@ -104,8 +120,10 @@ export async function enqueuePersisted(
   actions: Array<Omit<QueuedAction, "id" | "createdAt" | "retryCount">>,
 ): Promise<string[]> {
   const now = new Date().toISOString();
+  const owner = await currentOwner().catch(() => null);
   const added: QueuedAction[] = actions.map((a) => ({
     ...a,
+    owner,
     id: crypto.randomUUID(),
     createdAt: now,
     retryCount: 0,
@@ -117,6 +135,32 @@ export async function enqueuePersisted(
 export async function removePersisted(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await writeStoredQueue((queue) => queue.filter((a) => !ids.includes(a.id)));
+}
+
+/**
+ * Brugeren vil have en standset post sendt. En kendt ejer ændres aldrig, og
+ * organisationen kun, når brugeren har sagt ja til netop `organizationId`.
+ */
+export async function unblockPersisted(
+  id: string,
+  owner: QueueOwner | null,
+  organizationId?: string,
+): Promise<void> {
+  await writeStoredQueue((queue) =>
+    queue.map((a) =>
+      a.id === id
+        ? {
+            ...a,
+            payload: organizationId
+              ? { ...a.payload, organizationId }
+              : a.payload,
+            owner: a.owner?.user ? a.owner : owner,
+            blocked: null,
+            retryCount: 0,
+          }
+        : a,
+    ),
+  );
 }
 
 /** Gør write-ahead-poster klar til afspilning med det samme. */

@@ -55,7 +55,15 @@
     "noDescription": "(geen omschrijving)",
     "timerUpdate": "Timer-update",
     "timerStop": "Timer stoppen",
-    "tries": "{count, plural, one {# keer geprobeerd} other {# keer geprobeerd}}"
+    "tries": "{count, plural, one {# keer geprobeerd} other {# keer geprobeerd}}",
+    "notSaved": "Niet opgeslagen: {reason}",
+    "checkAccount": "Nog niet verzonden. Het account of de organisatie kan zijn gewijzigd sinds deze registratie lokaal is opgeslagen. Controleer of je op de juiste plek bent en probeer het opnieuw.",
+    "orgsUnknown": "We konden niet zien bij welke organisaties je hoort. De registratie blijft ongewijzigd staan. Probeer het opnieuw als je verbinding hebt.",
+    "moveTo": "De organisatie van deze registratie staat niet in je account. In plaats daarvan naar {organization} verzenden?",
+    "send": "Verzenden",
+    "otherAccount": "Een registratie hoort bij een ander account. Die wordt verzonden zodra dat account weer inlogt.",
+    "remove": "Verwijderen",
+    "removeConfirm": "Registratie verwijderen? Die is nergens anders opgeslagen."
   },
   "mini": {
     "timerLabel": "Timer",

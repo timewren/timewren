@@ -241,7 +241,9 @@ async function trpcMutationRequest<T>(
 ): Promise<T> {
   const token = await getToken();
 
-  if (!token) {
+  // Baggrunden sender det token, den har kontrolleret køen mod. Er der logget
+  // ind på en anden konto siden, må posten ikke følge med.
+  if (!token || (typeof input.token === "string" && input.token !== token)) {
     throw new Error(t("errors.notLoggedIn"));
   }
 

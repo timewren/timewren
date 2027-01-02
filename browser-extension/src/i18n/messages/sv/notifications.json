@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Tidposten sparades, men avdraget från timbanken misslyckades, så inget drogs från timbanken.",
   "entryNotSavedTitle": "Tiden kunde inte sparas",
   "entryNotSavedBody": "{duration} från {date} kunde inte skickas till TimeTrack. Registrera den manuellt.",
+  "entryKeptBody": "{duration} från {date} sparades inte. Öppna tillägget för att se registreringen och försöka igen.",
   "idlePausedTitle": "Timern pausad",
   "idlePausedBody": "Timern pausades kl. {clock} efter {away} utan aktivitet. Den inaktiva tiden har inte räknats.{clickToAnswer}",
   "resumeButton": "Återuppta timer",

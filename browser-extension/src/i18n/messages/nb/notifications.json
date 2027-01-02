@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "Oppføringen ble lagret, men trekket fra klippekortet mislyktes, så ingenting ble trukket fra kortet.",
   "entryNotSavedTitle": "Tiden kunne ikke lagres",
   "entryNotSavedBody": "{duration} fra {date} kunne ikke sendes til TimeTrack. Registrer den manuelt.",
+  "entryKeptBody": "{duration} fra {date} ble ikke lagret. Åpne utvidelsen for å se registreringen og prøve igjen.",
   "idlePausedTitle": "Tidtaker satt på pause",
   "idlePausedBody": "Tidtakeren ble satt på pause kl. {clock} etter {away} uten aktivitet. Den inaktive tiden er ikke regnet med.{clickToAnswer}",
   "resumeButton": "Fortsett tidtakeren",

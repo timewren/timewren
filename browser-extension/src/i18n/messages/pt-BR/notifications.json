@@ -20,6 +20,7 @@
   "savedWithoutPrepaidBody": "O registro foi salvo, mas a dedução no pacote falhou, então nada foi deduzido do pacote de horas.",
   "entryNotSavedTitle": "Não foi possível salvar o tempo",
   "entryNotSavedBody": "Não foi possível enviar {duration} de {date} ao TimeTrack. Registre manualmente.",
+  "entryKeptBody": "{duration} de {date} não foi salvo. Abra a extensão para ver o registro e tentar novamente.",
   "idlePausedTitle": "Cronômetro pausado",
   "idlePausedBody": "O cronômetro foi pausado às {clock} após {away} sem atividade. Esse tempo ocioso não foi contado.{clickToAnswer}",
   "resumeButton": "Retomar cronômetro",

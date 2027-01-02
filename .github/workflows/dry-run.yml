@@ -1,0 +1,120 @@
+name: Dry run of the automatic release
+
+# Only on this branch, never merged. Publishes nothing.
+on:
+  push:
+    branches: [ci/automatic-release-dry-run]
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run --project unit scripts/release src/lib/admin/app-version-format.test.ts
+      - if: always()
+        run: npx tsc --noEmit
+      - if: always()
+        run: npx biome check scripts/release .github docs/oss || npx biome check --write scripts/release && git diff
+      - if: always()
+        run: shellcheck scripts/release/publish.sh
+
+  plan:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    outputs:
+      base: ${{ steps.p.outputs.base }}
+      date: ${{ steps.p.outputs.date }}
+      tree: ${{ steps.p.outputs.tree }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The real decision for main, read-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          date +%T; env -u GITHUB_OUTPUT node scripts/release/auto.mjs decide --sha "$(git rev-parse origin/main)"; date +%T
+      - id: p
+        run: |
+          d=$(date -u +%F)
+          t=$(node scripts/release/auto.mjs tree --base "$GITHUB_SHA" --version 0.48.1 --previous 0.48.0 --date "$d")
+          { echo "base=$GITHUB_SHA"; echo "date=$d"; echo "tree=$t"; } | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    uses: ./.github/workflows/build-release.yml
+    with:
+      base: ${{ needs.plan.outputs.base }}
+      version: 0.48.1
+      previous: 0.48.0
+      date: ${{ needs.plan.outputs.date }}
+      tree: ${{ needs.plan.outputs.tree }}
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    services:
+      registry:
+        image: registry:2
+        ports: [5000:5000]
+    env:
+      BASE: ${{ needs.plan.outputs.base }}
+      VERSION: 0.48.1
+      PREVIOUS: 0.48.0
+      RELEASE_DATE: ${{ needs.plan.outputs.date }}
+      TREE: ${{ needs.plan.outputs.tree }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+      - run: node scripts/release/auto.mjs tree --base "$BASE" --version "$VERSION" --previous "$PREVIOUS" --date "$RELEASE_DATE" --expect "$TREE"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/images
+          pattern: image-${{ needs.plan.outputs.tree }}-*
+          merge-multiple: true
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Publish to a registry and a Git remote on this machine, twice
+        env:
+          IMAGE_DIR: ${{ runner.temp }}/images
+          IMAGES: localhost:5000/a/timewren localhost:5000/b/timewren
+          SKOPEO_FLAGS: --dest-tls-verify=false
+          DRY_RUN: "1"
+          PULLS: ${{ runner.temp }}/pulls.json
+          REMOTE: ${{ runner.temp }}/remote.git
+        run: |
+          set -euo pipefail
+          git clone -q --bare . "$REMOTE"
+          echo '[{"number":1,"title":"A title with @name","author":"somebody"}]' > "$PULLS"
+          time bash scripts/release/publish.sh
+          echo "=== again"
+          time bash scripts/release/publish.sh
+          docker buildx imagetools inspect localhost:5000/a/timewren:latest
+          for t in 0.48.1 v0.48.1 0.48 latest; do docker buildx imagetools inspect --raw "localhost:5000/b/timewren:$t" | sha256sum; done
+          docker pull -q localhost:5000/b/timewren:0.48.1
+          docker inspect -f '{{json .Config.Env}} {{json .Config.Labels}}' localhost:5000/b/timewren:0.48.1
+          git -C "$REMOTE" log -1 --format='%an %ae%n%B%T' v0.48.1
+      - name: May the built-in token push such a commit (to this branch, no tag)
+        run: git push origin "v0.48.1^{commit}:refs/heads/ci/automatic-release-dry-run"

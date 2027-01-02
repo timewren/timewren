@@ -18,7 +18,7 @@ TimeTrack Cloud runs released versions too: a merge to `main` builds an image bu
 Versions follow [SemVer 2.0.0](https://semver.org/). The first public release was **0.33.0** (November 2026). Until 1.0.0:
 
 - **0.MINOR** (0.1.0 to 0.2.0): new features, and breaking changes. A breaking change is anything that needs action from a self-hoster or an API user: a renamed or removed environment variable, a changed API response, a removed feature, a migration that changes existing data. Breaking changes are listed under `### Breaking` in the changelog, with a `### Migration` group in the same release that says exactly what to do.
-- **0.x.PATCH** (0.1.0 to 0.1.1): bug fixes and security fixes only, safe to install without reading anything first. Entries about TimeTrack Cloud, TimeWren Cloud or the marketing sites may be in a patch too, because a self-hosted instance never sees them. They start with `Cloud:` or `Website:` in the changelog, and `npm run release:check` rejects a patch release with any other `Added` entry. A patch release may contain a migration only if a fix needs it and it only adds.
+- **0.x.PATCH** (0.1.0 to 0.1.1): safe to install without reading anything first. Every merged pull request is released as a patch (see [Automatic releases](#automatic-releases)), so a patch can have new features as well as fixes. It never has a breaking change, and an automatic one never has a new migration or a change to startup or the setup files. In a patch made by hand, `npm run release:check` rejects `Added` entries unless they start with `Cloud:` or `Website:` (a self-hosted instance never sees those), and a migration is only allowed if a fix needs it and it only adds.
 - **Prereleases** (`0.2.0-rc.1`) are optional, for testing larger changes. They never get the `latest` Docker tag.
 
 From 1.0.0 on, breaking changes raise MAJOR instead.
@@ -50,6 +50,28 @@ Images are published to `ghcr.io/timewren/timewren` (and Docker Hub when configu
 - Each client release states the oldest web version it needs in its release notes, as `Requires TimeWren web 0.X.0 or later`, and in a table in its changelog.
 - The web app keeps its API working for client versions released alongside the previous minor release. Removing support for an older client is a breaking change.
 - A server can refuse outdated clients with `MIN_CLIENT_VERSIONS` (see `.env.example`).
+
+## Automatic releases
+
+A pull request merged in `timewren/timewren` is released by itself as the next patch, normally within a few minutes. `.github/workflows/release.yml` does it, with `scripts/release/auto.mjs`.
+
+- **Version:** one patch above the highest version published anywhere (Git tags, GitHub releases, image tags). The version in `package.json` on `main` is not used for this.
+- **Beside main:** the version and the changelog section are in a commit that only the tag points at. `main` keeps the last version from the source repository, and its entries stay under `[Unreleased]` until the next one. The release notes list only what the previous release did not have.
+- **Contents:** everything on `main`, also synced changes that are not in a version yet.
+- **No release:** when the merged pull requests only change documentation, tests, workflows, or the extension, desktop and mobile apps, which have their own versions. A sync without a merged pull request makes no release either.
+- **Waits** while a version from the source repository is prepared or being published, and continues when it is out.
+- **Stops with an error** when a maintainer has to make the release: a new `Breaking` entry, a pull request merged without a green `Source checks` and `DCO`, or a migration, startup or setup file that changed since the last release (`needsMaintainer` in `scripts/release/auto-lib.mjs`). Those run in production first.
+- **Half-made versions:** a run that failed after the tag was pushed is completed under the same number by the next run. Start one with `gh workflow run release.yml`.
+
+**Before the merge**, `.github/workflows/prepare-release.yml` builds the images and tests the upgrade. The result is stored under the hash of the release's Git tree, which covers every file, the version and the date. After the merge the hash is calculated again from `main`, and the images are only used if it is the same; otherwise they are built again, which takes a few minutes longer. Artifacts from other workflows or from a fork's own runs are never used. For a pull request from a fork, a maintainer starts it after the review, right before the merge:
+
+```bash
+gh workflow run prepare-release.yml -f pr=12 -f head=<full SHA of the reviewed commit>
+```
+
+**Numbers from the source repository:** take the next minor, or a patch above the highest public version. `npm run release:check -- --public` refuses a number that is lower than the highest public version or that an automatic release has used.
+
+Releases by hand still work as described below, and `X.Y` and `latest` only ever move to a higher version.
 
 ## Making a release
 

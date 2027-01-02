@@ -1,0 +1,135 @@
+name: Build release images
+
+# Builds and tests the images of one release tree and keeps them as artifacts.
+# Nothing is published here: no secrets, no registry login, a read-only token.
+# Called by prepare-release.yml (before a merge) and release.yml (after one).
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: "Commit on main"
+        required: true
+        type: string
+      pr:
+        description: "Pull request to merge into base, or empty"
+        required: false
+        default: ""
+        type: string
+      head:
+        description: "Commit of that pull request"
+        required: false
+        default: ""
+        type: string
+      version:
+        required: true
+        type: string
+      previous:
+        required: true
+        type: string
+      date:
+        required: true
+        type: string
+      tree:
+        description: "Git tree hash of the release, see scripts/release/auto.mjs"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  BASE: ${{ inputs.base }}
+  PR: ${{ inputs.pr }}
+  HEAD: ${{ inputs.head }}
+  VERSION: ${{ inputs.version }}
+  PREVIOUS: ${{ inputs.previous }}
+  RELEASE_DATE: ${{ inputs.date }}
+  TREE: ${{ inputs.tree }}
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      # The workflow's own commit: the scripts that make and check the tree.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Make the release tree
+        run: &tree |
+          set -euo pipefail
+          args=(--base "$BASE" --version "$VERSION" --previous "$PREVIOUS" --date "$RELEASE_DATE" --expect "$TREE")
+          if [ -n "$HEAD" ]; then
+            git fetch -q --no-tags origin "refs/pull/$PR/head"
+            args+=(--head "$HEAD")
+          fi
+          node scripts/release/auto.mjs tree "${args[@]}" --out "$RUNNER_TEMP/source"
+      # No cache is written (cache-binary off too): this can run code that is not merged
+      # yet, so it must not write to the cache that main reads.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false
+      # The same arguments as image.yml. APP_VERSION ends in the tree hash, which
+      # is known before the merge: git rev-parse vX.Y.Z^{tree} starts with it.
+      - name: App version
+        id: app-version
+        run: echo "value=$VERSION-${TREE::7}" >> "$GITHUB_OUTPUT"
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_SUMMARY: "false"
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+        with:
+          context: ${{ runner.temp }}/source
+          platforms: linux/${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.title=TimeWren
+            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.source=https://github.com/timewren/timewren
+            org.opencontainers.image.version=${{ inputs.version }}
+          build-args: |
+            BUILD_PROFILE=selfhost
+            BETTER_AUTH_SECRET=build-time-placeholder
+            DATABASE_URL=postgresql://build:build@localhost:5432/build
+            APP_VERSION=${{ steps.app-version.outputs.value }}
+          provenance: mode=max
+          sbom: true
+          outputs: type=oci,dest=${{ runner.temp }}/${{ matrix.arch }}.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ inputs.tree }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ matrix.arch }}.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  # Upgrades the previous release to this image, as image.yml does. amd64 only.
+  upgrade-smoke:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Make the release tree
+        run: *tree
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}
+          name: image-${{ inputs.tree }}-amd64
+      - name: Upgrade the previous release to this image
+        run: |
+          set -euo pipefail
+          skopeo copy -q "oci-archive:$RUNNER_TEMP/amd64.tar" docker-daemon:timewren:candidate
+          cd "$RUNNER_TEMP/source"
+          node scripts/ci/upgrade-smoke.mjs --version "$VERSION" --from "$PREVIOUS" --image timewren:candidate

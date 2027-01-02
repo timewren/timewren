@@ -206,6 +206,36 @@ export function releaseNotes(changelog, { version, since = null }) {
 const NOT_SELF_HOSTED = /^(Cloud|Website):/;
 
 /**
+ * A version from the source repository must fit the public line, where pull
+ * requests are released automatically (docs/oss/versioning.md).
+ *
+ * @param {string} pkgVersion
+ * @param {{ versions: string[], automatic: boolean }} published
+ *   versions: public version tags; automatic: whether pkgVersion is one of them
+ *   and was made by an automatic release
+ * @returns {string[]}
+ */
+export function checkPublicVersion(pkgVersion, { versions, automatic }) {
+  const version = parseVersion(pkgVersion);
+  if (!version) return [`package.json version "${pkgVersion}" is not SemVer.`];
+  const newest = previousRelease(versions);
+  if (!newest) return ["The public repository has no version tags."];
+  if (automatic)
+    return [
+      `${pkgVersion} was released automatically from a pull request. Use a version above ${newest}.`,
+    ];
+  const known = versions
+    .map(parseVersion)
+    .some((v) => v && compareVersions(v, version) === 0);
+  // A version that is out stays in package.json while automatic ones follow it.
+  if (!known && compareVersions(version, parseVersion(newest)) < 0)
+    return [
+      `${pkgVersion} is not published, and ${newest} is. Use a version above ${newest}.`,
+    ];
+  return [];
+}
+
+/**
  * Release consistency rules (npm run release:check). Returns a list of
  * problems; empty means consistent.
  *   pkgVersion: version from package.json
@@ -213,8 +243,10 @@ const NOT_SELF_HOSTED = /^(Cloud|Website):/;
  *   tags:       release tags (v*) that point at the checked commit
  *   requireTag: true when running for a tag (CI on a tag push)
  *   firstVersion: version allowed before anything has been released
+ *   automatic:  true for an automatic release, which is always a patch, also
+ *               when it has new features (docs/oss/versioning.md)
  *
- * @param {{ pkgVersion: string, changelog: string, tags?: string[], requireTag?: boolean, firstVersion?: string }} options
+ * @param {{ pkgVersion: string, changelog: string, tags?: string[], requireTag?: boolean, firstVersion?: string, automatic?: boolean }} options
  * @returns {string[]}
  */
 export function checkRelease({
@@ -223,6 +255,7 @@ export function checkRelease({
   tags = [],
   requireTag = false,
   firstVersion = "0.1.0",
+  automatic = false,
 }) {
   const problems = [];
   const version = parseVersion(pkgVersion);
@@ -268,7 +301,7 @@ export function checkRelease({
   const released = parsed.filter(isReleased);
   // Only the newest release: older ones are history.
   const newest = released[0];
-  if (newest && newest.version.patch > 0) {
+  if (!automatic && newest && newest.version.patch > 0) {
     const features = (newest.groups.Added ?? []).filter(
       (entry) => !NOT_SELF_HOSTED.test(entry),
     );

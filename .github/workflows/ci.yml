@@ -22,7 +22,7 @@ jobs:
   web:
     name: Source checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:18-alpine

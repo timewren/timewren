@@ -5,6 +5,8 @@
 //
 //   node scripts/release/check.mjs              tags at HEAD must match, if any
 //   node scripts/release/check.mjs --tag v0.2.0 the given tag must match (CI on a tag)
+//   node scripts/release/check.mjs --public     also compares with the versions in the
+//                                               public repository (source repository only)
 //
 // On GitHub Actions a tag push (GITHUB_REF_TYPE=tag) counts as --tag $GITHUB_REF_NAME.
 // Only tags pointing at HEAD are considered: older v* tags in a source
@@ -13,7 +15,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkRelease } from "./lib.mjs";
+import { checkPublicVersion, checkRelease } from "./lib.mjs";
+import { publicVersions } from "./public-versions.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const args = process.argv.slice(2);
@@ -49,6 +52,11 @@ const problems = checkRelease({
   tags,
   requireTag: Boolean(tag),
 });
+if (args.includes("--public")) {
+  // Fails when the public repository cannot be read: an unchecked number could
+  // be one that is already used.
+  problems.push(...checkPublicVersion(pkg.version, publicVersions(pkg.version)));
+}
 
 if (problems.length > 0) {
   for (const p of problems) console.error(`release:check: ${p}`);

@@ -21,7 +21,7 @@ use crate::ui::Icon;
 use crate::app::{AppCtx, UserNotice};
 use crate::backend::{ImportReport, LoginStart, Permission, PermissionState, Permissions};
 use crate::brand::{self, Brand, brand};
-use crate::i18n::{t, tf};
+use crate::i18n::{t, tf, tf_n};
 use crate::screens::login::parse_auth_callback;
 use crate::ui::{self, Tone};
 use crate::web_session::{self, Outcome};
@@ -67,13 +67,19 @@ pub fn import_summary(r: &ImportReport) -> String {
             )
         };
     }
+    // Intet nyt, men noget rettes: også når en faktura bliver i appen.
+    if n == 0 && r.fixed > 0 && r.errors.is_empty() {
+        let key = if r.dry_run { "onboarding.import.summary_dry_fix" } else { "onboarding.import.summary_done_fix" };
+        return tf_n(key, r.fixed as usize, &[]);
+    }
     let kept = [("n", &*n.to_string()), ("kept", &*r.kept.to_string())];
     if r.kept > 0 {
         let key = if r.dry_run { "onboarding.import.summary_dry_kept" } else { "onboarding.import.summary_done_kept" };
         return tf(key, &kept);
     }
     if !r.errors.is_empty() {
-        return tf("onboarding.import.summary_done_wrong", &kept[..1]);
+        let key = if r.dry_run { "onboarding.import.summary_dry_wrong" } else { "onboarding.import.summary_done_wrong" };
+        return tf(key, &kept[..1]);
     }
     match (r.dry_run, n, r.skipped) {
         (true, 0, 0) => t("onboarding.import.summary_dry_nothing").into(),
@@ -188,7 +194,7 @@ impl Render for ImportPanel {
         }
         let running = matches!(self.state, ImportState::Running { .. });
         let can_import =
-            matches!(&self.state, ImportState::Report(r) if r.dry_run && r.total() > 0);
+            matches!(&self.state, ImportState::Report(r) if r.can_move());
         col.child(
             h_flex()
                 .gap_2()
@@ -1308,6 +1314,16 @@ mod tests {
         assert_eq!(import_summary(&kept), "12 ting er flyttet, men 3 fakturaer bliver i appen. Se hvorfor herunder");
         let wrong = ImportReport { errors: vec!["Faktura F-1 står i web med 1000,00 kr.".into()], ..r.clone() };
         assert_eq!(import_summary(&wrong), "12 ting er flyttet, men noget skal rettes i web. Se hvad herunder");
+        // Prøven har ikke flyttet noget.
+        let wrong = ImportReport { dry_run: true, ..wrong };
+        assert_eq!(import_summary(&wrong), "Prøven fandt 12 ting, der kan flyttes, men noget skal tjekkes i web. Se hvad herunder. Intet er ændret endnu");
+        // Intet nyt, men noget at rette: knappen kan bruges, og teksten siger hvorfor.
+        let mut fix = ImportReport { dry_run: true, skipped: 12, kept: 1, fixed: 3, ..Default::default() };
+        assert!(fix.can_move() && r.total() > 0 && !r.can_move() && !again.can_move());
+        assert_eq!(import_summary(&fix), "Der er intet nyt at flytte, men 3 registreringer i web bliver rettet til ikke-fakturerbare, når du trykker \"Flyt data\". Intet er ændret endnu");
+        fix.dry_run = false;
+        assert!(!fix.can_move());
+        assert_eq!(import_summary(&fix), "Intet nyt blev flyttet, men 3 registreringer i web er rettet til ikke-fakturerbare");
         assert_eq!(import_rows(&r).len(), 6);
         assert_eq!(import_rows(&r)[2], ("poster", "Registreringer", 10));
     }
@@ -1358,14 +1374,14 @@ mod probe_tests {
     };
 
     use super::{OnboardingDone, OnboardingView, Step, standalone};
-    use crate::backend::{Backend as _, MockBackend};
+    use crate::backend::Backend;
     #[cfg(not(feature = "mas"))]
     use crate::backend::{LicenseKind, PermissionState, Permissions};
     use crate::testing;
 
     fn open_onboarding(
         cx: &mut TestAppContext,
-        mock: Arc<MockBackend>,
+        backend: Arc<dyn Backend>,
     ) -> (AnyWindowHandle, Entity<OnboardingView>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
@@ -1381,7 +1397,7 @@ mod probe_tests {
                     ..Default::default()
                 },
                 cx,
-                |window, cx| standalone(mock, window, cx),
+                |window, cx| standalone(backend, window, cx),
             )
             .expect("vindue")
         });
@@ -1633,6 +1649,89 @@ mod probe_tests {
         assert!(has(cx, h, "Alt er allerede flyttet"));
         click(cx, h, "import-faerdig");
         assert!(done.get(), "OnboardingDone sendt");
+    }
+
+    /// 0.2.35 flyttede fakturerede registreringer som ufakturerede. Der er intet
+    /// nyt at flytte, men de skal rettes, og det sker med knappen "Flyt data".
+    /// En afbrudt flytning kan fortsætte, og intet oprettes to gange.
+    #[gpui_kit::test]
+    #[cfg(not(feature = "mas"))]
+    fn flyt_data_retter_fakturerede_timer_fra_en_tidligere_flytning(cx: &mut TestAppContext) {
+        use crate::backend::repo::{Options, RepoBackend};
+        use crate::backend::{CustomerInput, EntryInput, services::NoDetection};
+        use futures_lite::future::block_on;
+        use tt_data::Repository as _;
+
+        let web = tt_data::mock::MockWeb::start("tok-test");
+        let dir = tempfile::tempdir().unwrap();
+        let mut o = Options::for_tests(dir.path().to_path_buf(), Arc::new(NoDetection));
+        o.web_url = web.base_url().to_owned();
+        let b = Arc::new(RepoBackend::open_with(o).unwrap());
+        let customer = CustomerInput { name: "Lokal kunde".into(), hourly_rate: Some(85_000), ..Default::default() };
+        let customer = b.create_customer(customer).unwrap();
+        for (description, minutes) in [("Faktureret", 90), ("Åben", 30)] {
+            b.create_entry(EntryInput {
+                customer_id: customer.id.clone(),
+                project_id: None,
+                task_id: None,
+                description: description.into(),
+                date: testing::today(),
+                start: None,
+                end: None,
+                minutes,
+                billable: true,
+            })
+            .unwrap();
+        }
+        let login = b.begin_login().unwrap();
+        let link = web.approve_login(&login.url);
+        let code = link.split("code=").nth(1).unwrap().split('&').next().unwrap().to_owned();
+        b.complete_login(&code).unwrap();
+        // Flyttet før, mens web ikke fik at vide, at den ene var faktureret.
+        b.import_local_to_cloud(false).unwrap();
+        let billed = rusqlite::Connection::open(dir.path().join("local.db"))
+            .unwrap()
+            .execute("UPDATE time_entries SET is_billed = 1 WHERE description = 'Faktureret'", [])
+            .unwrap();
+        assert_eq!(billed, 1);
+        let in_web = || {
+            let all = block_on(web.repo().list_entries(Default::default())).unwrap();
+            let mut all: Vec<_> = all.into_iter().map(|e| (e.description.unwrap(), e.is_billable == Some(true))).collect();
+            all.sort();
+            all
+        };
+        let row = |text: &str, billable| (text.to_owned(), billable);
+        let before = vec![row("Faktureret", true), row("Åben", true)];
+        assert_eq!(in_web(), before);
+
+        let (h, v) = open_onboarding(cx, b.clone());
+        v.update(cx, |v, cx| {
+            v.chosen = Some(super::Chosen::Cloud);
+            v.go(Step::Import, cx);
+        });
+        settle(cx, h);
+        click(cx, h, "import-proeve");
+        assert!(has(cx, h, "ligger allerede i web og står som ufakturerede"));
+        assert_eq!(in_web(), before, "prøven ændrer intet");
+
+        // Første forsøg bliver afbrudt.
+        web.fail_next("extension.entries.update", "TOO_MANY_REQUESTS", 1);
+        click(cx, h, "import-flyt");
+        assert!(has(cx, h, "Flytningen stoppede, før den var færdig"), "knappen skal kunne bruges");
+        assert_eq!(in_web(), before);
+        click(cx, h, "import-proeve");
+        click(cx, h, "import-flyt");
+        let after = vec![row("Faktureret", false), row("Åben", true)];
+        assert_eq!(in_web(), after, "rettet, og intet er oprettet to gange");
+        assert!(has(cx, h, "Intet nyt blev flyttet, men 1 registrering i web er rettet til ikke-fakturerbar"));
+
+        // Nu er der intet at rette, så knappen er slået fra igen.
+        click(cx, h, "import-proeve");
+        assert!(has(cx, h, "Alt er allerede flyttet"));
+        let imports = web.calls("extension.import.run");
+        click(cx, h, "import-flyt");
+        assert_eq!(web.calls("extension.import.run"), imports, "knappen er slået fra");
+        assert_eq!(in_web(), after);
     }
 
     /// Importrapporten viser web's link, når planens grænse stoppede noget.

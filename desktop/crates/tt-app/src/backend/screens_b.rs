@@ -588,6 +588,9 @@ pub struct ImportReport {
     pub skipped: u32,
     /// Fakturaer, der bliver i appen (`warnings` siger hvorfor).
     pub kept: u32,
+    /// Registreringer fra en tidligere flytning, der rettes til ikke-fakturerbare
+    /// i web. Ved dry-run er det dem, der bliver rettet.
+    pub fixed: u32,
     /// Danske advarsler, fx "Kunden 'Café Åbrinken' findes i forvejen og flettes".
     pub warnings: Vec<String>,
     /// Afvist af web (fx planens grænser). Ved en rigtig import er de ikke
@@ -607,6 +610,12 @@ impl ImportReport {
             + self.punch_cards
             + self.tasks
             + self.invoices
+    }
+
+    /// Er der noget at gøre efter prøven? Også når alt er flyttet, men noget
+    /// skal rettes i web.
+    pub fn can_move(&self) -> bool {
+        self.dry_run && self.total() + self.fixed > 0
     }
 }
 

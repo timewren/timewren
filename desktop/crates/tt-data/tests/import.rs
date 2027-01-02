@@ -695,7 +695,7 @@ fn issued_invoice_goes_to_web_only_with_the_same_total() {
         assert_eq!(text.contains("Jeg er momsregistreret"), !registered, "{text}");
         assert!(text.contains("kan ikke flyttes senere"), "{text}");
         assert_eq!(text.contains("K-7"), registered, "kladden får en anden moms: {text}");
-        assert!(text.contains(&format!("{} registreringer (", want_kept.len())) && text.contains("ikke-fakturerbare i web"), "{text}");
+        assert!(text.contains(&format!("{} registrering", want_kept.len())) && text.contains("ikke-fakturerbare i web"), "{text}");
         assert!(dry_run(&bundle).warnings.iter().any(|w| w.contains("skal tjekkes: F-6.")));
         // Alt, der står i web, har appens total.
         for i in block_on(cloud.list_invoices()).unwrap().iter().filter(|i| i.status != Draft) {
@@ -840,7 +840,7 @@ fn time_from_an_earlier_import_cannot_be_billed_again() {
     let text = dry.warnings.join("\n");
     assert!(text.contains(moved) && !text.contains("flyttes ikke"), "{text}");
     assert!(text.contains("2 registreringer (3,00 timer) af dem ligger allerede i web"), "{text}");
-    assert_eq!((dry.kept, open().len()), (0, 2), "prøven ændrer intet");
+    assert_eq!((dry.kept, dry.fixed, open().len()), (0, 2, 2), "prøven ændrer intet");
 
     // En fejl, der går over, stopper; web's klare nej nævnes med kunde og dato.
     mock.fail_next("extension.entries.update", "TOO_MANY_REQUESTS", 1);
@@ -850,21 +850,23 @@ fn time_from_an_earlier_import_cannot_be_billed_again() {
     let done = block_on(cloud.import_bundle(&bundle, false)).unwrap();
     let text = done.warnings.join("\n");
     let left = open();
-    assert_eq!(left.len(), 1);
+    assert_eq!((left.len(), done.fixed), (1, 1));
     let place = format!("{} {}", client.name, left[0].date.format("%d.%m.%Y"));
-    assert!(text.contains("1 registreringer (1,50 timer) af dem lå allerede i web"), "{text}");
+    assert!(text.contains("1 registrering (1,50 timer) af dem lå allerede i web"), "{text}");
     assert!(text.contains("står som ufakturerede i web: ") && text.contains(&place), "{text}");
 
     let before = block_on(cloud.get_entry(&left[0].id)).unwrap();
     let done = block_on(cloud.import_bundle(&bundle, false)).unwrap();
     assert!(open().is_empty());
+    assert_eq!(done.fixed, 1);
     let after = block_on(cloud.get_entry(&left[0].id)).unwrap();
     assert_eq!(TimeEntry { is_billable: Some(false), updated_at: after.updated_at, notes: after.notes.clone(), ..before }, after, "kun ét felt er ændret");
     assert!(done.warnings.join("\n").contains(moved) && done.errors.is_empty(), "{:?}", done);
-    // Et forsøg til retter intet.
+    // Et forsøg til retter intet, og prøven siger det på forhånd.
+    assert_eq!(block_on(cloud.import_bundle(&bundle, true)).unwrap().fixed, 0);
     let updates = mock.calls("extension.entries.update");
     let again = block_on(cloud.import_bundle(&bundle, false)).unwrap();
-    assert_eq!((again.created.total(), mock.calls("extension.entries.update")), (0, updates));
+    assert_eq!((again.created.total(), again.fixed, mock.calls("extension.entries.update")), (0, 0, updates));
     let text = again.warnings.join("\n");
     assert!(text.contains("2 registreringer (3,00 timer) er faktureret") && !text.contains("ufakturerede"), "{text}");
 }
@@ -893,7 +895,7 @@ fn users_own_change_in_web_wins() {
     assert_eq!(get("selv"), edited);
     assert_eq!(get("samlet").is_billable, Some(false));
     let text = r.warnings.join("\n");
-    assert!(text.contains("1 registreringer (1,50 timer) er faktureret i appen, men er ændret i web"), "{text}");
+    assert!(text.contains("1 registrering (1,50 timer) er faktureret i appen, men er ændret i web"), "{text}");
     assert!(text.contains(&format!("{} 04.02.2026", client.name)), "{text}");
 
     // Appen lukkede den, og brugeren slår "Fakturerbar" til igen.
@@ -1124,9 +1126,11 @@ fn twice_after() {
     let dry = block_on(cloud.import_bundle(&bundle, true)).unwrap();
     println!("prøve: {:?} {:?}", dry.warnings, dry.errors);
     assert_eq!(all(), before, "prøven ændrer intet");
+    // Intet nyt, men noget at rette: det er det, knappen "Flyt data" går efter.
+    assert_eq!((dry.created.total(), dry.fixed), (0, 3));
     let done = block_on(cloud.import_bundle(&bundle, false)).unwrap();
     println!("import: {:?} {:?}", done.warnings, done.errors);
-    assert_eq!((done.created.total(), done.errors.len(), done.kept), (0, 0, 1));
+    assert_eq!((done.created.total(), done.errors.len(), done.kept, done.fixed), (0, 0, 1, 3));
     assert_eq!(web_state(&cloud), (invoices.clone(), 0));
     let after = all();
     let mut closed = 0;
@@ -1139,6 +1143,8 @@ fn twice_after() {
         }
     }
     assert_eq!(closed, 3);
+    let dry = block_on(cloud.import_bundle(&bundle, true)).unwrap();
+    assert_eq!((dry.created.total(), dry.fixed), (0, 0));
     let again = block_on(cloud.import_bundle(&bundle, false)).unwrap();
     assert_eq!((again.created.total(), again.errors.len()), (0, 0));
     assert_eq!((all(), web_state(&cloud)), (after, (invoices, 0)));
@@ -1150,8 +1156,8 @@ fn twice_after() {
     for _ in 0..2 {
         let r = block_on(cloud.import_bundle(&bundle, false)).unwrap();
         println!("slået til igen: {:?}", r.warnings);
-        assert_eq!(all(), chosen);
-        assert!(r.warnings.join("\n").contains("1 registreringer (1,50 timer) er faktureret i appen, men er ændret i web"));
+        assert_eq!((all(), r.fixed), (chosen.clone(), 0));
+        assert!(r.warnings.join("\n").contains("1 registrering (1,50 timer) er faktureret i appen, men er ændret i web"));
     }
 }
 
@@ -1257,7 +1263,7 @@ fn real_web_rejected_invoice() {
         let r = block_on(cloud.import_bundle(&bundle, dry)).unwrap();
         println!("uden profil: {:?} {:?}", r.warnings, r.errors);
         assert_eq!((r.failed.invoices, r.errors.len()), (1, 1));
-        assert!(r.warnings.join("\n").contains("1 registreringer ("), "{:?}", r.warnings);
+        assert!(r.warnings.join("\n").contains("1 registrering ("), "{:?}", r.warnings);
         assert!(r.warnings.join("\n").contains("ufakturerede i web: "));
     }
     assert_eq!(web_state(&cloud), (vec![], 1));

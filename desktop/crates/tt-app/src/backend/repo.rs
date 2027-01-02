@@ -2181,7 +2181,7 @@ impl Backend for RepoBackend {
                     e => e.to_string(),
                 };
                 BackendError::Other(format!(
-                    "Flytningen stoppede, før den var færdig. {reason}. Noget kan allerede være flyttet eller rettet i web. Flyt dine data igen, så fortsætter den. Intet oprettes to gange"
+                    "Flytningen stoppede, før den var færdig. {reason}. Noget kan allerede være flyttet eller rettet i web. Kør en prøve igen, så ser du, hvad der mangler, og kan flytte resten. Intet oprettes to gange"
                 ))
             }
         })?;
@@ -2201,6 +2201,7 @@ impl Backend for RepoBackend {
             errors: result.errors.clone(),
             upgrade_url: result.upgrade_url.clone(),
             kept: result.kept as u32,
+            fixed: result.fixed as u32,
             ..from_counts(&result.created, result.skipped.total(), warnings)
         })
     }

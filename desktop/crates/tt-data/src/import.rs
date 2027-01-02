@@ -122,6 +122,9 @@ pub struct ImportResult {
     pub created: ImportCounts,
     /// Fakturaer, der bliver i appen; se `warnings`.
     pub kept: usize,
+    /// Poster fra en tidligere import, der rettes til ikke-fakturerbare i web.
+    /// Ved prøven er det dem, der bliver rettet, når dataene flyttes.
+    pub fixed: usize,
     /// Allerede importeret i et tidligere kald.
     pub skipped: ImportCounts,
     /// Afvist af web (fx planens grænser); se `errors`.
@@ -665,7 +668,8 @@ fn hold_back(
 /// Antal og timer til en besked.
 fn count(entries: &[&TimeEntry]) -> String {
     let hours: Decimal = entries.iter().map(|e| e.hours).sum();
-    format!("{} registreringer ({} timer)", entries.len(), format!("{hours:.2}").replace('.', ","))
+    let word = if entries.len() == 1 { "registrering" } else { "registreringer" };
+    format!("{} {word} ({} timer)", entries.len(), format!("{hours:.2}").replace('.', ","))
 }
 
 /// Posternes kunder og datoer, så brugeren kan finde dem i web.
@@ -985,11 +989,13 @@ impl CloudRepo {
         }
         warnings.extend(self.moved_totals(&moved, &known).await?);
         invoiced.extend(moved.iter().flat_map(|i| i.lines.iter().filter_map(|l| l.time_entry_id.clone())));
-        warnings.extend(self.close_billed(&bundle, &results, &invoiced, dry_run).await?);
+        let (fixed, billed) = self.close_billed(&bundle, &results, &invoiced, dry_run).await?;
+        warnings.extend(billed);
         let mut out = merge_results(&bundle, dry_run, &results);
         out.warnings.splice(0..0, warnings);
         out.errors.extend(errors);
         out.kept = kept;
+        out.fixed = fixed;
         out.upgrade_url = self.own_server_link(out.upgrade_url.as_deref());
         Ok(out)
     }
@@ -1047,13 +1053,16 @@ impl CloudRepo {
     /// `invoiced`: posterne på de fakturaer, der er sendt nu eller tidligere.
     /// Kom fakturaen ikke med, kan den komme ved næste forsøg. Så rettes
     /// posterne ikke, men de nævnes.
+    ///
+    /// Svaret er antallet af rettede poster (ved prøven: dem, der bliver rettet)
+    /// og beskederne.
     async fn close_billed(
         &self,
         bundle: &ExportBundle,
         results: &[ServerImportResult],
         invoiced: &HashSet<String>,
         dry_run: bool,
-    ) -> Result<Vec<String>> {
+    ) -> Result<(usize, Vec<String>)> {
         let ids: HashMap<&str, &str> = results.iter().flat_map(|r| id_pairs(&r.ids["entries"])).collect();
         let failed: HashSet<(&str, &str)> =
             results.iter().flat_map(|r| &r.errors).map(|e| (e.entity.as_str(), e.local_id.as_str())).collect();
@@ -1143,7 +1152,7 @@ impl CloudRepo {
                 where_to_find(bundle, &open)
             ));
         }
-        Ok(out)
+        Ok((fixed.len(), out))
     }
 
     /// Antallet af sendte fakturaer med samme total i web, og en besked om hver

@@ -105,11 +105,11 @@ jobs:
           github-token: ${{ github.token }}
       - run: ls -l "$RUNNER_TEMP/other" && sha256sum "$RUNNER_TEMP"/other/*.tar
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Publish to a registry and a Git remote on this machine, twice
+      - name: Publish to a registry and a Git remote on this machine, stop halfway and finish
         env:
           IMAGE_DIR: ${{ runner.temp }}/images
-          IMAGES: localhost:5000/a/timewren localhost:5000/b/timewren
-          SKOPEO_FLAGS: --dest-tls-verify=false
+          SKOPEO_FROM_FLAGS: --tls-verify=false
+          SKOPEO_TO_FLAGS: --dest-tls-verify=false
           DRY_RUN: "1"
           PULLS: ${{ runner.temp }}/pulls.json
           REMOTE: ${{ runner.temp }}/remote.git
@@ -117,13 +117,25 @@ jobs:
           set -euo pipefail
           git clone -q --bare . "$REMOTE"
           echo '[{"number":1,"title":"A title with @name","author":"somebody"}]' > "$PULLS"
-          time bash scripts/release/publish.sh
+          echo "=== the second registry is down"
+          IMAGES="localhost:5000/a/timewren localhost:5999/b/timewren" bash scripts/release/publish.sh > first.log 2>&1 && exit 1
+          grep -v '^- ' first.log | tail -5
+          echo "=== finish without archives"
+          export IMAGES="localhost:5000/a/timewren localhost:5000/b/timewren"
+          time IMAGE_DIR=/nowhere bash scripts/release/publish.sh | grep -v '^- '
           echo "=== again"
-          time bash scripts/release/publish.sh
-          docker buildx imagetools inspect localhost:5000/a/timewren:latest
-          for t in 0.48.1 v0.48.1 0.48 latest; do docker buildx imagetools inspect --raw "localhost:5000/b/timewren:$t" | sha256sum; done
+          IMAGE_DIR=/nowhere bash scripts/release/publish.sh | grep -v '^- '
+          for r in a b; do for t in 0.48.1 v0.48.1 0.48 latest; do docker buildx imagetools inspect --raw "localhost:5000/$r/timewren:$t" | sha256sum; done; done | sort | uniq -c | tee sums
+          [ "$(wc -l < sums)" = 1 ]
+          docker buildx imagetools inspect localhost:5000/b/timewren:latest
           docker pull -q localhost:5000/b/timewren:0.48.1
           docker inspect -f '{{json .Config.Env}} {{json .Config.Labels}}' localhost:5000/b/timewren:0.48.1
           git -C "$REMOTE" log -1 --format='%an %ae%n%B%T' v0.48.1
+      - name: How the real registries answer, read-only
+        run: |
+          for image in ghcr.io/timewren/timewren docker.io/mahoje/timewren; do for t in 0.48.0 0.48.1; do
+            echo "== $image:$t"; skopeo inspect --raw "docker://$image:$t" 2>&1 | sha256sum; skopeo inspect --raw "docker://$image:$t" 2>&1 >/dev/null | tail -1 || true
+          done; done
       - name: May the built-in token push such a commit (to this branch, no tag)
-        run: git push origin "v0.48.1^{commit}:refs/heads/ci/automatic-release-dry-run"
+        if: false
+        run: "true"

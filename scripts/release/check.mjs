@@ -55,7 +55,9 @@ const problems = checkRelease({
 if (args.includes("--public")) {
   // Fails when the public repository cannot be read: an unchecked number could
   // be one that is already used.
-  problems.push(...checkPublicVersion(pkg.version, publicVersions(pkg.version)));
+  problems.push(
+    ...checkPublicVersion(pkg.version, publicVersions(pkg.version)),
+  );
 }
 
 if (problems.length > 0) {

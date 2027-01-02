@@ -15,7 +15,8 @@ on:
     branches: [main]
   # A version from the source repository comes first when both are ready.
   workflow_run:
-    workflows: [Publish image]
+    # "Source checks": a red main stops a release, and a green one continues it.
+    workflows: [Publish image, Source checks]
     types: [completed]
   workflow_dispatch:
 
@@ -23,13 +24,17 @@ permissions:
   contents: read
 
 # One at a time. A waiting run may be replaced by a newer one, which covers it.
+# "Source checks" of a pull request has nothing to do here: it gets a group of its
+# own, so it cannot replace a run that waits.
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.run_id || 'release' }}
   cancel-in-progress: false
 
 jobs:
   decide:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'timewren/timewren' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -45,6 +50,8 @@ jobs:
       date: ${{ steps.decide.outputs.date }}
       tree: ${{ steps.decide.outputs.tree }}
       prepared: ${{ steps.decide.outputs.prepared }}
+      imaged: ${{ steps.decide.outputs.imaged }}
+      skipped: ${{ steps.decide.outputs.skipped }}
       pulls: ${{ steps.decide.outputs.pulls }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -67,10 +74,10 @@ jobs:
             wait) printf '::warning::%s\n' "$REASON" ;;
           esac
 
-  # Only when nothing was prepared for exactly these files.
+  # Only when nothing was prepared for exactly these files, and no images are out.
   build:
     needs: decide
-    if: (needs.decide.outputs.action == 'release' || needs.decide.outputs.action == 'finish') && needs.decide.outputs.prepared == ''
+    if: (needs.decide.outputs.action == 'release' || needs.decide.outputs.action == 'finish') && needs.decide.outputs.prepared == '' && needs.decide.outputs.imaged != 'true'
     uses: ./.github/workflows/build-release.yml
     with:
       base: ${{ needs.decide.outputs.base }}
@@ -84,7 +91,7 @@ jobs:
     if: >-
       !cancelled() && needs.decide.result == 'success' &&
       (needs.decide.outputs.action == 'release' || needs.decide.outputs.action == 'finish') &&
-      (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.decide.outputs.prepared != ''))
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && (needs.decide.outputs.prepared != '' || needs.decide.outputs.imaged == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # image.yml's merge job uses the same group, so `latest` has one writer at a time.
@@ -108,6 +115,7 @@ jobs:
       - name: Make the release tree
         run: node scripts/release/auto.mjs tree --base "$BASE" --version "$VERSION" --previous "$PREVIOUS" --date "$RELEASE_DATE" --expect "$TREE"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.decide.outputs.imaged != 'true'
         with:
           path: ${{ runner.temp }}/images
           pattern: image-${{ needs.decide.outputs.tree }}-*
@@ -139,6 +147,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IMAGE_DIR: ${{ runner.temp }}/images
           IMAGES: ghcr.io/timewren/timewren ${{ steps.hub.outputs.enabled == 'true' && 'docker.io/mahoje/timewren' || '' }}
+          SKIPPED: ${{ needs.decide.outputs.skipped }}
           PULLS_JSON: ${{ needs.decide.outputs.pulls }}
           PULLS: ${{ runner.temp }}/pulls.json
         run: |

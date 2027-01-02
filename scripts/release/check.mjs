@@ -55,9 +55,15 @@ const problems = checkRelease({
 if (args.includes("--public")) {
   // Fails when the public repository cannot be read: an unchecked number could
   // be one that is already used.
-  problems.push(
-    ...checkPublicVersion(pkg.version, publicVersions(pkg.version)),
-  );
+  try {
+    problems.push(
+      ...checkPublicVersion(pkg.version, publicVersions(pkg.version)),
+    );
+  } catch {
+    problems.push(
+      "github.com/timewren/timewren could not be read, so the version is not checked. Run this again.",
+    );
+  }
 }
 
 if (problems.length > 0) {

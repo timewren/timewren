@@ -1,14 +1,16 @@
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, normalize, resolve } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   artifactName,
@@ -29,6 +31,9 @@ import { checkPublicVersion, checkRelease } from "./lib.mjs";
 
 const REPO = "timewren/timewren";
 const ROOT = process.cwd();
+const GIT_PATH = execFileSync("bash", ["-c", "command -v git"], {
+  encoding: "utf8",
+}).trim();
 const NOW = new Date("2027-01-03T18:00:00Z");
 
 const head = "# Changelog\n\nIntro.\n\n## [Unreleased]\n\n";
@@ -94,10 +99,68 @@ describe("paths", () => {
     ["docker-compose.caddy.yml", true],
     [".env.example", true],
     ["Dockerfile", true],
-    ["src/lib/db/schema.ts", false],
+    ["scripts/lib/backup-common.sh", true],
+    ["next.config.ts", true],
+    ["src/lib/db/schema.ts", true],
+    ["a-new-file.sh", true],
+    ["scripts/a-new-script.ts", true],
+    ["a-new-folder/x.ts", true],
+    ["src/lib/invoices/totals.ts", false],
     ["package.json", false],
+    ["docs/a.md", false],
   ])("%s needs a maintainer: %s", (path, expected) => {
     expect(needsMaintainer(path)).toBe(expected);
+  });
+
+  it("knows every file that runs on an installation's data at start, backup and restore", () => {
+    const isFile = (path: string) =>
+      existsSync(join(ROOT, path)) && statSync(join(ROOT, path)).isFile();
+    const text = (path: string) => readFileSync(join(ROOT, path), "utf8");
+    const bundled = [
+      ...text("scripts/build-runtime-scripts.mjs")
+        .split("export const entries = {")[1]
+        .split("};")[0]
+        .matchAll(/"(scripts\/[^"]+)"/g),
+    ].map((m) => m[1]);
+    expect(bundled).toContain("scripts/migrate-safe.ts");
+    // What the image gets from scripts/, and what an operator runs.
+    const copied = [
+      ...text("Dockerfile").matchAll(/\/app\/((?:scripts|cron)\/[\w./-]+)/g),
+    ].map((m) => m[1]);
+    const shell = ["install", "upgrade", "backup", "restore", "startup"].map(
+      (name) => `scripts/${name}.sh`,
+    );
+    const todo = [...bundled, ...copied, ...shell, "src/instrumentation.ts"];
+    const seen = new Set<string>();
+    while (todo.length > 0) {
+      const path = todo.pop() as string;
+      if (seen.has(path)) continue;
+      seen.add(path);
+      const found = path.endsWith(".sh")
+        ? [...text(path).matchAll(/\/(lib\/[\w-]+\.sh)/g)].map(
+            (m) => `./${m[1]}`,
+          )
+        : [
+            ...text(path).matchAll(
+              /(?:^|\n)\s*(?:import|export)\s+(?!type\b)[^;'"]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|(?:^|\n)\s*import\s*["']([^"']+)["']/g,
+            ),
+          ].map((m) => m[1] ?? m[2] ?? m[3]);
+      for (const spec of found) {
+        const base = spec.startsWith("@/")
+          ? join("src", spec.slice(2))
+          : spec.startsWith(".")
+            ? normalize(join(dirname(path), spec))
+            : null;
+        if (!base) continue; // a package: package-lock.json
+        const file = ["", ".ts", ".tsx", ".mjs", ".js", ".json", "/index.ts"]
+          .map((end) => base + end)
+          .find(isFile);
+        if (!file) throw new Error(`${path} imports ${spec}: not found`);
+        todo.push(file);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(25);
+    expect([...seen].filter((path) => !needsMaintainer(path))).toEqual([]);
   });
 });
 
@@ -165,7 +228,11 @@ describe("decisions", () => {
     checks: Record<string, string>;
   };
   let pulls: Pull[] = [];
-  let releases: string[] = [];
+  let releases: { tag: string; prerelease: boolean }[] = [];
+  let mainChecks: string | undefined = "success";
+  let jobs: string[] | null = null;
+  const release = (tag: string, prerelease = false) =>
+    releases.push({ tag, prerelease });
   let images: string[] = [];
   let runs: Record<string, object[]> = {};
 
@@ -258,6 +325,18 @@ describe("decisions", () => {
     checks: async (sha: string) =>
       pulls.find((p) => p.head.sha === sha)?.checks ?? {},
     artifactRuns: async (name: string) => runs[name] ?? [],
+    mainChecks: async () => mainChecks,
+    // The jobs of a run that built exactly the trees it has images of.
+    jobs: async (id: number) =>
+      jobs ??
+      Object.entries(runs)
+        .filter(([, list]) => list.some((x) => (x as { id: number }).id === id))
+        .map(([name]) => name.split("-")[1])
+        .flatMap((tree) => [
+          `build / build (amd64) ${tree}`,
+          `build / build (arm64) ${tree}`,
+          `build / upgrade-smoke ${tree}`,
+        ]),
   };
   // biome-ignore lint/suspicious/noExplicitAny: the result is checked field by field
   const decide = async (now = NOW): Promise<any> =>
@@ -286,7 +365,9 @@ describe("decisions", () => {
     commit("Sync v0.49.0 from the source repository");
     git("tag", "-a", "v0.49.0", "-m", "x");
     pulls = [];
-    releases = ["v0.49.0"];
+    releases = [{ tag: "v0.49.0", prerelease: false }];
+    mainChecks = "success";
+    jobs = null;
     images = ["0.49.0", "v0.49.0", "0.49", "latest"];
     runs = {};
   });
@@ -342,7 +423,7 @@ describe("decisions", () => {
     const plan = await decide();
     expect(plan.pulls.map((p: { number: number }) => p.number)).toEqual([1, 2]);
     tagRelease(plan);
-    releases.push("v0.49.1");
+    release("v0.49.1");
     expect((await decide()).action).toBe("none");
   });
 
@@ -351,7 +432,7 @@ describe("decisions", () => {
     const first = await decide();
     merge(open(2, { "src/b.ts": "2" }));
     tagRelease(first);
-    releases.push("v0.49.1");
+    release("v0.49.1");
     expect(await decide()).toMatchObject({
       version: "0.49.2",
       previous: "0.49.1",
@@ -391,7 +472,7 @@ describe("decisions", () => {
     // Tagged by hand on the commit before the merge, and still building.
     git("tag", "-a", "v0.50.0", "-m", "x", "HEAD^1");
     expect((await decide()).action).toBe("wait");
-    releases.push("v0.50.0");
+    release("v0.50.0");
     expect(await decide()).toMatchObject({
       action: "release",
       version: "0.50.1",
@@ -404,7 +485,7 @@ describe("decisions", () => {
     commit("Sync v0.51.0 from the source repository");
     git("tag", "-a", "v0.51.0", "-m", "x");
     git("switch", "-q", "main");
-    releases.push("v0.51.0");
+    release("v0.51.0");
     merge(open(1, { "src/app.ts": "2" }));
     expect((await decide()).version).toBe("0.51.1");
     images.push("0.51.1");
@@ -436,7 +517,7 @@ describe("decisions", () => {
 
     // Released by a maintainer: the next pull request is fine.
     git("tag", "-a", "v0.50.0", "-m", "x");
-    releases.push("v0.50.0");
+    release("v0.50.0");
     merge(open(2, { "src/b.ts": "2" }));
     expect((await decide()).action).toBe("release");
 
@@ -447,6 +528,44 @@ describe("decisions", () => {
       }),
     );
     expect((await decide()).action).toBe("stop");
+  });
+
+  it("waits for a green main, and continues when it is", async () => {
+    merge(open(1, { "src/app.ts": "2" }));
+    for (const red of ["failure", "timed_out", undefined]) {
+      mainChecks = red;
+      expect((await decide()).action).toBe("stop");
+    }
+    mainChecks = "success";
+    expect((await decide()).action).toBe("release");
+  });
+
+  it("goes on after a version that a maintainer gave up on", async () => {
+    merge(open(1, { "src/app.ts": "2" }));
+    tagRelease(await decide());
+    expect((await decide()).action).toBe("finish");
+    release("v0.49.1", true);
+    expect(await decide()).toMatchObject({
+      action: "release",
+      version: "0.49.2",
+      previous: "0.49.0",
+      skipped: ["v0.49.1"],
+      pulls: [{ number: 1 }],
+    });
+  });
+
+  it("trusts only a run whose own jobs built this tree", async () => {
+    merge(open(1, { "src/app.ts": "2" }));
+    const { tree } = await decide();
+    store(tree, trustedRun(14));
+    expect((await decide()).prepared).toBe(14);
+    const other = "c".repeat(40);
+    jobs = [
+      `build / build (amd64) ${other}`,
+      `build / build (arm64) ${other}`,
+      `build / upgrade-smoke ${other}`,
+    ];
+    expect((await decide()).prepared).toBe(null);
   });
 
   it("uses images prepared before the merge only for the same files", async () => {
@@ -512,67 +631,106 @@ describe("decisions", () => {
     ).rejects.toThrow();
   });
 
-  // --- publish.sh with stand-ins for the registry and GitHub ---------------------
+  // --- publish.sh with stand-ins for the registries and GitHub --------------------
 
   describe("publish.sh", () => {
-    // biome-ignore lint/suspicious/noExplicitAny: as above
-    const publish = (plan: any, env: Record<string, string> = {}) => {
-      const bin = join(dir, "../", `${dir.split("/").pop()}-bin`);
-      if (!dirs.includes(bin)) {
-        dirs.push(bin);
-        mkdirSync(join(bin, "images"), { recursive: true });
-        const script = (name: string, body: string) => {
-          writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}`);
-          chmodSync(join(bin, name), 0o755);
-        };
-        script(
-          "skopeo",
-          `if [ "$1" = inspect ]; then
-  arch=\${!#}
+    const [GHCR, HUB] = ["ghcr.io/a/b", "docker.io/a/b"];
+    let bin = "";
+    let build = 0;
+
+    /** Empty registries and a remote without the new tag. */
+    const fresh = () => {
+      bin = mkdtempSync(join(tmpdir(), "auto-release-bin-"));
+      dirs.push(bin);
+      for (const d of ["reg", "images"]) mkdirSync(join(bin, d));
+      const script = (name: string, body: string) => {
+        writeFileSync(
+          join(bin, name),
+          `#!/usr/bin/env bash
+set -euo pipefail
+# Fails right after call number FAIL_AT has done its work.
+step() { n=$(($(cat "$BIN/count" 2>/dev/null || echo 0) + 1)); echo $n > "$BIN/count"; }
+late() { [ "$n" != "\${FAIL_AT:-}" ] || exit 1; }
+f() { printf '%s' "$BIN/reg/$(tr '/:' '__' <<< "$1")"; }
+put() { cp "$1" "$(f "$2@sha256:$(sha256sum "$1" | cut -d' ' -f1)")"; }
+${body}`,
+        );
+        chmodSync(join(bin, name), 0o755);
+      };
+      // A registry is a folder with one file for each tag and digest.
+      script(
+        "skopeo",
+        `step
+ref=\${!#}
+if [ "$1 $2" = "inspect --raw" ]; then
+  cat "$(f "\${ref#docker://}")" 2>/dev/null || { echo "manifest unknown" >&2; exit 1; }
+elif [ "$1" = inspect ]; then
+  for a in "$@"; do case $a in amd64 | arm64) arch=$a ;; esac; done
   echo "{\\"architecture\\":\\"$arch\\",\\"config\\":{\\"Env\\":[\\"APP_VERSION=$FAKE_VERSION\\"]}}"
-else echo "skopeo \${!#}" >> "$LOG"; fi`,
-        );
-        // Tags are files that hold the digests they point at.
-        script(
-          "docker",
-          `shift 2; what=$1; shift
-if [ "$what" = create ]; then
-  [ "\${FAIL_AT:-}" != image-tags ] || exit 1
-  ref=$2; shift 2
-  printf '%s\\n' "$@" > "$TAGS/$(tr '/:' '__' <<< "$ref")"; echo "tag $ref" >> "$LOG"
 else
-  raw=; [ "$1" != --raw ] || { raw=1; shift; }
-  case $1 in
-    *@sha256:*) echo "{\\"manifests\\":[{\\"digest\\":\\"\${1#*@}\\"}]}" ;;
-    *) cat "$TAGS/$(tr '/:' '__' <<< "$1")" 2>/dev/null || { echo "$1: not found" >&2; exit 1; } ;;
+  from=\${*: -2:1}; to=\${ref#docker://}
+  case $from in
+    oci:*) echo "\${to#*@}" > "$(f "$to")" ;;
+    *) cp "$(f "\${from#docker://}")" "$(f "$to")"; put "$(f "$to")" "\${to%:*}" ;;
   esac
-fi`,
+  echo "copy $to" >> "$BIN/log"
+fi
+late`,
+      );
+      script(
+        "docker",
+        `step
+[ "$3 $4" = "create -t" ]
+to=$5; shift 5
+# One source is copied as it is; two become a new index.
+if [ $# = 1 ]; then cat "$(f "$1")" > "$BIN/new"; else printf '%s\n' "\${@#*@}" > "$BIN/new"; fi
+cp "$BIN/new" "$(f "$to")"; put "$BIN/new" "\${to%:*}"
+echo "tag $to" >> "$BIN/log"
+late`,
+      );
+      script(
+        "gh",
+        `step
+if [ "$2" = view ]; then [ -e "$BIN/release" ] || exit 1; exit 0; fi
+echo "$3 \${!#}" >> "$BIN/release"
+late`,
+      );
+      script(
+        "git",
+        `[ "$1" != push ] || step
+# origin has GitHub's address, but nothing leaves this folder.
+args=()
+for a in "$@"; do [ "$a" = origin ] && [ "$1" != remote ] && a=$BIN/remote; args+=("$a"); done
+"$GIT" "\${args[@]}"
+[ "$1" != push ] || late`,
+      );
+      git("clone", "-q", "--bare", dir, join(bin, "remote"));
+      for (const tag of git("tag", "-l", "v0.49.1").split("\n").filter(Boolean))
+        git("-C", join(bin, "remote"), "tag", "-d", tag);
+    };
+
+    /** New archives: the same files built again have other digests. */
+    const archives = () => {
+      build++;
+      for (const arch of ["amd64", "arm64"]) {
+        const digest = `sha256:${`${build}${arch}`
+          .replace(/[^0-9a-f]/g, "e")
+          .padEnd(64, arch === "amd64" ? "1" : "2")}`;
+        writeFileSync(
+          join(bin, "index.json"),
+          JSON.stringify({ manifests: [{ digest }] }),
         );
-        script(
-          "gh",
-          `[ "$2" = create ] && echo "release $3 \${!#}" >> "$LOG" || exit 1`,
-        );
-        for (const arch of ["amd64", "arm64"]) {
-          const digest = `sha256:${(arch === "amd64" ? "1" : "2").repeat(64)}`;
-          writeFileSync(
-            join(bin, "index.json"),
-            JSON.stringify({ manifests: [{ digest }] }),
-          );
-          execFileSync("tar", [
-            ...["-cf", join(bin, "images", `${arch}.tar`)],
-            ...["-C", bin, "index.json"],
-          ]);
-        }
-        mkdirSync(join(bin, "tags"));
-        execFileSync("git", [
-          "clone",
-          "-q",
-          "--bare",
-          dir,
-          join(bin, "remote"),
+        execFileSync("tar", [
+          ...["-cf", join(bin, "images", `${arch}.tar`)],
+          ...["-C", bin, "index.json"],
         ]);
       }
+    };
+
+    // biome-ignore lint/suspicious/noExplicitAny: as above
+    const publish = (plan: any, env: Record<string, string> = {}) => {
       writeFileSync(join(bin, "log"), "");
+      rmSync(join(bin, "count"), { force: true });
       writeFileSync(join(bin, "pulls.json"), JSON.stringify(plan.pulls));
       let output = "";
       let code = 0;
@@ -586,92 +744,132 @@ fi`,
             stdio: ["ignore", "pipe", "pipe"],
             env: {
               ...process.env,
+              GIT: GIT_PATH,
+              BIN: bin,
               PATH: `${bin}:${process.env.PATH}`,
               VERSION: plan.version,
               PREVIOUS: plan.previous,
               BASE: plan.base,
               TREE: plan.tree,
+              SKIPPED: JSON.stringify(plan.skipped ?? []),
               PULLS: join(bin, "pulls.json"),
-              IMAGES: "ghcr.io/a/b docker.io/a/b",
-              IMAGE_DIR: join(bin, "images"),
-              REMOTE: join(bin, "remote"),
-              LOG: join(bin, "log"),
-              TAGS: join(bin, "tags"),
+              IMAGES: `${GHCR} ${HUB}`,
+              IMAGE_DIR: plan.imaged ? "/nowhere" : join(bin, "images"),
               FAKE_VERSION: `${plan.version}-${plan.tree.slice(0, 7)}`,
               ...env,
             },
           },
         );
       } catch (error) {
-        code = (error as { status: number }).status;
-        output = String((error as { stdout: string }).stdout);
+        const failed = error as { status: number; stdout: string };
+        code = failed.status;
+        output = String(failed.stdout);
       }
       return {
         code,
         output,
+        calls: existsSync(join(bin, "count"))
+          ? Number(readFileSync(join(bin, "count"), "utf8"))
+          : 0,
         log: readFileSync(join(bin, "log"), "utf8").split("\n").filter(Boolean),
-        remoteTags: execFileSync("git", ["tag"], {
-          cwd: join(bin, "remote"),
-          encoding: "utf8",
-        })
-          .split("\n")
-          .filter(Boolean),
       };
     };
-    const tagsIn = (log: string[]) =>
-      log.filter((l) => l.startsWith("tag ghcr")).map((l) => l.split(":")[1]);
+    const content = (ref: string) => {
+      const path = join(bin, "reg", ref.replace(/[/:]/g, "_"));
+      return existsSync(path) ? readFileSync(path, "utf8") : null;
+    };
+    const remoteTags = () =>
+      git("-C", join(bin, "remote"), "tag").split("\n").filter(Boolean);
+    const githubReleases = () =>
+      existsSync(join(bin, "release"))
+        ? readFileSync(join(bin, "release"), "utf8").trim().split("\n")
+        : [];
+    /** Everything is out, once, and every tag is the same image. */
+    // biome-ignore lint/suspicious/noExplicitAny: as above
+    const expectComplete = (plan: any) => {
+      const image = content(`${GHCR}:0.49.1`);
+      expect(image).not.toBe(null);
+      for (const name of ["0.49.1", "v0.49.1", "0.49", "latest"])
+        for (const registry of [GHCR, HUB])
+          expect(content(`${registry}:${name}`)).toBe(image);
+      expect(remoteTags()).toEqual(["v0.49.0", "v0.49.1"]);
+      const inRemote = (ref: string) =>
+        git("-C", join(bin, "remote"), "rev-parse", ref);
+      expect(inRemote("v0.49.1^{tree}")).toBe(plan.tree);
+      expect(inRemote("v0.49.1^1")).toBe(plan.base);
+      expect(githubReleases()).toEqual(["v0.49.1 --latest=true"]);
+    };
+    const start = async () => {
+      merge(open(1, { "src/app.ts": "2" }));
+      git("remote", "add", "origin", "https://github.com/timewren/timewren");
+      const plan = await decide();
+      fresh();
+      archives();
+      return plan;
+    };
 
     it("publishes once, and a second run changes nothing", async () => {
-      merge(open(1, { "src/app.ts": "2" }));
-      const plan = await decide();
+      const plan = await start();
       const first = publish(plan);
       expect(first.output).toContain("- Title 1 (#1), by ann");
       expect(first.code).toBe(0);
-      expect(first.remoteTags).toEqual(["v0.49.0", "v0.49.1"]);
-      expect(tagsIn(first.log)).toEqual([
-        "0.49.1",
-        "v0.49.1",
-        "0.49",
-        "latest",
-      ]);
-      expect(first.log.at(-1)).toBe("release v0.49.1 --latest=true");
-      // Main did not move, and the tag is exactly the planned files.
-      expect(git("rev-parse", "main")).toBe(plan.base);
-      expect(git("rev-parse", "v0.49.1^{tree}")).toBe(plan.tree);
-      expect(git("rev-parse", "v0.49.1^1")).toBe(plan.base);
-
-      const second = publish(plan);
+      expectComplete(plan);
+      expect(git("rev-parse", "main")).toBe(plan.base); // main did not move
+      const second = publish({ ...plan, imaged: true });
       expect(second.code).toBe(0);
-      expect(tagsIn(second.log)).toEqual(["0.49", "latest"]);
+      expectComplete(plan);
+      expect(second.log.filter((l) => /:v?0\.49\.1$/.test(l))).toEqual([]);
     });
 
-    it("continues after a failure halfway", async () => {
-      merge(open(1, { "src/app.ts": "2" }));
-      const plan = await decide();
-      const failed = publish(plan, { FAIL_AT: "image-tags" });
-      expect(failed.code).not.toBe(0);
-      expect(failed.remoteTags).toContain("v0.49.1");
-      expect(failed.log.join()).not.toContain("release");
-      const again = await decide();
-      expect(again.action).toBe("finish");
-      const done = publish(again);
-      expect(done.code).toBe(0);
-      expect(done.remoteTags).toEqual(["v0.49.0", "v0.49.1"]);
-      expect(tagsIn(done.log)).toEqual(["0.49.1", "v0.49.1", "0.49", "latest"]);
-    });
+    it("is finished under the same number after a failure in any step, also with a new build", async () => {
+      const plan = await start();
+      const { calls } = publish(plan);
+      expect(calls).toBeGreaterThan(15);
+      const actions = new Set<string>();
+      for (let n = 1; n <= calls; n++) {
+        git("tag", "-d", "v0.49.1");
+        images = ["0.49.0"];
+        fresh();
+        archives();
+        publish(plan, { FAIL_AT: String(n) });
+        // The next run starts from a new clone and a new build.
+        if (!remoteTags().includes("v0.49.1")) {
+          if (git("tag", "-l", "v0.49.1")) git("tag", "-d", "v0.49.1");
+        } else if (!git("tag", "-l", "v0.49.1"))
+          git("fetch", "-q", join(bin, "remote"), "--tags");
+        if (content(`${GHCR}:0.49.1`)) images.push("0.49.1");
+        const done = githubReleases().length > 0;
+        const again = done ? { ...plan, imaged: true } : await decide();
+        actions.add(`${again.action} ${Boolean(again.imaged)}`);
+        expect(again).toMatchObject({
+          version: "0.49.1",
+          tree: plan.tree,
+          base: plan.base,
+        });
+        archives();
+        const last = publish(again);
+        if (last.code !== 0) throw new Error(`step ${n}: ${last.output}`);
+        expectComplete(plan);
+      }
+      // Before the tag, after the tag, after the images, and after everything.
+      expect([...actions].sort()).toEqual([
+        "finish false",
+        "finish true",
+        "release false",
+        "release true",
+      ]);
+    }, 300_000);
 
     it("refuses an image of something else", async () => {
-      merge(open(1, { "src/app.ts": "2" }));
-      const plan = await decide();
+      const plan = await start();
       const result = publish(plan, { FAKE_VERSION: "0.49.1-fffffff" });
       expect(result.code).not.toBe(0);
-      expect(result.remoteTags).toEqual(["v0.49.0"]);
+      expect(remoteTags()).toEqual(["v0.49.0"]);
       expect(result.log).toEqual([]);
     });
 
     it("refuses a number that was taken in the meantime", async () => {
-      merge(open(1, { "src/app.ts": "2" }));
-      const plan = await decide();
+      const plan = await start();
       git("tag", "-a", "v0.50.0", "-m", "x");
       const overtaken = publish(plan);
       expect(overtaken.code).not.toBe(0);
@@ -679,6 +877,14 @@ fi`,
       git("tag", "-d", "v0.50.0");
       git("tag", "-a", "v0.49.1", "-m", "by hand");
       expect(publish(plan).code).not.toBe(0);
+    });
+
+    it("publishes from the public repository only", async () => {
+      const plan = await start();
+      git("remote", "add", "private", "git@github.com:someone/else.git");
+      expect(publish(plan, { REMOTE: "private" }).output).toContain(
+        "timewren/timewren only",
+      );
     });
   });
 });
@@ -704,6 +910,10 @@ describe("workflows", () => {
       expect(text).not.toMatch(/cache-to|secrets: inherit/);
     }
     expect(read("prepare-release.yml")).not.toMatch(/^ {2}pull_request/m);
+    // Before the merge, the pull request's scripts must not run on the runner.
+    expect(read("build-release.yml")).toContain(
+      '[ -n "$HEAD" ] || cd "$RUNNER_TEMP/source"',
+    );
   });
 
   it("gives write access only to the jobs that publish and restart", () => {

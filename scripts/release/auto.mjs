@@ -99,7 +99,7 @@ export const remote = () => {
     releases: async () =>
       (await pages(`${api}/releases?per_page=100`, headers, (x) => x))
         .filter((r) => !r.draft)
-        .map((r) => r.tag_name),
+        .map((r) => ({ tag: r.tag_name, prerelease: r.prerelease })),
     imageTags: async () => {
       const { token } = await (
         await request(
@@ -144,6 +144,19 @@ export const remote = () => {
       }
       return result;
     },
+    /** How the newest finished "Source checks" on main ended. */
+    mainChecks: async () => {
+      const { workflow_runs } = await get(
+        "/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=30",
+      );
+      // A newer push cancels the run before it, which says nothing about main.
+      return workflow_runs.find((r) => r.conclusion !== "cancelled")
+        ?.conclusion;
+    },
+    jobs: async (run) =>
+      pages(`${api}/actions/runs/${run}/jobs?per_page=100`, headers, (x) =>
+        x.jobs.filter((j) => j.conclusion === "success").map((j) => j.name),
+      ),
     /** Runs that stored an artifact with this name. */
     artifactRuns: async (name) => {
       const { artifacts } = await get(
@@ -237,20 +250,31 @@ const changedPaths = (version, tree) =>
     .split("\n")
     .filter(Boolean);
 
+/**
+ * Every version tag is taken, but only some are releases. A maintainer gives up on
+ * a version that cannot be finished by making its GitHub release a prerelease;
+ * then the one before it is the newest again, and the number stays used.
+ */
 async function state(api, sha) {
   const [released, images] = await Promise.all([
     api.releases(),
     api.imageTags(),
   ]);
   const tags = versionTags();
-  const version = highest(tags);
+  const skipped = released.filter((r) => r.prerelease).map((r) => r.tag);
+  const counted = tags.filter((t) => !skipped.includes(t));
+  const version = highest(counted);
   if (!version) throw new Error("There is no version tag.");
   return {
-    published: [...tags, ...released, ...images],
+    published: [...tags, ...released.map((r) => r.tag), ...images],
+    previous: highest(counted.filter((t) => t !== `v${version}`)),
+    skipped: skipped.filter((t) => parseVersion(t) && !t.includes("-")),
+    // The images of this version are out, also if the rest of it is not.
+    imaged: images.includes(version),
     tag: {
       version,
       automatic: isAutomatic(version),
-      released: released.includes(`v${version}`),
+      released: released.some((r) => r.tag === `v${version}` && !r.prerelease),
       containsHead: ok(["merge-base", "--is-ancestor", sha, `v${version}`]),
     },
   };
@@ -324,6 +348,13 @@ export async function preparedRun(api, tree) {
     run.repository?.full_name === REPO &&
     run.status === "completed" &&
     run.conclusion === "success";
+  // The job names have the tree hash in them. GitHub sets them before any job
+  // starts, so nothing that runs in a job can claim another tree.
+  const jobs = [
+    `build / build (amd64) ${tree}`,
+    `build / build (arm64) ${tree}`,
+    `build / upgrade-smoke ${tree}`,
+  ];
   const [amd64, arm64] = await Promise.all(
     ["amd64", "arm64"].map(async (arch) =>
       (await api.artifactRuns(artifactName(tree, arch)))
@@ -331,14 +362,18 @@ export async function preparedRun(api, tree) {
         .map((run) => run.id),
     ),
   );
-  return amd64.find((id) => arm64.includes(id)) ?? null;
+  for (const id of amd64.filter((x) => arm64.includes(x))) {
+    const done = await api.jobs(id);
+    if (jobs.every((name) => done.includes(name))) return id;
+  }
+  return null;
 }
 
 const day = (date) => date.toISOString().slice(0, 10);
 
 /** @returns {Promise<Record<string, unknown>>} */
 export async function decideRelease(api, { sha, now = new Date() }) {
-  const { tag, published } = await state(api, sha);
+  const { tag, published, previous, skipped, imaged } = await state(api, sha);
   const pulls = tag.containsHead
     ? []
     : await mergedPulls(api, `v${tag.version}`, sha);
@@ -349,13 +384,13 @@ export async function decideRelease(api, { sha, now = new Date() }) {
     pkgVersion: JSON.parse(file(sha, "package.json")).version,
     breaking: !tag.containsHead && hasBreaking(sha, tag.version),
     changed: tag.containsHead ? [] : changedPaths(tag.version, sha),
+    main: await api.mainChecks(),
   });
 
   if (decision.action === "finish") {
     // Everything is in the tag, so the same tree comes out again.
     const { version } = decision;
     const base = git(["rev-parse", `v${version}^1`]);
-    const previous = highest(versionTags().filter((t) => t !== `v${version}`));
     const date = new RegExp(
       `^## \\[${version.replaceAll(".", "\\.")}\\] - (\\S+)`,
       "m",
@@ -364,8 +399,10 @@ export async function decideRelease(api, { sha, now = new Date() }) {
     const missing = await mergedPulls(api, `v${previous}`, base);
     return {
       ...decision,
-      ...{ base, previous, date, tree, pulls: missing.map(brief) },
-      prepared: await preparedRun(api, tree),
+      ...{ base, previous, date, tree, skipped, pulls: missing.map(brief) },
+      // Images that are out are used again: a new build would have other digests.
+      imaged,
+      prepared: imaged ? null : await preparedRun(api, tree),
     };
   }
   if (decision.action !== "release") return decision;
@@ -374,6 +411,7 @@ export async function decideRelease(api, { sha, now = new Date() }) {
     base: sha,
     previous: tag.version,
     version: decision.version,
+    skipped,
   };
   // The date is part of the tree, and a pull request may be prepared before midnight.
   for (const date of [day(now), day(new Date(now.getTime() - 86_400_000))]) {
@@ -422,6 +460,7 @@ export async function planPull(api, { sha, pr, head, now = new Date() }) {
     pkgVersion: JSON.parse(file(source, "package.json")).version,
     breaking: hasBreaking(source, tag.version),
     changed: changedPaths(tag.version, source),
+    main: "success",
   });
   if (decision.action !== "release") return { ...decision, action: "none" };
   const plan = {
@@ -464,7 +503,10 @@ async function main() {
   const report = (result) => {
     console.log(JSON.stringify(result, null, 2));
     if (!process.env.GITHUB_OUTPUT) return;
-    const lines = Object.entries({ head: "", prepared: "", ...result }).map(
+    const lines = Object.entries({
+      ...{ head: "", prepared: "", imaged: false },
+      ...result,
+    }).map(
       ([key, value]) =>
         `${key}=${typeof value === "string" ? value : JSON.stringify(value ?? "")}`,
     );
@@ -484,13 +526,20 @@ async function main() {
       await planPull(remote(), { sha: sha("sha"), pr, head: sha("head") }),
     );
   } else if (command === "tree") {
-    const tree = releaseTree({
-      base: sha("base"),
-      head: sha("head", false),
-      version: version("version"),
-      previous: version("previous"),
-      date: arg("date"),
-    });
+    const v = version("version");
+    // A tag of ours that has to be finished is the tree, also if this script has
+    // changed since it was made.
+    const tagged =
+      ok(["rev-parse", "-q", "--verify", `refs/tags/v${v}`]) && isAutomatic(v);
+    const tree = tagged
+      ? git(["rev-parse", `v${v}^{tree}`])
+      : releaseTree({
+          base: sha("base"),
+          head: sha("head", false),
+          version: v,
+          previous: version("previous"),
+          date: arg("date"),
+        });
     const expected = arg("expect", false);
     if (expected && expected !== tree)
       throw new Error(`The release tree is ${tree}, expected ${expected}.`);

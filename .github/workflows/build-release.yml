@@ -49,7 +49,8 @@ env:
 
 jobs:
   build:
-    name: build (${{ matrix.arch }})
+    # auto.mjs looks for the tree in these names before it trusts the images.
+    name: build (${{ matrix.arch }}) ${{ inputs.tree }}
     strategy:
       matrix:
         include:
@@ -113,6 +114,7 @@ jobs:
 
   # Upgrades the previous release to this image, as image.yml does. amd64 only.
   upgrade-smoke:
+    name: upgrade-smoke ${{ inputs.tree }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -131,5 +133,8 @@ jobs:
         run: |
           set -euo pipefail
           skopeo copy -q "oci-archive:$RUNNER_TEMP/amd64.tar" docker-daemon:timewren:candidate
-          cd "$RUNNER_TEMP/source"
+          # Before a merge the pull request's code runs in containers only, never on
+          # the runner, so the test and its Compose file come from main. A pull
+          # request that changes the Compose file is not released automatically.
+          [ -n "$HEAD" ] || cd "$RUNNER_TEMP/source"
           node scripts/ci/upgrade-smoke.mjs --version "$VERSION" --from "$PREVIOUS" --image timewren:candidate
